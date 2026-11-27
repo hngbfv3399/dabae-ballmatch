@@ -170,10 +170,11 @@ This document maps character-specific file paths and `#region` maps to allow AI 
 - **File**: `src/characters/gaeun/normal.ts`
 - **Role**: Speedster
 - **Region Map**:
-  - `CONSTANTS`: Flight duration, height, movement speed, and landing damage.
-  - `SKILL_TRIGGER`: Lift off and enter the airborne layer.
-  - `UPDATE`: Advance the flight arc and deal landing damage.
-  - `RENDER`: Draw the ground shadow and airborne status.
+  - `CONSTANTS`: Leap duration, height, and landing damage.
+  - `HELPERS`: Keep the landing point inside the arena and clear the leap state.
+  - `SKILL_TRIGGER`: Lock onto the nearest enemy and take off.
+  - `UPDATE`: Follow the chosen enemy through the leap and deal landing damage.
+  - `RENDER`: Draw the ground shadow, landing marker, and airborne status.
 
 ## 15. Yunji (yunji)
 - **File**: `src/characters/yunji/normal.ts`

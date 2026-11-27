@@ -1,5 +1,21 @@
-import type { CharacterConfig } from '../character.interface';
-import { isEnemy } from '../targeting';
+import type { CharacterBehaviorContext, CharacterConfig, CharacterState } from '../character.interface';
+import { isEnemy, nearestEnemy } from '../targeting';
+
+// #region TYPES
+interface Leap {
+  target: CharacterState;
+  directionX: number;
+  directionY: number;
+  approachOffset: number;
+  speed: number;
+  landingX: number;
+  landingY: number;
+}
+
+interface GaeunState extends CharacterState {
+  leap?: Leap;
+}
+// #endregion TYPES
 
 // #region CONSTANTS
 const SKILL_CONSTANTS = {
@@ -9,12 +25,27 @@ const SKILL_CONSTANTS = {
   ATTACK_RANGE: 44,
   CHARGE_SECONDS: 6,
   FLIGHT_SECONDS: 1.2,
-  FLIGHT_SPEED: 1.3,
   FLIGHT_HEIGHT: 62,
   LANDING_RADIUS: 72,
   LANDING_DAMAGE: 20,
 };
 // #endregion CONSTANTS
+
+// #region HELPERS
+function updateLandingPoint(char: CharacterState, leap: Leap, ctx: CharacterBehaviorContext) {
+  const x = leap.target.x - leap.directionX * leap.approachOffset;
+  const y = leap.target.y - leap.directionY * leap.approachOffset;
+  leap.landingX = Math.min(ctx.arenaWidth - char.radius, Math.max(char.radius, x));
+  leap.landingY = Math.min(ctx.arenaHeight - char.radius, Math.max(char.radius, y));
+}
+
+function clearLeap(char: GaeunState) {
+  char.leap = undefined;
+  char.airborneHeight = 0;
+  char.skillDurationLeft = 0;
+  char.skillActive = false;
+}
+// #endregion HELPERS
 
 export const gaeunConfig: CharacterConfig = {
   // #region CONFIG
@@ -28,21 +59,60 @@ export const gaeunConfig: CharacterConfig = {
   baseAttackRange: SKILL_CONSTANTS.ATTACK_RANGE,
   skillChargeRate: 100 / SKILL_CONSTANTS.CHARGE_SECONDS,
   skillName: '바람 타기',
-  skillDescription: `${SKILL_CONSTANTS.FLIGHT_SECONDS}초 동안 다른 공 위를 날아간 뒤, 착지 지점 주변의 적에게 ${SKILL_CONSTANTS.LANDING_DAMAGE} 피해를 줍니다.`,
-  detailedDescription: '바닥에 남은 그림자를 따라 전장을 가로지르고, 착지하는 순간 바람을 퍼뜨립니다.',
+  skillDescription: `가장 가까운 적을 향해 ${SKILL_CONSTANTS.FLIGHT_SECONDS}초 동안 도약한 뒤, 착지 지점 주변의 적에게 ${SKILL_CONSTANTS.LANDING_DAMAGE} 피해를 줍니다.`,
+  detailedDescription: '도약 중 다른 공 위를 지나가며 처음 조준한 적을 따라갑니다. 바닥의 원으로 착지 지점을 확인할 수 있습니다.',
   // #endregion CONFIG
 
   // #region SKILL_TRIGGER
-  onSkillTrigger(char, ctx) {
+  canStartSkill(char, ctx) {
+    return nearestEnemy(char, ctx.characters) !== undefined;
+  },
+  onSkillTrigger(char: GaeunState, ctx) {
+    const target = nearestEnemy(char, ctx.characters);
+    if (!target) {
+      clearLeap(char);
+      return;
+    }
+
+    const dx = target.x - char.x;
+    const dy = target.y - char.y;
+    const angle = Math.atan2(dy, dx);
+    char.leap = {
+      target,
+      directionX: Math.cos(angle),
+      directionY: Math.sin(angle),
+      approachOffset: Math.min(char.radius + target.radius, Math.hypot(dx, dy)),
+      speed: Math.hypot(char.vx, char.vy) || 3.5 * char.speed,
+      landingX: char.x,
+      landingY: char.y,
+    };
+    updateLandingPoint(char, char.leap, ctx);
     char.skillDurationLeft = SKILL_CONSTANTS.FLIGHT_SECONDS;
     char.airborneHeight = 1;
+    char.vx = 0;
+    char.vy = 0;
     ctx.createExplosion(char.x, char.y, '#e9e3ff', 12);
   },
   // #endregion SKILL_TRIGGER
 
   // #region UPDATE
-  onUpdate(char, dt, ctx) {
-    if (!char.skillActive) return;
+  onUpdate(char: GaeunState, dt, ctx) {
+    const leap = char.leap;
+    if (!leap) return;
+
+    if (char.isStunned || char.isConfused || char.restrainedBy) {
+      clearLeap(char);
+      return;
+    }
+
+    if (isEnemy(char, leap.target) && leap.target.isTargetable?.(leap.target) !== false) {
+      updateLandingPoint(char, leap, ctx);
+    }
+    const travelFraction = Math.min(1, dt / char.skillDurationLeft);
+    char.x += (leap.landingX - char.x) * travelFraction;
+    char.y += (leap.landingY - char.y) * travelFraction;
+    char.vx = 0;
+    char.vy = 0;
 
     char.skillDurationLeft = Math.max(0, char.skillDurationLeft - dt);
     if (char.skillDurationLeft > 0) {
@@ -51,30 +121,25 @@ export const gaeunConfig: CharacterConfig = {
       return;
     }
 
-    char.airborneHeight = 0;
-    char.skillActive = false;
+    clearLeap(char);
+    char.vx = leap.directionX * leap.speed;
+    char.vy = leap.directionY * leap.speed;
     ctx.createExplosion(char.x, char.y, '#e9e3ff', 24);
     for (const enemy of ctx.characters) {
       if (isEnemy(char, enemy) && Math.hypot(enemy.x - char.x, enemy.y - char.y) <= SKILL_CONSTANTS.LANDING_RADIUS + enemy.radius) {
-        ctx.dealDamage(char, enemy, SKILL_CONSTANTS.LANDING_DAMAGE, '🍃 바람 착지');
+        ctx.dealDamage(char, enemy, SKILL_CONSTANTS.LANDING_DAMAGE, '🍃 도약 강타');
       }
     }
-  },
-  getMovementMultiplier(source, target) {
-    return source === target && source.airborneHeight ? SKILL_CONSTANTS.FLIGHT_SPEED : 1;
   },
   // #endregion UPDATE
 
   // #region DEATH
-  onDeath(char) {
-    char.airborneHeight = 0;
-    char.skillActive = false;
-  },
+  onDeath: clearLeap,
   // #endregion DEATH
 
   // #region RENDER
-  onRenderBackground(char, ctx) {
-    if (!char.airborneHeight || char.isDead) return;
+  onRenderBackground(char: GaeunState, ctx) {
+    if (!char.leap || char.isDead) return;
     ctx.save();
     ctx.fillStyle = 'rgba(8, 5, 22, 0.58)';
     ctx.beginPath();
@@ -83,6 +148,10 @@ export const gaeunConfig: CharacterConfig = {
     ctx.strokeStyle = '#dcccff';
     ctx.lineWidth = 1.6;
     ctx.setLineDash([4, 5]);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(220, 204, 255, 0.58)';
+    ctx.beginPath();
+    ctx.arc(char.leap.landingX, char.leap.landingY, SKILL_CONSTANTS.LANDING_RADIUS, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   },
@@ -98,7 +167,7 @@ export const gaeunConfig: CharacterConfig = {
   },
   getStatusEffects(char) {
     return char.airborneHeight ? [{
-      icon: '🪽', label: '비행', color: char.color,
+      icon: '🪽', label: '도약', color: char.color,
       timeLeft: char.skillDurationLeft, duration: SKILL_CONSTANTS.FLIGHT_SECONDS,
     }] : [];
   },
