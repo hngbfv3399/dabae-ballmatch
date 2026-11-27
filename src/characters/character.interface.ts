@@ -45,6 +45,7 @@ export interface CharacterConfig {
   onSkillTrigger?: (char: CharacterState, ctx: CharacterBehaviorContext) => void;
   canStartSkill?: (char: CharacterState, ctx: CharacterBehaviorContext) => boolean;
   onUpdate?: (char: CharacterState, dt: number, ctx: CharacterBehaviorContext) => void;
+  onAfterPhysics?: (char: CharacterState) => void;
   onCollisionWithTarget?: (char: CharacterState, opponent: CharacterState, ctx: CharacterBehaviorContext) => void;
   canBasicAttack?: (char: CharacterState) => boolean;
   replaceBasicAttack?: (char: CharacterState, opponent: CharacterState, ctx: CharacterBehaviorContext) => void;

@@ -461,6 +461,7 @@ export class GameLounge {
         char.onSkillTrigger = orig.onSkillTrigger;
         char.canStartSkill = orig.canStartSkill;
         char.onUpdate = orig.onUpdate;
+        char.onAfterPhysics = orig.onAfterPhysics;
         char.onCollisionWithTarget = orig.onCollisionWithTarget;
         char.canBasicAttack = orig.canBasicAttack;
         char.replaceBasicAttack = orig.replaceBasicAttack;
@@ -971,6 +972,10 @@ export class GameLounge {
         }
       }
     }
+
+    aliveCharacters.forEach((char) => {
+      if (!char.isDead) char.onAfterPhysics?.(char);
+    });
 
     // 4. 파티클 업데이트
     for (let i = this.particles.length - 1; i >= 0; i--) {

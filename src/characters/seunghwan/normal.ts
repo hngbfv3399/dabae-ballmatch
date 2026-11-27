@@ -1,8 +1,13 @@
-import type { CharacterConfig, CharacterState } from '../character.interface';
+import type { CharacterBehaviorContext, CharacterConfig, CharacterState } from '../character.interface';
 import { nearestEnemy } from '../targeting';
 
 // #region TYPES
-interface Grab {
+interface Cage {
+  x: number;
+  y: number;
+  radius: number;
+  axisX: number;
+  axisY: number;
   target: CharacterState;
   hits: number;
   vx: number;
@@ -12,7 +17,7 @@ interface Grab {
 }
 
 interface SeunghwanState extends CharacterState {
-  grab?: Grab;
+  cage?: Cage;
 }
 // #endregion TYPES
 
@@ -27,8 +32,13 @@ const SKILL_CONSTANTS = {
   DURATION: 3,
   HIT_INTERVAL: 0.5,
   DAMAGE_PER_HIT: 7,
+  FIGHTER_GAP: 8,
+  CAGE_PADDING: 14,
   TIMER_PRECISION: 0.000001,
 };
+
+const CAGE_COLOR = '#ffb26c';
+const CAGE_SIDES = 8;
 // #endregion CONSTANTS
 
 // #region HELPERS
@@ -36,23 +46,51 @@ function findGrabTarget(char: CharacterState, characters: CharacterState[]) {
   return nearestEnemy(char, characters.filter((target) => !target.airborneHeight && !target.restrainedBy), SKILL_CONSTANTS.REACH);
 }
 
-function release(char: SeunghwanState) {
-  const grab = char.grab;
-  if (!grab) return;
+function buildCage(char: CharacterState, target: CharacterState, ctx: CharacterBehaviorContext): Cage {
+  const radius = char.radius + target.radius + SKILL_CONSTANTS.FIGHTER_GAP / 2 + SKILL_CONSTANTS.CAGE_PADDING;
+  const angle = Math.atan2(target.y - char.y, target.x - char.x);
+  return {
+    x: Math.max(radius, Math.min(ctx.arenaWidth - radius, (char.x + target.x) / 2)),
+    y: Math.max(radius, Math.min(ctx.arenaHeight - radius, (char.y + target.y) / 2)),
+    radius,
+    axisX: Math.cos(angle),
+    axisY: Math.sin(angle),
+    target,
+    hits: 0,
+    vx: char.vx,
+    vy: char.vy,
+    targetVx: target.vx,
+    targetVy: target.vy,
+  };
+}
 
-  if (grab.target.restrainedBy === char) {
-    grab.target.restrainedBy = undefined;
-    if (!grab.target.isDead && !grab.target.isStunned) {
-      grab.target.vx = grab.targetVx;
-      grab.target.vy = grab.targetVy;
+function holdFighters(char: CharacterState, cage: Cage) {
+  const halfGap = SKILL_CONSTANTS.FIGHTER_GAP / 2;
+  const { target } = cage;
+  char.x = cage.x - cage.axisX * (target.radius + halfGap);
+  char.y = cage.y - cage.axisY * (target.radius + halfGap);
+  target.x = cage.x + cage.axisX * (char.radius + halfGap);
+  target.y = cage.y + cage.axisY * (char.radius + halfGap);
+  char.vx = char.vy = target.vx = target.vy = 0;
+}
+
+function release(char: SeunghwanState) {
+  const cage = char.cage;
+  if (!cage) return;
+
+  if (cage.target.restrainedBy === char) {
+    cage.target.restrainedBy = undefined;
+    if (!cage.target.isDead && !cage.target.isStunned) {
+      cage.target.vx = cage.targetVx;
+      cage.target.vy = cage.targetVy;
     }
   }
-  char.grab = undefined;
+  char.cage = undefined;
   char.skillActive = false;
   char.skillDurationLeft = 0;
   if (!char.isDead && !char.isStunned && !char.isConfused) {
-    char.vx = grab.vx;
-    char.vy = grab.vy;
+    char.vx = cage.vx;
+    char.vy = cage.vy;
   }
 }
 // #endregion HELPERS
@@ -68,9 +106,9 @@ export const seunghwanConfig: CharacterConfig = {
   attackPower: SKILL_CONSTANTS.ATTACK_POWER,
   baseAttackRange: SKILL_CONSTANTS.ATTACK_RANGE,
   skillChargeRate: 100 / SKILL_CONSTANTS.CHARGE_SECONDS,
-  skillName: '붙들고 연타',
-  skillDescription: `가까운 적을 붙잡아 ${SKILL_CONSTANTS.DURATION}초 동안 ${SKILL_CONSTANTS.HIT_INTERVAL}초마다 ${SKILL_CONSTANTS.DAMAGE_PER_HIT} 피해를 줍니다.`,
-  detailedDescription: '가까운 적이 들어올 때 스킬을 발동합니다. 승환이 기절하거나 혼란에 빠지면 붙잡힌 적이 풀려납니다.',
+  skillName: '영역전개 · 철장 난타',
+  skillDescription: `가까운 적 한 명을 작은 철장에 가두고 ${SKILL_CONSTANTS.DURATION}초 동안 ${SKILL_CONSTANTS.HIT_INTERVAL}초마다 ${SKILL_CONSTANTS.DAMAGE_PER_HIT} 피해를 줍니다.`,
+  detailedDescription: '승환과 대상은 철장 안에 고정됩니다. 승환이 기절하거나 혼란에 빠지면 철장이 열립니다.',
   // #endregion CONFIG
 
   // #region SKILL_TRIGGER
@@ -84,40 +122,39 @@ export const seunghwanConfig: CharacterConfig = {
       return;
     }
 
-    char.grab = { target, hits: 0, vx: char.vx, vy: char.vy, targetVx: target.vx, targetVy: target.vy };
+    char.cage = buildCage(char, target, ctx);
     char.skillDurationLeft = SKILL_CONSTANTS.DURATION;
-    char.vx = 0;
-    char.vy = 0;
     target.restrainedBy = char;
-    target.vx = 0;
-    target.vy = 0;
+    holdFighters(char, char.cage);
   },
   // #endregion SKILL_TRIGGER
 
   // #region UPDATE
   onUpdate(char: SeunghwanState, dt, ctx) {
-    const grab = char.grab;
-    if (!grab) return;
+    const cage = char.cage;
+    if (!cage) return;
 
-    if (char.isStunned || char.isConfused || char.restrainedBy || grab.target.isDead || grab.target.restrainedBy !== char) {
+    if (char.isStunned || char.isConfused || char.restrainedBy || cage.target.isDead || cage.target.restrainedBy !== char) {
       release(char);
       return;
     }
 
-    char.vx = 0;
-    char.vy = 0;
+    holdFighters(char, cage);
     const activeDt = Math.min(dt, char.skillDurationLeft);
     char.skillDurationLeft = Math.max(0, char.skillDurationLeft - activeDt);
     char.totalCcDuration = (char.totalCcDuration ?? 0) + activeDt;
     const elapsed = SKILL_CONSTANTS.DURATION - char.skillDurationLeft;
     const dueHits = Math.floor((elapsed + SKILL_CONSTANTS.TIMER_PRECISION) / SKILL_CONSTANTS.HIT_INTERVAL);
-    while (grab.hits < dueHits && !char.isDead && !grab.target.isDead) {
-      grab.hits += 1;
-      ctx.createExplosion(grab.target.x, grab.target.y, char.color, 8);
-      ctx.dealDamage(char, grab.target, SKILL_CONSTANTS.DAMAGE_PER_HIT, '🥊 붙들고 연타');
+    while (cage.hits < dueHits && !char.isDead && !cage.target.isDead) {
+      cage.hits += 1;
+      ctx.createExplosion(cage.target.x, cage.target.y, CAGE_COLOR, 12);
+      ctx.dealDamage(char, cage.target, SKILL_CONSTANTS.DAMAGE_PER_HIT, '🥊 철장 난타');
     }
 
-    if (grab.target.isDead || char.skillDurationLeft <= SKILL_CONSTANTS.TIMER_PRECISION) release(char);
+    if (cage.target.isDead || char.skillDurationLeft <= SKILL_CONSTANTS.TIMER_PRECISION) release(char);
+  },
+  onAfterPhysics(char: SeunghwanState) {
+    if (char.cage?.target.restrainedBy === char) holdFighters(char, char.cage);
   },
   // #endregion UPDATE
 
@@ -134,26 +171,78 @@ export const seunghwanConfig: CharacterConfig = {
   // #endregion DEATH
 
   // #region RENDER
-  onRenderExtra(char: SeunghwanState, ctx) {
-    if (!char.grab) return;
-    const { target } = char.grab;
+  onRenderBackground(char: SeunghwanState, ctx) {
+    if (!char.cage) return;
+    const { x, y, radius } = char.cage;
     ctx.save();
-    ctx.strokeStyle = '#ffc499';
-    ctx.lineWidth = 3;
-    ctx.setLineDash([6, 4]);
+    ctx.translate(x, y);
+    const floor = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
+    floor.addColorStop(0, '#282034');
+    floor.addColorStop(1, '#442a2a');
     ctx.beginPath();
-    ctx.moveTo(char.x, char.y);
-    ctx.lineTo(target.x, target.y);
+    for (let index = 0; index < CAGE_SIDES; index++) {
+      const angle = (index + 0.5) * Math.PI * 2 / CAGE_SIDES;
+      ctx.lineTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
+    }
+    ctx.closePath();
+    ctx.fillStyle = floor;
+    ctx.fill();
+    ctx.strokeStyle = '#221a24';
+    ctx.lineWidth = 10;
     ctx.stroke();
-    ctx.setLineDash([]);
+    ctx.strokeStyle = CAGE_COLOR;
+    ctx.lineWidth = 2;
+    ctx.shadowColor = '#ff7d40';
+    ctx.shadowBlur = 15;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.clip();
+
+    ctx.strokeStyle = 'rgba(255, 175, 128, 0.16)';
+    ctx.lineWidth = 1;
+    for (let offset = -radius * 2; offset <= radius * 2; offset += 16) {
+      ctx.beginPath();
+      ctx.moveTo(offset - radius, -radius);
+      ctx.lineTo(offset + radius, radius);
+      ctx.moveTo(offset + radius, -radius);
+      ctx.lineTo(offset - radius, radius);
+      ctx.stroke();
+    }
+    ctx.restore();
+  },
+  onRenderOverlay(char: SeunghwanState, ctx) {
+    if (!char.cage) return;
+    const { x, y, radius } = char.cage;
+    const labelY = Math.min(ctx.canvas.height - 14, y + radius + 12);
+    const progress = char.skillDurationLeft / SKILL_CONSTANTS.DURATION;
+    ctx.save();
+
+    for (let index = 0; index < CAGE_SIDES; index++) {
+      const angle = (index + 0.5) * Math.PI * 2 / CAGE_SIDES;
+      const postX = x + Math.cos(angle) * radius;
+      const postY = y + Math.sin(angle) * radius;
+      ctx.fillStyle = '#33212a';
+      ctx.fillRect(postX - 4, postY - 8, 8, 12);
+      ctx.fillStyle = '#ffe0b3';
+      ctx.fillRect(postX - 2, postY - 7, 4, 5);
+    }
+
+    ctx.fillStyle = '#1c141f';
     ctx.beginPath();
-    ctx.arc(target.x, target.y, target.radius + 6, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.roundRect(x - 37, labelY - 12, 74, 23, 4);
+    ctx.fill();
+    ctx.fillStyle = CAGE_COLOR;
+    ctx.fillRect(x - 30, labelY + 7, 60 * progress, 2);
+    ctx.fillStyle = '#fff0df';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('영역전개', x, labelY - 2);
     ctx.restore();
   },
   getStatusEffects(char) {
     return char.skillActive ? [{
-      icon: '🥊', label: '연타', color: char.color,
+      icon: '🥊', label: '영역전개', color: CAGE_COLOR,
       timeLeft: char.skillDurationLeft, duration: SKILL_CONSTANTS.DURATION,
     }] : [];
   },

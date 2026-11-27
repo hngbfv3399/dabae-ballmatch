@@ -189,11 +189,12 @@ This document maps character-specific file paths and `#region` maps to allow AI 
 - **File**: `src/characters/seunghwan/normal.ts`
 - **Role**: Disabler
 - **Region Map**:
-  - `CONSTANTS`: Grab reach, duration, and hit cadence.
-  - `SKILL_TRIGGER`: Wait for a nearby enemy and start the grab.
-  - `UPDATE`: Deliver timed hits and release the target.
+  - `CONSTANTS`: Grab reach, cage clearance, duration, and hit cadence.
+  - `HELPERS`: Fit the cage to the arena and place both fighters inside.
+  - `SKILL_TRIGGER`: Wait for a nearby enemy and open the cage.
+  - `UPDATE`: Deliver timed hits, hold cage positions after collisions, and release the target.
   - `DEATH`: Release the target when the caster dies.
-  - `RENDER`: Draw a tether and the combo timer.
+  - `RENDER`: Draw the octagonal cage, its corner posts, and the combo timer.
 
 ## 17. Hyeonkun (hyeonkun)
 - **File**: `src/characters/hyeonkun/normal.ts`
