@@ -20,8 +20,6 @@ export function getCharacterStatusEffects(char: CharacterState): CharacterStatus
   return [
     ...(char.isStunned ? [timed('💫', '기절', char.stunTimeLeft, '#facc15')] : []),
     ...(char.isConfused ? [timed('🌀', '혼란', char.confusedTimeLeft, '#fb7185')] : []),
-    ...(char.nayutaControlled ? [timed('⛓', '지배', char.nayutaControlTimeLeft, '#ef4444')] : []),
-    ...(char.isPoisoned ? [timed('☠', '독', char.poisonTimeLeft, '#84cc16')] : []),
     ...(char.isImmune || char.isSuInvisible ? [timed('🛡', '무적', char.immuneTimeLeft, '#67e8f9')] : []),
     ...(char.statusIndicators ?? []),
     ...(char.getStatusEffects?.(char) ?? []),

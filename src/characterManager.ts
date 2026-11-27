@@ -4,21 +4,14 @@ import { jihoConfig } from './characters/jiho/normal';
 import { suConfig } from './characters/su/normal';
 import { chanikConfig } from './characters/chanik/normal';
 import { chanhwiConfig } from './characters/chanhwi/normal';
-import { nayutaConfig } from './characters/nayuta/normal';
-import { unheeConfig } from './characters/unhee/normal';
 import { dongjunConfig } from './characters/dongjun/normal';
 import { seyeonConfig } from './characters/seyeon/normal';
-import { pumanConfig } from './characters/puman/normal';
 import { eunsuConfig } from './characters/eunsu/normal';
 import { myeongseokConfig } from './characters/myeongseok/normal';
 import { jujuConfig } from './characters/juju/normal';
-import { juyeonConfig } from './characters/juyeon/normal';
-import { sungjaeConfig } from './characters/sungjae/normal';
 import { mongshilConfig } from './characters/mongshil/normal';
-import { seojunConfig } from './characters/seojun/normal';
 import { jiwooConfig } from './characters/jiwoo/normal';
 import { junseokConfig } from './characters/junseok/normal';
-import { esConfig } from './characters/es/normal';
 import { jujuSingularityBossConfig } from './characters/juju/boss';
 
 // 이용 가능한 캐릭터 목록
@@ -28,21 +21,14 @@ export const availableCharacters: CharacterConfig[] = [
   suConfig,
   chanikConfig,
   chanhwiConfig,
-  nayutaConfig,
-  unheeConfig,
   dongjunConfig,
   seyeonConfig,
-  pumanConfig,
   eunsuConfig,
   myeongseokConfig,
   jujuConfig,
-  juyeonConfig,
-  sungjaeConfig,
   mongshilConfig,
-  seojunConfig,
   jiwooConfig,
   junseokConfig,
-  esConfig
 ];
 
 /**

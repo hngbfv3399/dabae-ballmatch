@@ -220,21 +220,6 @@ export class GameLounge {
         source.totalCcDuration = (source.totalCcDuration ?? 0) + duration;
         return true;
       },
-      applyDomination: (source, target, duration, isReflected = false) => {
-        // 지배는 적 전용 CC다. 어떤 캐릭터 훅에서 호출해도 아군에게는 적용하지 않는다.
-        if (
-          source.teamId !== undefined &&
-          target.teamId !== undefined &&
-          source.teamId === target.teamId
-        ) return false;
-        if (!isReflected && target.onReceiveCrowdControl?.(target, source, 'domination', duration, this.getBehaviorContext())) return false;
-        if (target.isCcImmune) return false;
-        target.nayutaControlled = true;
-        target.nayutaControlTimeLeft = Math.max(target.nayutaControlTimeLeft ?? 0, duration);
-        target.nayutaControllerId = source.id;
-        source.totalCcDuration = (source.totalCcDuration ?? 0) + duration;
-        return true;
-      },
       addFloatingText: (
         x: number,
         y: number,
@@ -998,12 +983,11 @@ export class GameLounge {
           char.vx = Math.cos(randomAngle) * baseSpeed;
           char.vy = Math.sin(randomAngle) * baseSpeed;
 
-          const isUnhee = char.id === "unhee";
           this.floatingTexts.push({
             x: char.x,
             y: char.y - 45,
-            text: isUnhee ? "🏋️ 기절 해제 (운동 끝)" : "🧼 기절 해제!",
-            color: isUnhee ? "#ff9900" : "#00ffcc",
+            text: "🧼 기절 해제!",
+            color: "#00ffcc",
             life: 1.2,
           });
           console.log(
@@ -1033,21 +1017,10 @@ export class GameLounge {
         char.baseAttackCooldown -= dt;
       }
 
-      // 스킬 게이지 충전 및 100% 도달 시 즉시 발동 검사 (기절 중에는 게이지 충전 불가, 지배당한 적도 충전 불가)
+      // 스킬 게이지 충전 및 100% 도달 시 즉시 발동 검사
       const ccBlocksSkill = (char.isStunned || char.isConfused) && !char.canUseSkillWhileCc;
-      if (!char.skillActive && !ccBlocksSkill && !char.nayutaControlled) {
-        let canCharge = true;
-        if (char.id === "nayuta") {
-          const hasControlled = this.characters.some(
-            (c) => !c.isDead && c.nayutaControlled && c.nayutaControllerId === char.id,
-          );
-          if (!hasControlled) {
-            canCharge = false;
-            char.skillGauge = 0; // 지배전에는 게이지 0 고정
-          }
-        }
-
-        if (canCharge && char.skillGauge < 100) {
+      if (!char.skillActive && !ccBlocksSkill) {
+        if (char.skillGauge < 100) {
           const rateMultiplier =
             char.cooldownMultiplier !== undefined
               ? 1.0 / char.cooldownMultiplier
@@ -1060,18 +1033,17 @@ export class GameLounge {
         }
       }
 
-      // 운희(unhee), 세연(seyeon) 스킬 게이지 충전 상태 1초 주기 콘솔 로그 출력
-      if (char.id === "unhee" || char.id === "seyeon") {
+      // 세연 스킬 게이지 충전 상태 1초 주기 콘솔 로그 출력
+      if (char.id === "seyeon") {
         const now = Date.now();
         if (char.lastGaugeLogTime === undefined) {
           char.lastGaugeLogTime = 0;
         }
         if (now - char.lastGaugeLogTime >= 1000) {
           char.lastGaugeLogTime = now;
-          const isCharging =
-            !char.skillActive && !char.isStunned && !char.nayutaControlled;
+          const isCharging = !char.skillActive && !char.isStunned;
           console.log(
-            `⏱️ [충전 로그] ${char.name} | 게이지: ${char.skillGauge.toFixed(1)}/100 | 충전여부: ${isCharging ? "🟢 충전중" : "🔴 정지"} (skillActive: ${char.skillActive}, isStunned: ${char.isStunned}, nayutaControlled: ${!!char.nayutaControlled})`,
+            `⏱️ [충전 로그] ${char.name} | 게이지: ${char.skillGauge.toFixed(1)}/100 | 충전여부: ${isCharging ? "🟢 충전중" : "🔴 정지"} (skillActive: ${char.skillActive}, isStunned: ${char.isStunned})`,
           );
         }
       }
@@ -1138,8 +1110,7 @@ export class GameLounge {
           if (
             !c1.skillActive &&
             (!c1.isStunned || c1.canUseSkillWhileCc) &&
-            !c1.isTyping &&
-            !c1.nayutaControlled
+            !c1.isTyping
           ) {
             const mult =
               c1.cooldownMultiplier !== undefined
@@ -1150,8 +1121,7 @@ export class GameLounge {
           if (
             !c2.skillActive &&
             (!c2.isStunned || c2.canUseSkillWhileCc) &&
-            !c2.isTyping &&
-            !c2.nayutaControlled
+            !c2.isTyping
           ) {
             const mult =
               c2.cooldownMultiplier !== undefined
@@ -1200,8 +1170,6 @@ export class GameLounge {
     this.dealDamage(attacker, target, attacker.attackPower);
     attacker.onBasicAttack?.(attacker, target, this.getBehaviorContext());
 
-    // 나유타 지배 판정은 충돌(resolveCollision)에서만 수행 — 기본 공격 중복 판정 제거
-
     const midX = (attacker.x + target.x) / 2;
     const midY = (attacker.y + target.y) / 2;
     this.createExplosion(midX, midY, attacker.color, 6);
@@ -1222,7 +1190,7 @@ export class GameLounge {
       });
     }
 
-    if (!attacker.skillActive && !attacker.nayutaControlled) {
+    if (!attacker.skillActive) {
       attacker.skillGauge = Math.min(100, attacker.skillGauge + 10);
     }
   }
@@ -1277,7 +1245,7 @@ export class GameLounge {
       );
     }
 
-    // 2. Invoke incoming damage protection & passive hook (e.g. Juju emergency swap, Su invisible immune, Seyeon charm immunity, Doyun shield, Chanhwi/Unhee dmg reduction)
+    // 2. Invoke the incoming damage protection and passive hook.
     if (target.onTakeDamage) {
       const result = target.onTakeDamage(
         target,
@@ -1390,7 +1358,7 @@ export class GameLounge {
         this.onCharacterDeath?.(target.id, attacker.id, this.characters.length);
       }
 
-      // Trigger character-specific death hook (e.g. Chanik slow release, Nayuta domination release, Eunsu clone destruction)
+      // Trigger the character-specific death hook.
       target.onDeath?.(target, attacker, context);
 
       this.createExplosion(target.x, target.y, "#ffffff", 40);

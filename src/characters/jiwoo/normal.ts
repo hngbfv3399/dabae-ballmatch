@@ -30,9 +30,7 @@ const SKILL_CONSTANTS = {
 function clearDebuffs(char: CharacterState): void {
   char.isStunned = false; char.stunTimeLeft = 0;
   char.isCharmed = false; char.charmTimeLeft = 0;
-  char.isPoisoned = false; char.poisonTimeLeft = 0;
   char.isConfused = false; char.confusedTimeLeft = 0;
-  char.nayutaControlled = false; char.nayutaControlTimeLeft = 0; char.nayutaControllerId = undefined;
 }
 // #endregion HELPERS
 
@@ -131,7 +129,6 @@ export const jiwooConfig: CharacterConfig = {
     if (type === 'stun') ctx.applyStun(target, source, duration, true);
     if (type === 'confusion') ctx.applyConfusion(target, source, duration, 0.2, true);
     if (type === 'charm') ctx.applyCharm(target, source, duration, true);
-    if (type === 'domination') ctx.applyDomination(target, source, duration, true);
     ctx.addFloatingText(source.x, source.y - 52, `🪞 ${type.toUpperCase()} 반사!`, target.color, 1);
     return true;
   },

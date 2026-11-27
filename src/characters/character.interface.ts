@@ -1,4 +1,4 @@
-export type CrowdControlType = 'stun' | 'confusion' | 'charm' | 'domination';
+export type CrowdControlType = 'stun' | 'confusion' | 'charm';
 
 export interface CharacterStatusEffect {
   icon: string;
@@ -52,7 +52,6 @@ export interface CharacterBehaviorContext {
   applyStun: (source: CharacterState, target: CharacterState, duration: number, isReflected?: boolean) => boolean;
   applyConfusion: (source: CharacterState, target: CharacterState, duration: number, rerollInterval: number, isReflected?: boolean) => boolean;
   applyCharm: (source: CharacterState, target: CharacterState, duration: number, isReflected?: boolean) => boolean;
-  applyDomination: (source: CharacterState, target: CharacterState, duration: number, isReflected?: boolean) => boolean;
   addFloatingText: (x: number, y: number, text: string, color: string, life?: number) => void;
   spawnBossDrop: (drop: BossDropDefinition) => void;
   spawnMapCut: (source: CharacterState, cut: MapCutDefinition) => void;
@@ -132,10 +131,6 @@ export interface CharacterState extends CharacterConfig {
   isStunned: boolean;         // 기절 상태
   stunTimeLeft: number;       // 기절 남은 시간 (초)
   scaleMultiplier: number;    // 도윤 덩크 슬램 도약 시 렌더링 크기 스케일 배율
-  nayutaControlled?: boolean; // 나유타 지배 상태 여부
-  nayutaControlTimeLeft?: number; // 나유타 지배 상태 남은 시간 (초)
-  nayutaControllerId?: string; // 지배를 적용한 캐릭터 ID
-  lastContactDmgTime?: number; // 나유타 지배 인형 자폭 충돌 피해 간격 쿨타임 (ms)
   doyunShield?: number; // 도윤 덩크슛 실드 양
   doyunShieldTimeLeft?: number; // 도윤 실드 지속 시간
   isSuInvisible?: boolean; // 수 정밀 저격 은신 및 무적 여부
@@ -148,9 +143,6 @@ export interface CharacterState extends CharacterConfig {
   statusIndicators?: CharacterStatusEffect[]; // 캐릭터 고유 상태 UI 데이터
   isCharmed?: boolean; // 세연 매혹 상태 여부
   charmTimeLeft?: number; // 매혹 남은 시간 (초)
-  isPoisoned?: boolean; // 푸만 독성 상태 여부
-  poisonTimeLeft?: number; // 독성 남은 시간 (초)
-  poisonDamageTimer?: number; // 독성 대미지 틱 타이머 (초)
   isImmune?: boolean; // 주주 피해 무적 보호막 여부
   immuneTimeLeft?: number; // 무적 보호막 남은 시간 (초)
   isConfused?: boolean; // 혼란 상태: 이동 방향이 무작위로 전환되고 공격/스킬 사용 불가

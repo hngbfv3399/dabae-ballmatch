@@ -4,8 +4,8 @@ import type { MutationCtx } from "./_generated/server";
 import { v } from "convex/values";
 
 const CHARACTER_IDS = new Set([
-  "doyun", "jiho", "su", "chanik", "chanhwi", "nayuta", "unhee", "dongjun", "seyeon", "puman",
-  "eunsu", "myeongseok", "juju", "juyeon", "sungjae", "mongshil", "seojun", "jiwoo", "junseok", "es", "juju_singularity_boss",
+  "doyun", "jiho", "su", "chanik", "chanhwi", "dongjun", "seyeon",
+  "eunsu", "myeongseok", "juju", "mongshil", "jiwoo", "junseok", "juju_singularity_boss",
 ]);
 const MODES = new Set(["all", "solo", "2", "3", "4", "5", "6", "team", "team:deathmatch", "team:control", "team:relic", "boss"]);
 const MAX_PARTICIPANTS = 6;

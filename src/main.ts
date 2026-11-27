@@ -157,6 +157,10 @@ let teamGameType: TeamGameType = "deathmatch";
 let bossCharacterId: string | null = null;
 const LARGE_SOLO_CHARACTER_RADIUS = 53;
 const BOSS_CHALLENGER_COUNT = 4;
+const TOURNAMENT_ENTRANT_COUNT = Math.min(16, availableCharacters.length);
+const registeredCharacters = new Map(
+  [...availableCharacters, ...availableBossCharacters].map((character) => [character.id, character]),
+);
 let tournamentState: TournamentState | null = null;
 
 function getCharacterFamilyId(character: { id: string; characterFamilyId?: string }) {
@@ -168,7 +172,9 @@ function getSelectedBossFamilyId() {
   return boss ? getCharacterFamilyId(boss) : null;
 }
 
-const TOURNAMENT_ROUND_NAMES = ["16강", "8강", "4강", "결승"];
+function tournamentRoundName(round: TournamentMatch[]) {
+  return round.length === 1 ? "결승" : `${round.length * 2}강`;
+}
 
 function tournamentName(id: string | null) {
   return availableCharacters.find((character) => character.id === id)?.name ?? "대기";
@@ -176,7 +182,19 @@ function tournamentName(id: string | null) {
 
 function renderTournamentBracket() {
   if (!tournamentState) return "";
-  return `<div class="tournament-bracket">${tournamentState.rounds.map((round, roundIndex) => `<div class="tournament-round"><strong>${TOURNAMENT_ROUND_NAMES[roundIndex]}</strong>${round.map((match, matchIndex) => `<div class="tournament-match ${match.winnerId ? "complete" : ""}"><span>${matchIndex + 1}. ${tournamentName(match.players[0])}</span><span>${tournamentName(match.players[1])}</span><b>${match.winnerId ? `→ ${tournamentName(match.winnerId)}` : ""}</b></div>`).join("")}</div>`).join("")}</div>`;
+  const rounds = tournamentState.rounds.map((round) => {
+    const matches = round.map((match, index) => {
+      const [entrant, opponent] = match.players;
+      const opponentLabel = match.winnerId && opponent === null ? "부전승" : tournamentName(opponent);
+      return `<div class="tournament-match ${match.winnerId ? "complete" : ""}">
+        <span>${index + 1}. ${tournamentName(entrant)}</span>
+        <span>${opponentLabel}</span>
+        <b>${match.winnerId ? `→ ${tournamentName(match.winnerId)}` : ""}</b>
+      </div>`;
+    }).join("");
+    return `<div class="tournament-round"><strong>${tournamentRoundName(round)}</strong>${matches}</div>`;
+  }).join("");
+  return `<div class="tournament-bracket">${rounds}</div>`;
 }
 
 function updateTournamentHeader() {
@@ -184,7 +202,7 @@ function updateTournamentHeader() {
   const match = findNextTournamentMatch();
   tournamentHeader.classList.remove("hidden");
   tournamentStatus.textContent = match
-    ? `🏆 ${TOURNAMENT_ROUND_NAMES[match.roundIndex]} · ${match.matchIndex + 1}경기  |  ${tournamentName(match.match.players[0])} VS ${tournamentName(match.match.players[1])}`
+    ? `🏆 ${tournamentRoundName(tournamentState.rounds[match.roundIndex])} · ${match.matchIndex + 1}경기  |  ${tournamentName(match.match.players[0])} VS ${tournamentName(match.match.players[1])}`
     : `🏆 토너먼트 우승: ${tournamentName(tournamentState.championId ?? null)}`;
 }
 
@@ -200,15 +218,30 @@ function findNextTournamentMatch() {
 }
 
 function startTournament() {
-  if (selectedIds.size !== 16) return;
+  if (TOURNAMENT_ENTRANT_COUNT < 2 || selectedIds.size !== TOURNAMENT_ENTRANT_COUNT) return;
   const entrants = [...selectedIds];
   for (let index = entrants.length - 1; index > 0; index -= 1) {
     const randomIndex = Math.floor(Math.random() * (index + 1));
     [entrants[index], entrants[randomIndex]] = [entrants[randomIndex], entrants[index]];
   }
-  const firstRound: TournamentMatch[] = Array.from({ length: 8 }, (_, index) => ({ players: [entrants[index * 2], entrants[index * 2 + 1]] }));
+  const firstRoundSize = 2 ** Math.ceil(Math.log2(entrants.length));
+  const firstRoundMatchCount = firstRoundSize / 2;
+  const firstRound: TournamentMatch[] = Array.from({ length: firstRoundMatchCount }, (_, index) => ({
+    players: [entrants[index], entrants[index + firstRoundMatchCount] ?? null],
+  }));
+  const rounds = [firstRound];
+  for (let size = firstRoundMatchCount / 2; size >= 1; size /= 2) {
+    rounds.push(Array.from({ length: size }, () => ({ players: [null, null] })));
+  }
+  // 상대가 없는 첫 라운드 참가자는 경기 없이 다음 라운드에 배정한다.
+  firstRound.forEach((match, index) => {
+    const [entrant, opponent] = match.players;
+    if (entrant === null || opponent !== null) return;
+    match.winnerId = entrant;
+    rounds[1][Math.floor(index / 2)].players[index % 2] = entrant;
+  });
   tournamentState = {
-    rounds: [firstRound, Array.from({ length: 4 }, () => ({ players: [null, null] })), Array.from({ length: 2 }, () => ({ players: [null, null] })), [{ players: [null, null] }]],
+    rounds,
     currentRound: 0,
     awaitingNext: false,
   };
@@ -287,9 +320,6 @@ const DEFAULT_TIERS: Record<string, "S" | "A" | "B" | "C" | "D" | "E" | "F"> = {
   chanik: "B",
   dongjun: "B",
   myeongseok: "C",
-  puman: "C",
-  unhee: "D",
-  nayuta: "D",
   doyun: "E",
   su: "F",
 };
@@ -706,7 +736,7 @@ function initLobby(preserveSelections = false) {
       }
     }
     const worstKillerName = worstKillerId
-      ? availableCharacters.find((c) => c.id === worstKillerId)?.name || "없음"
+      ? registeredCharacters.get(worstKillerId)?.name || "없음"
       : "없음";
     const worstKillerStr = worstKillerId
       ? `${worstKillerName} (${worstKillerCount}데스)`
@@ -723,7 +753,7 @@ function initLobby(preserveSelections = false) {
       }
     }
     const bestVictimName = bestVictimId
-      ? availableCharacters.find((c) => c.id === bestVictimId)?.name || "없음"
+      ? registeredCharacters.get(bestVictimId)?.name || "없음"
       : "없음";
     const bestVictimStr = bestVictimId
       ? `${bestVictimName} (${bestVictimCount}킬)`
@@ -935,7 +965,7 @@ function updateStartButtonState() {
   let canStart = false;
 
   if (currentMode === "tournament") {
-    canStart = selectedIds.size === 16;
+    canStart = TOURNAMENT_ENTRANT_COUNT >= 2 && selectedIds.size === TOURNAMENT_ENTRANT_COUNT;
   } else if (currentMode === "boss") {
     // 보스전 (1vs4): 보스 1명 및 도전자 4명일 때 활성화
     canStart = bossCharacterId !== null && selectedRedIds.size === BOSS_CHALLENGER_COUNT;
@@ -958,7 +988,7 @@ function updateStartButtonState() {
   // 게임 시작 버튼 문구에 가이드 메시지 실시간 노출
   let startBtnText = "게임 시작하기";
   if (currentMode === "tournament") {
-    startBtnText = `토너먼트 시작 (16강 ${selectedIds.size}/16명 선택됨)`;
+    startBtnText = `토너먼트 시작 (${selectedIds.size}/${TOURNAMENT_ENTRANT_COUNT}명 선택됨)`;
   } else if (currentMode === "team") {
     startBtnText = `게임 시작 (팀전 RED ${selectedRedIds.size}/3 | BLUE ${selectedBlueIds.size}/3)`;
   } else if (currentMode === "boss") {
@@ -975,7 +1005,7 @@ function updateStartButtonState() {
     } else if (currentMode === "boss") {
       selectionSummary.textContent = `보스 ${bossCharacterId ? 1 : 0}/1 · 도전자 ${selectedRedIds.size}/${BOSS_CHALLENGER_COUNT} 편성`;
     } else if (currentMode === "tournament") {
-      selectionSummary.textContent = `16강 참가자 ${selectedIds.size}/16명 선택`;
+      selectionSummary.textContent = `토너먼트 참가자 ${selectedIds.size}/${TOURNAMENT_ENTRANT_COUNT}명 선택`;
     } else {
       selectionSummary.textContent = `개인전 참가자 ${selectedIds.size}명 · 최소 2명 필요`;
     }
@@ -1389,7 +1419,7 @@ function showWinner(winner: CharacterState | null, allChars: CharacterState[]) {
       const followingMatch = followingRound[Math.floor(next.matchIndex / 2)];
       followingMatch.players[next.matchIndex % 2] = resolvedWinner.id;
       tournamentState.awaitingNext = true;
-      winnerInfo.innerHTML = `<div class="winner-trophy">🏆</div><h2 class="winner-title">${TOURNAMENT_ROUND_NAMES[next.roundIndex]} 결과</h2><div class="win-name" style="color:${resolvedWinner.color}">${resolvedWinner.name} 승리</div><p class="win-desc">다음 1대1 경기를 진행하세요.</p>${renderTournamentBracket()}`;
+      winnerInfo.innerHTML = `<div class="winner-trophy">🏆</div><h2 class="winner-title">${tournamentRoundName(tournamentState.rounds[next.roundIndex])} 결과</h2><div class="win-name" style="color:${resolvedWinner.color}">${resolvedWinner.name} 승리</div><p class="win-desc">다음 1대1 경기를 진행하세요.</p>${renderTournamentBracket()}`;
       modalCloseBtn.textContent = "다음 경기";
     }
     winnerModal.classList.remove("hidden");
@@ -1659,7 +1689,7 @@ function startRandomGame() {
         selectedRedIds.add(character.id);
       });
   } else if (currentMode === "tournament") {
-    shuffled.slice(0, 16).forEach((character) => selectedIds.add(character.id));
+    shuffled.slice(0, TOURNAMENT_ENTRANT_COUNT).forEach((character) => selectedIds.add(character.id));
   } else {
     const count = /^[2-6]$/.test(selectedStatsMode)
       ? Number(selectedStatsMode)
@@ -1739,7 +1769,7 @@ function subscribeToGlobalData() {
     api.stats.getStats,
     { mode },
     (statsList) => {
-      currentGlobalStats = statsList;
+      currentGlobalStats = statsList.filter((item) => registeredCharacters.has(item.characterId));
       updateLobbyUI();
     },
   );
@@ -1748,7 +1778,9 @@ function subscribeToGlobalData() {
     api.stats.getCounters,
     { mode },
     (countersList) => {
-      currentGlobalCounters = countersList;
+      currentGlobalCounters = countersList.filter(
+        (item) => registeredCharacters.has(item.victimId) && registeredCharacters.has(item.killerId),
+      );
       updateLobbyUI();
     },
   );
@@ -1757,7 +1789,9 @@ function subscribeToGlobalData() {
     api.stats.getDamageRanking,
     { mode },
     (rankingList) => {
-      currentGlobalDamageRanking = rankingList;
+      currentGlobalDamageRanking = rankingList.filter((item) =>
+        availableCharacters.some((character) => character.id === item.characterId),
+      );
       updateLobbyUI();
     },
   );
@@ -1892,7 +1926,7 @@ function updateLobbyUI() {
       }
     }
     const worstKillerName = worstKillerId
-      ? availableCharacters.find((c) => c.id === worstKillerId)?.name || "없음"
+      ? registeredCharacters.get(worstKillerId)?.name || "없음"
       : "없음";
     const worstKillerStr = worstKillerId
       ? `${worstKillerName} (${worstKillerCount}데스)`
@@ -1908,7 +1942,7 @@ function updateLobbyUI() {
       }
     }
     const bestVictimName = bestVictimId
-      ? availableCharacters.find((c) => c.id === bestVictimId)?.name || "없음"
+      ? registeredCharacters.get(bestVictimId)?.name || "없음"
       : "없음";
     const bestVictimStr = bestVictimId
       ? `${bestVictimName} (${bestVictimCount}킬)`
@@ -2059,7 +2093,7 @@ function initModeSelection() {
     solo: "⚔️ 개인전: 최후의 1인이 승리하는 배틀로얄 방식입니다. (최소 2명 선택 필요)",
     team: "🔴🔵 팀전: 레드팀과 블루팀으로 나뉘어 전면전을 펼칩니다. 아군 킬(Friendly Fire)은 면역입니다.",
     boss: "👑 보스전: 전용 보스 캐릭터(1명) vs 도전자들의 비대칭 대결입니다. 보스의 능력치와 스킬은 전용 파일에서 정의됩니다.",
-    tournament: "🏆 토너먼트: 정확히 16명을 선택하세요. 무작위 16강 대진부터 결승까지 모두 1대1로 진행합니다.",
+    tournament: `🏆 토너먼트: ${TOURNAMENT_ENTRANT_COUNT}명을 선택하세요. 대진을 무작위로 배정하며 빈자리는 부전승으로 처리합니다.`,
   };
 
   modeTabs.forEach((tab) => {
