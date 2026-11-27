@@ -101,8 +101,8 @@ export function resolveCollision(
   // 캐릭터들이 서로 겹쳐서 끼는 현상을 방지합니다.
   const overlap = minDistance - distance;
   // 각 캐릭터를 서로 반대 방향으로 절반씩 밀어냄
-  const nx = dx / distance;
-  const ny = dy / distance;
+  const nx = distance === 0 ? 1 : dx / distance;
+  const ny = distance === 0 ? 0 : dy / distance;
 
   c1.x -= nx * (overlap / 2);
   c1.y -= ny * (overlap / 2);

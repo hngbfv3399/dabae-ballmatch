@@ -124,38 +124,6 @@ body {
   border-color: var(--text-secondary);
 }
 
-.tournament-bracket {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(130px, 1fr));
-  gap: 0.65rem;
-  width: 100%;
-  margin-top: 1rem;
-  overflow-x: auto;
-  text-align: left;
-}
-
-.tournament-round {
-  display: flex;
-  min-width: 130px;
-  flex-direction: column;
-  gap: 0.45rem;
-  color: #ffe08a;
-  font-size: 0.72rem;
-}
-
-.tournament-match {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  padding: 0.45rem;
-  border: 1px solid rgba(255,255,255,0.12);
-  border-radius: 6px;
-  background: rgba(0,0,0,0.22);
-  color: var(--text-secondary);
-}
-
-.tournament-match.complete b { color: #39ff14; }
-
 /* ==================== LOBBY VIEW ==================== */
 .lobby-header {
   text-align: center;
@@ -476,6 +444,19 @@ body {
   max-width: 1200px;
 }
 
+.arena-surface {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.arena-effects {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
 #game-canvas {
   width: 100%;
   height: 100%;
@@ -762,8 +743,8 @@ body {
   }
   .status-banner { order: 3; width: 100%; font-size: 1rem; text-align: center; }
   .alive-counter { padding: 0.35rem 0.65rem; font-size: 0.8rem; }
-  .boss-battle-header, .team-battle-header, #tournament-battle-header { margin-bottom: 0.65rem !important; padding: 0.7rem !important; border-radius: 10px !important; }
-  .boss-battle-header span, .team-battle-header span { font-size: 0.78rem !important; }
+  .team-battle-header { margin-bottom: 0.65rem !important; padding: 0.7rem !important; border-radius: 10px !important; }
+  .team-battle-header span { font-size: 0.78rem !important; }
   .game-main { gap: 0.7rem; }
   /* 캔버스의 4:3 비율을 유지해 모바일에서도 전장을 최대한 크게 보여 준다. */
   .game-lounge-wrapper { aspect-ratio: 4 / 3; border-radius: 8px; }
@@ -794,9 +775,7 @@ body {
   }
   #game-view.is-focus-mode .game-header > :not(#focus-mode-btn),
   #game-view.is-focus-mode .hud-sidebar,
-  #game-view.is-focus-mode .boss-battle-header,
-  #game-view.is-focus-mode .team-battle-header,
-  #game-view.is-focus-mode #tournament-battle-header { display: none !important; }
+  #game-view.is-focus-mode .team-battle-header { display: none !important; }
   #game-view.is-focus-mode .game-main {
     position: absolute;
     inset: 0;
@@ -814,11 +793,9 @@ body {
     border-radius: 0;
     background: #000;
   }
-  #game-view.is-focus-mode #game-canvas {
-    width: auto;
+  #game-view.is-focus-mode .arena-surface {
+    width: min(100%, 133.333dvh);
     height: auto;
-    max-width: 100%;
-    max-height: 100%;
     aspect-ratio: 4 / 3;
   }
   .hud-list { gap: 0.4rem; }
@@ -829,8 +806,7 @@ body {
 
   /* 다인전: 모든 전투원의 HP·스킬 게이지를 가로 스크롤 없이 비교한다. */
   #game-view[data-mode="solo"] .hud-list,
-  #game-view[data-mode="team"] .hud-list,
-  #game-view[data-mode="boss"] .hud-list {
+  #game-view[data-mode="team"] .hud-list {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     overflow: visible;
@@ -838,8 +814,7 @@ body {
     gap: 0.45rem;
   }
   #game-view[data-mode="solo"] .hud-item,
-  #game-view[data-mode="team"] .hud-item,
-  #game-view[data-mode="boss"] .hud-item {
+  #game-view[data-mode="team"] .hud-item {
     min-width: 0;
     min-height: 64px;
     padding: 0.42rem;
@@ -847,32 +822,22 @@ body {
     border-radius: 8px;
   }
   #game-view[data-mode="solo"] .hud-info,
-  #game-view[data-mode="team"] .hud-info,
-  #game-view[data-mode="boss"] .hud-info { gap: 0.25rem; min-width: 0; }
+  #game-view[data-mode="team"] .hud-info { gap: 0.25rem; min-width: 0; }
   #game-view[data-mode="solo"] .hud-name-row,
-  #game-view[data-mode="team"] .hud-name-row,
-  #game-view[data-mode="boss"] .hud-name-row { font-size: 0.7rem; gap: 0.2rem; }
+  #game-view[data-mode="team"] .hud-name-row { font-size: 0.7rem; gap: 0.2rem; }
   #game-view[data-mode="solo"] .hud-hp-text,
-  #game-view[data-mode="team"] .hud-hp-text,
-  #game-view[data-mode="boss"] .hud-hp-text { font-size: 0.62rem; white-space: nowrap; }
+  #game-view[data-mode="team"] .hud-hp-text { font-size: 0.62rem; white-space: nowrap; }
   #game-view[data-mode="solo"] .hud-avatar .avatar-img,
   #game-view[data-mode="solo"] .hud-avatar .avatar-text,
   #game-view[data-mode="team"] .hud-avatar .avatar-img,
-  #game-view[data-mode="team"] .hud-avatar .avatar-text,
-  #game-view[data-mode="boss"] .hud-avatar .avatar-img,
-  #game-view[data-mode="boss"] .hud-avatar .avatar-text { width: 27px; height: 27px; font-size: 0.62rem; }
+  #game-view[data-mode="team"] .hud-avatar .avatar-text { width: 27px; height: 27px; font-size: 0.62rem; }
   #game-view[data-mode="solo"] .skill-indicator,
-  #game-view[data-mode="team"] .skill-indicator,
-  #game-view[data-mode="boss"] .skill-indicator { right: 0.28rem; top: 0.2rem; font-size: 0.54rem; }
+  #game-view[data-mode="team"] .skill-indicator { right: 0.28rem; top: 0.2rem; font-size: 0.54rem; }
 
-  /* 팀전·보스전은 상단 목표 정보가 한 줄씩 명확하게 유지된다. */
-  #game-view[data-mode="team"] .alive-counter,
-  #game-view[data-mode="boss"] .alive-counter { display: none; }
-  #game-view[data-mode="boss"] .game-header,
+  /* 팀전은 상단 목표 정보가 한 줄씩 명확하게 유지된다. */
+  #game-view[data-mode="team"] .alive-counter { display: none; }
   #game-view[data-mode="team"] .game-header { display: grid; grid-template-columns: auto 1fr; align-items: center; }
-  #game-view[data-mode="boss"] .status-banner,
   #game-view[data-mode="team"] .status-banner { grid-column: 2; grid-row: 1; order: initial; font-size: 0.86rem; text-align: right; }
-  #game-view[data-mode="boss"] .boss-battle-header,
   #game-view[data-mode="team"] .team-battle-header {
     position: sticky;
     top: 54px;
@@ -881,14 +846,6 @@ body {
     margin-right: -0.1rem !important;
     box-shadow: 0 6px 18px rgba(0,0,0,0.32) !important;
   }
-  #game-view[data-mode="boss"] .boss-battle-header > div:first-child {
-    display: grid !important;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.4rem;
-  }
-  #game-view[data-mode="boss"] #boss-name-label { font-size: 0.86rem !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #game-view[data-mode="boss"] #boss-hp-ratio { font-size: 0.82rem !important; white-space: nowrap; }
-  #game-view[data-mode="boss"] .boss-battle-header > div:last-child { height: 15px !important; border-radius: 6px !important; }
   #game-view[data-mode="team"] .team-battle-header > div:first-child {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -922,23 +879,17 @@ body {
   .mode-tabs { grid-template-columns: 1fr; }
   .game-lounge-wrapper { aspect-ratio: 4 / 3; }
   #game-view[data-mode="solo"] .hud-list,
-  #game-view[data-mode="team"] .hud-list,
-  #game-view[data-mode="boss"] .hud-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #game-view[data-mode="team"] .hud-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #game-view[data-mode="solo"] .hud-item,
-  #game-view[data-mode="team"] .hud-item,
-  #game-view[data-mode="boss"] .hud-item { min-height: 54px; padding: 0.35rem; gap: 0.3rem; }
+  #game-view[data-mode="team"] .hud-item { min-height: 54px; padding: 0.35rem; gap: 0.3rem; }
   #game-view[data-mode="solo"] .hud-avatar .avatar-img,
   #game-view[data-mode="solo"] .hud-avatar .avatar-text,
   #game-view[data-mode="team"] .hud-avatar .avatar-img,
-  #game-view[data-mode="team"] .hud-avatar .avatar-text,
-  #game-view[data-mode="boss"] .hud-avatar .avatar-img,
-  #game-view[data-mode="boss"] .hud-avatar .avatar-text { width: 23px; height: 23px; font-size: 0.56rem; }
+  #game-view[data-mode="team"] .hud-avatar .avatar-text { width: 23px; height: 23px; font-size: 0.56rem; }
   #game-view[data-mode="solo"] .hud-name-row,
-  #game-view[data-mode="team"] .hud-name-row,
-  #game-view[data-mode="boss"] .hud-name-row { font-size: 0.65rem; }
+  #game-view[data-mode="team"] .hud-name-row { font-size: 0.65rem; }
   #game-view[data-mode="solo"] .hud-hp-text,
-  #game-view[data-mode="team"] .hud-hp-text,
-  #game-view[data-mode="boss"] .hud-hp-text { font-size: 0.56rem; }
+  #game-view[data-mode="team"] .hud-hp-text { font-size: 0.56rem; }
 }
 
 .skill-indicator {
@@ -1936,41 +1887,6 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.1) !important;
 }
 
-/* 보스전 UI 애니메이션 및 스타일 */
-.boss-crown-badge {
-  position: absolute;
-  top: -8px;
-  right: -8px;
-  font-size: 1.25rem;
-  background: rgba(18, 18, 37, 0.85);
-  border-radius: 50%;
-  width: 28px;
-  height: 28px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1.5px solid #ffd700;
-  box-shadow: 0 0 8px rgba(255, 215, 0, 0.4);
-  z-index: 10;
-  cursor: pointer;
-  animation: crown-glow 2s infinite alternate;
-}
-
-@keyframes crown-glow {
-  0% { transform: scale(1); box-shadow: 0 0 4px rgba(255, 215, 0, 0.3); }
-  100% { transform: scale(1.1) rotate(5deg); box-shadow: 0 0 12px rgba(255, 215, 0, 0.6); }
-}
-
-.character-card.boss-selected {
-  border-color: #ffd700 !important;
-  box-shadow: 0 0 20px rgba(255, 215, 0, 0.18) !important;
-}
-
-.character-card.boss-selected .avatar-img {
-  border-color: #ffd700 !important;
-  box-shadow: 0 0 10px rgba(255, 215, 0, 0.2) !important;
-}
-
 /* 팀전 UI 및 구별용 링 스타일 */
 .team-indicator-1 {
   border: 2.5px solid #ff3b30 !important;
@@ -2002,7 +1918,7 @@ body {
 .mode-deck-heading h2 { margin-top: 0.25rem; font-size: clamp(1.15rem, 2.4vw, 1.55rem); }
 .stats-shortcut { border: 1px solid rgba(255,215,0,0.45); background: transparent; color: var(--neon-yellow); padding: 0.55rem 0.75rem; border-radius: 6px; cursor: pointer; font-weight: 800; }
 
-.mode-command-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.55rem; }
+.mode-command-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
 .mode-command-tabs .mode-tab {
   min-height: 94px;
   display: grid;
@@ -2071,9 +1987,7 @@ body {
 .row-team-selector { gap: 0.35rem; }
 .row-team-selector button { min-width: 65px; padding: 0.36rem 0.45rem !important; font-size: 0.64rem !important; }
 .mode-row-badge { align-self: center; border-radius: 3px; padding: 0.28rem 0.4rem; font-family: 'Orbit', sans-serif; font-size: 0.62rem; font-weight: 800; }
-.mode-row-badge.red { background: #ff3b30; color: #fff; }.mode-row-badge.blue { background: #007aff; color: #fff; }.mode-row-badge.boss { background: #ffd700; color: #000; }
-.character-row.boss-selected { border-left-color: #ffd700 !important; background: rgba(255,215,0,0.1); }
-.character-row.boss-selected .avatar-img { border-color: #ffd700 !important; }
+.mode-row-badge.red { background: #ff3b30; color: #fff; }.mode-row-badge.blue { background: #007aff; color: #fff; }
 
 .lobby-controls { position: sticky; top: 1rem; }
 .launch-dock { padding: 1.1rem; border: 1px solid rgba(0,242,254,0.32); background: linear-gradient(145deg, rgba(0,242,254,0.1), rgba(127,0,255,0.1)); }

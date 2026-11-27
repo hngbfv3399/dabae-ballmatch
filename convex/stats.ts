@@ -5,9 +5,9 @@ import { v } from "convex/values";
 
 const CHARACTER_IDS = new Set([
   "doyun", "jiho", "su", "chanik", "chanhwi", "dongjun", "seyeon",
-  "eunsu", "myeongseok", "juju", "mongshil", "jiwoo", "junseok", "juju_singularity_boss",
+  "eunsu", "myeongseok", "juju", "mongshil", "jiwoo", "junseok", "gaeun", "yunji", "seunghwan", "hyeonkun",
 ]);
-const MODES = new Set(["all", "solo", "2", "3", "4", "5", "6", "team", "team:deathmatch", "team:control", "team:relic", "boss"]);
+const MODES = new Set(["all", "solo", "2", "3", "4", "5", "6", "team", "team:deathmatch", "team:control", "team:relic"]);
 const MAX_PARTICIPANTS = 6;
 
 function assertCharacterId(characterId: string): void {
@@ -257,19 +257,7 @@ export const resetMatchHistoryBatch = internalMutation({
   },
 });
 
-export const recordBossResult = mutation({
-  args: { bossId: v.string(), cleared: v.boolean() },
-  handler: async (ctx, args) => {
-    assertCharacterId(args.bossId);
-    const existing = await ctx.db.query("bossStats").withIndex("by_boss", (q) => q.eq("bossId", args.bossId)).unique();
-    if (existing) {
-      await ctx.db.patch(existing._id, { games: existing.games + 1, clears: existing.clears + (args.cleared ? 1 : 0) });
-    } else {
-      await ctx.db.insert("bossStats", { bossId: args.bossId, games: 1, clears: args.cleared ? 1 : 0 });
-    }
-  },
-});
-
+// 삭제된 보스전의 전적 조회는 보존한다.
 export const getBossDifficulty = query({
   args: {},
   handler: async (ctx) => {

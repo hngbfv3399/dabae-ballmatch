@@ -8,56 +8,18 @@ export interface CharacterStatusEffect {
   color: string;
 }
 
-export interface BossDropDefinition {
-  x: number;
-  y: number;
-  name: string;
-  icon: string;
-  color: string;
-  duration: number;
-  heal: number;
-  damageMultiplier: number;
-  speedMultiplier: number;
-  immunityDuration: number;
-}
-
-export interface MapCutDefinition {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  angle?: number;
-  warningDuration: number;
-  activeDuration: number;
-  damage: number;
-}
-
-export interface CinematicRequest {
-  duration: number;
-  title: string;
-  quote?: string;
-  tone: 'void' | 'time' | 'end';
-  freezePlayers?: boolean;
-  hidePlayers?: boolean;
-  quoteDuration?: number;
-  lightDelay?: number;
-  lightDuration?: number;
-}
-
 export interface CharacterBehaviorContext {
   characters: CharacterState[];
   createParticle: (x: number, y: number, color: string, size?: number, life?: number) => void;
   createExplosion: (x: number, y: number, color: string, count?: number) => void;
-  dealDamage: (attacker: CharacterState, target: CharacterState, amount: number, customText?: string) => void;
+  dealDamage: (attacker: CharacterState, target: CharacterState, amount: number, customText?: string) => boolean;
   applyStun: (source: CharacterState, target: CharacterState, duration: number, isReflected?: boolean) => boolean;
   applyConfusion: (source: CharacterState, target: CharacterState, duration: number, rerollInterval: number, isReflected?: boolean) => boolean;
   applyCharm: (source: CharacterState, target: CharacterState, duration: number, isReflected?: boolean) => boolean;
   addFloatingText: (x: number, y: number, text: string, color: string, life?: number) => void;
-  spawnBossDrop: (drop: BossDropDefinition) => void;
-  spawnMapCut: (source: CharacterState, cut: MapCutDefinition) => void;
-  startCinematic: (request: CinematicRequest) => void;
   arenaWidth: number;
   arenaHeight: number;
+  arenaEffects: HTMLElement | null;
   logMessage?: (msg: string, type: string) => void;
 }
 
@@ -65,8 +27,7 @@ export interface CharacterConfig {
   id: string;
   name: string;
   image?: string;          // 캐릭터 초상화 이미지 경로 (선택 사항)
-  characterFamilyId?: string; // 일반/보스 버전을 묶는 동일 캐릭터 계열 ID
-  radius?: number;         // 전용 보스 등 캐릭터별 기본 충돌 반지름
+  radius?: number;         // 캐릭터별 기본 충돌 반지름
   maxHp: number;
   speed: number;          // 기본 속도 배율
   attackPower: number;    // 기본 공격력
@@ -82,9 +43,13 @@ export interface CharacterConfig {
 
   // === Lifecycle Hooks (character-specific logic) ===
   onSkillTrigger?: (char: CharacterState, ctx: CharacterBehaviorContext) => void;
+  canStartSkill?: (char: CharacterState, ctx: CharacterBehaviorContext) => boolean;
   onUpdate?: (char: CharacterState, dt: number, ctx: CharacterBehaviorContext) => void;
   onCollisionWithTarget?: (char: CharacterState, opponent: CharacterState, ctx: CharacterBehaviorContext) => void;
-  onBasicAttack?: (char: CharacterState, opponent: CharacterState, ctx: CharacterBehaviorContext) => void;
+  canBasicAttack?: (char: CharacterState) => boolean;
+  replaceBasicAttack?: (char: CharacterState, opponent: CharacterState, ctx: CharacterBehaviorContext) => void;
+  onBasicAttack?: (char: CharacterState, opponent: CharacterState, ctx: CharacterBehaviorContext, didDamage: boolean) => void;
+  getMovementMultiplier?: (source: CharacterState, target: CharacterState) => number;
   onRenderExtra?: (char: CharacterState, canvasCtx: CanvasRenderingContext2D, currentRadius: number) => void;
   onRenderBackground?: (char: CharacterState, canvasCtx: CanvasRenderingContext2D, canvasWidth: number, canvasHeight: number) => void;
 
@@ -131,6 +96,8 @@ export interface CharacterState extends CharacterConfig {
   isStunned: boolean;         // 기절 상태
   stunTimeLeft: number;       // 기절 남은 시간 (초)
   scaleMultiplier: number;    // 도윤 덩크 슬램 도약 시 렌더링 크기 스케일 배율
+  airborneHeight?: number;    // 양수일 때 지상 공과의 충돌을 건너뛰고 위에 그린다.
+  restrainedBy?: CharacterState;
   doyunShield?: number; // 도윤 덩크슛 실드 양
   doyunShieldTimeLeft?: number; // 도윤 실드 지속 시간
   isSuInvisible?: boolean; // 수 정밀 저격 은신 및 무적 여부
@@ -139,7 +106,6 @@ export interface CharacterState extends CharacterConfig {
   totalCcDuration?: number; // 한 게임 내 적에게 적용한 CC 시간
   reflectedDamage?: number; // 한 게임 내 반사한 피해량
   objectiveContribution?: number; // 점령 시간 또는 보석 수집 기여도
-  bossSurvivalTime?: number; // 보스전 도전자 생존 시간
   statusIndicators?: CharacterStatusEffect[]; // 캐릭터 고유 상태 UI 데이터
   isCharmed?: boolean; // 세연 매혹 상태 여부
   charmTimeLeft?: number; // 매혹 남은 시간 (초)
@@ -154,16 +120,11 @@ export interface CharacterState extends CharacterConfig {
   wasAboveKnockbackThreshold?: boolean;
   relicGems?: number; // 보석 쟁탈전에서 현재 보유 중인 보석 수
   relicSpeedMultiplier?: number; // 보석 보유에 따른 이동 속도 배율
-  raidDamageMultiplier?: number;
-  raidSpeedMultiplier?: number;
-  raidBuffTimeLeft?: number;
-  raidImmunityTimeLeft?: number;
   
   // === 게임 모드 관련 확장 프로퍼티 ===
-  teamId?: number;            // 1: 레드팀/도전자팀, 2: 블루팀/보스팀
-  isBoss?: boolean;           // 보스전의 보스 여부
-  cooldownMultiplier?: number;// 스킬 충전 쿨타임 배율 (기본 1.0, 보스는 2.0)
-  damageMultiplier?: number;  // 대미지 가산 배율 (기본 1.0, 보스는 2.0)
+  teamId?: number;            // 1: 레드팀, 2: 블루팀
+  cooldownMultiplier?: number;// 스킬 충전 쿨타임 배율 (기본 1.0)
+  damageMultiplier?: number;  // 대미지 가산 배율 (기본 1.0)
 
   // === 경기 공통 결과 상태 ===
   // 엔진과 결과 UI가 공유하는 값이다. 캐릭터 구현에서 any로 주입하지 않는다.

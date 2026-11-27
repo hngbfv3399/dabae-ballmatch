@@ -24,7 +24,7 @@ interface MyeongseokState extends CharacterState {
 // #region CONSTANTS
 // ═══════════════════════════════════════════
 const SKILL_CONSTANTS = {
-  COOLDOWN: 6,
+  COOLDOWN: 5,
   BALL_DURATION: 3.0,          // reduced from 5s to 3s (nerf)
   BALL_START_DMG: 18,
   WALL_DMG_INCREMENT: 4,

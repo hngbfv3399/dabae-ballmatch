@@ -21,6 +21,10 @@ interface ToxicBottle {
 interface MongshilState extends CharacterState {
   magicResidues?: MagicResidue[];
   toxicBottles?: ToxicBottle[];
+  cuttingStacks?: number;
+  cuttingTimeLeft?: number;
+  snipAngle?: number;
+  snipTimeLeft?: number;
 }
 // #endregion TYPES
 
@@ -29,9 +33,10 @@ interface MongshilState extends CharacterState {
 // ═══════════════════════════════════════════
 const SKILL_CONSTANTS = {
   COOLDOWN: 6,
-  HEAT_CHANCE: 0.35,
-  HEAT_DURATION: 3,
-  HEAT_DAMAGE_PER_SECOND: 5,
+  MAX_CUTTING_STACKS: 4,
+  CUTTING_STACK_SECONDS: 4,
+  ATTACK_INTERVAL_REDUCTION_PER_STACK: 0.1,
+  SNIP_EFFECT_SECONDS: 0.22,
   RESIDUE_COUNT: 3,
   RESIDUE_LIFETIME: 5,
   RESIDUE_RADIUS: 82,
@@ -62,12 +67,12 @@ export const mongshilConfig: CharacterConfig = {
   attackPower: 13,
   baseAttackRange: 50,
   skillName: '독성 잔향',
-  skillDescription: `${SKILL_CONSTANTS.COOLDOWN}초마다 가장 가까운 적의 위치로 독성 물질을 투척합니다. 착탄 지점에는 ${SKILL_CONSTANTS.RESIDUE_LIFETIME}초간 독성 잔상 ${SKILL_CONSTANTS.RESIDUE_COUNT}개가 남습니다. 적은 잔상당 ${SKILL_CONSTANTS.RESIDUE_ENEMY_DAMAGE} 피해를 받고, 아군은 ${SKILL_CONSTANTS.RESIDUE_ALLY_HEAL} 회복합니다. 패시브: 평타 적중 시 ${SKILL_CONSTANTS.HEAT_CHANCE * 100}% 확률로 ${SKILL_CONSTANTS.HEAT_DURATION}초간 초당 ${SKILL_CONSTANTS.HEAT_DAMAGE_PER_SECOND} 열기 피해를 줍니다.`,
+  skillDescription: `${SKILL_CONSTANTS.COOLDOWN}초마다 가장 가까운 적의 위치로 독성 물질을 투척합니다. 착탄 지점에는 ${SKILL_CONSTANTS.RESIDUE_LIFETIME}초간 독성 잔상 ${SKILL_CONSTANTS.RESIDUE_COUNT}개가 남습니다. 적은 잔상당 ${SKILL_CONSTANTS.RESIDUE_ENEMY_DAMAGE} 피해를 받고, 아군은 ${SKILL_CONSTANTS.RESIDUE_ALLY_HEAL} 회복합니다. 가위질 기본 공격 적중 시 ${SKILL_CONSTANTS.CUTTING_STACK_SECONDS}초 동안 최대 ${SKILL_CONSTANTS.MAX_CUTTING_STACKS}중첩이 쌓이며, 중첩당 기본 공격 간격이 ${SKILL_CONSTANTS.ATTACK_INTERVAL_REDUCTION_PER_STACK * 100}% 짧아집니다.`,
   color: '#FEE500',
   skillChargeRate: 100 / SKILL_CONSTANTS.COOLDOWN,
   tier: 'B',
   role: 'Specialist',
-  detailedDescription: '몽실은 근거리에서 매직기의 열기를 누적시키고, 독성 잔상으로 전장의 길목을 장악하는 미용인 마법사입니다. 팀전에서는 아군의 이동 경로에 회복 잔상을 남길 수 있습니다.',
+  detailedDescription: '몽실은 가위질에 연달아 성공할수록 공격이 빨라지고, 독성 잔상으로 전장의 길목을 장악합니다. 팀전에서는 아군의 이동 경로에 회복 잔상을 남길 수 있습니다.',
 // #endregion CONFIG
 
   // ═══════════════════════════════════════════
@@ -120,17 +125,9 @@ export const mongshilConfig: CharacterConfig = {
     });
     ms.toxicBottles = ms.toxicBottles.filter((bottle) => !bottle.hasLanded);
 
-    ctx.characters.forEach((target) => {
-      const state = target as CharacterState & { mongshilHeatTimeLeft?: number; mongshilHeatTick?: number; mongshilHeatSourceId?: string };
-      if (state.mongshilHeatSourceId !== char.id || state.isDead) return;
-      state.mongshilHeatTimeLeft = (state.mongshilHeatTimeLeft ?? 0) - dt;
-      state.mongshilHeatTick = (state.mongshilHeatTick ?? 0) - dt;
-      if (state.mongshilHeatTimeLeft <= 0) return;
-      if (state.mongshilHeatTick <= 0) {
-        state.mongshilHeatTick = 1;
-        ctx.dealDamage(char, target, SKILL_CONSTANTS.HEAT_DAMAGE_PER_SECOND, '🔥 매직기 열기');
-      }
-    });
+    ms.cuttingTimeLeft = Math.max(0, (ms.cuttingTimeLeft ?? 0) - dt);
+    if (ms.cuttingTimeLeft <= 0) ms.cuttingStacks = 0;
+    ms.snipTimeLeft = Math.max(0, (ms.snipTimeLeft ?? 0) - dt);
 
     ms.magicResidues.forEach((residue) => {
       residue.timeLeft -= dt;
@@ -153,22 +150,49 @@ export const mongshilConfig: CharacterConfig = {
   // ═══════════════════════════════════════════
   // #region BASIC_ATTACK
   // ═══════════════════════════════════════════
-  onBasicAttack(char: CharacterState, target: CharacterState, ctx: CharacterBehaviorContext) {
-    if (Math.random() >= SKILL_CONSTANTS.HEAT_CHANCE) return;
-    const state = target as CharacterState & { mongshilHeatTimeLeft?: number; mongshilHeatTick?: number; mongshilHeatSourceId?: string };
-    state.mongshilHeatSourceId = char.id;
-    state.mongshilHeatTimeLeft = SKILL_CONSTANTS.HEAT_DURATION;
-    state.mongshilHeatTick = 0;
-    ctx.addFloatingText(target.x, target.y - 45, '🔥 열기 화상!', '#ff7a00', 1);
+  onBasicAttack(char: MongshilState, target, _ctx, didDamage) {
+    char.snipAngle = Math.atan2(target.y - char.y, target.x - char.x);
+    char.snipTimeLeft = SKILL_CONSTANTS.SNIP_EFFECT_SECONDS;
+    if (!didDamage) return;
+
+    char.cuttingStacks = Math.min(SKILL_CONSTANTS.MAX_CUTTING_STACKS, (char.cuttingStacks ?? 0) + 1);
+    char.cuttingTimeLeft = SKILL_CONSTANTS.CUTTING_STACK_SECONDS;
+    char.baseAttackCooldown *= 1 - char.cuttingStacks * SKILL_CONSTANTS.ATTACK_INTERVAL_REDUCTION_PER_STACK;
   },
   // #endregion BASIC_ATTACK
+
+  // #region DEATH
+  onDeath(char: MongshilState) {
+    char.cuttingStacks = 0;
+    char.cuttingTimeLeft = 0;
+    char.snipTimeLeft = 0;
+  },
+  // #endregion DEATH
 
   // ═══════════════════════════════════════════
   // #region RENDER
   // ═══════════════════════════════════════════
-  onRenderExtra(char: CharacterState, canvasCtx: CanvasRenderingContext2D) {
-    const residues = (char as MongshilState).magicResidues ?? [];
-    const bottles = (char as MongshilState).toxicBottles ?? [];
+  onRenderExtra(char: MongshilState, canvasCtx: CanvasRenderingContext2D) {
+    const residues = char.magicResidues ?? [];
+    const bottles = char.toxicBottles ?? [];
+    if (char.snipTimeLeft) {
+      const progress = 1 - char.snipTimeLeft / SKILL_CONSTANTS.SNIP_EFFECT_SECONDS;
+      const opening = (1 - progress) * 0.55;
+      canvasCtx.save();
+      canvasCtx.translate(char.x, char.y);
+      canvasCtx.rotate(char.snipAngle ?? 0);
+      canvasCtx.globalAlpha = 1 - progress;
+      canvasCtx.strokeStyle = '#fff3a0';
+      canvasCtx.lineWidth = 3;
+      canvasCtx.lineCap = 'round';
+      for (const side of [-1, 1]) {
+        canvasCtx.beginPath();
+        canvasCtx.moveTo(char.radius * 0.48, 0);
+        canvasCtx.quadraticCurveTo(char.radius * 0.9, side * 8, char.radius + char.baseAttackRange * 0.7, side * opening * char.radius);
+        canvasCtx.stroke();
+      }
+      canvasCtx.restore();
+    }
     canvasCtx.save();
     residues.forEach((residue) => {
       const progress = Math.max(0, residue.timeLeft / SKILL_CONSTANTS.RESIDUE_LIFETIME);
@@ -192,6 +216,12 @@ export const mongshilConfig: CharacterConfig = {
       canvasCtx.fill();
     });
     canvasCtx.restore();
+  },
+  getStatusEffects(char: MongshilState) {
+    return char.cuttingStacks && char.cuttingTimeLeft ? [{
+      icon: '✂️', label: `가위질 ×${char.cuttingStacks}`, color: char.color,
+      timeLeft: char.cuttingTimeLeft, duration: SKILL_CONSTANTS.CUTTING_STACK_SECONDS,
+    }] : [];
   },
   // #endregion RENDER
 };

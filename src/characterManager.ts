@@ -12,7 +12,10 @@ import { jujuConfig } from './characters/juju/normal';
 import { mongshilConfig } from './characters/mongshil/normal';
 import { jiwooConfig } from './characters/jiwoo/normal';
 import { junseokConfig } from './characters/junseok/normal';
-import { jujuSingularityBossConfig } from './characters/juju/boss';
+import { gaeunConfig } from './characters/gaeun/normal';
+import { yunjiConfig } from './characters/yunji/normal';
+import { seunghwanConfig } from './characters/seunghwan/normal';
+import { hyeonkunConfig } from './characters/hyeonkun/normal';
 
 // 이용 가능한 캐릭터 목록
 export const availableCharacters: CharacterConfig[] = [
@@ -29,14 +32,11 @@ export const availableCharacters: CharacterConfig[] = [
   mongshilConfig,
   jiwooConfig,
   junseokConfig,
+  gaeunConfig,
+  yunjiConfig,
+  seunghwanConfig,
+  hyeonkunConfig,
 ];
-
-/**
- * Bosses are independently authored characters. Never derive one by changing
- * a normal character's runtime stats; register `characters/<name>/boss.ts`
- * here once its mechanics are implemented.
- */
-export const availableBossCharacters: CharacterConfig[] = [jujuSingularityBossConfig];
 
 /**
  * 캐릭터 설정을 게임 런타임 상태 객체로 변환합니다.
@@ -85,7 +85,6 @@ export function createCharacterState(
     totalCcDuration: 0,
     reflectedDamage: 0,
     objectiveContribution: 0,
-    bossSurvivalTime: 0,
     kills: 0,
     rank: 0,
     isMvp: false,

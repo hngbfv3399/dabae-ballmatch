@@ -1,6 +1,6 @@
 import "./style.css";
+import "./characters/hyeonkun/smoke.css";
 import {
-  availableBossCharacters,
   availableCharacters,
   createCharacterState,
 } from "./characterManager";
@@ -66,7 +66,6 @@ const teamGameTypeSelect = document.getElementById(
 const teamGameTypeSetting = document.getElementById(
   "team-game-type-setting",
 ) as HTMLElement;
-const tournamentHeader = document.getElementById("tournament-battle-header") as HTMLElement;
 
 function setHudCollapsed(collapsed: boolean) {
   hudSidebar.classList.toggle("is-collapsed", collapsed);
@@ -108,7 +107,6 @@ document.addEventListener("fullscreenchange", () => {
     void setFocusMode(false);
   }
 });
-const tournamentStatus = document.getElementById("tournament-status") as HTMLElement;
 
 const openStatsBtn = document.getElementById(
   "open-stats-btn",
@@ -148,114 +146,14 @@ let gameLounge: GameLounge | null = null;
 let isPracticeMode = false;
 
 // 게임 모드 상태 변수
-type GameMode = "solo" | "team" | "boss" | "tournament";
-type TournamentMatch = { players: [string | null, string | null]; winnerId?: string };
-type TournamentState = { rounds: TournamentMatch[][]; currentRound: number; championId?: string; awaitingNext: boolean };
+type GameMode = "solo" | "team";
 
 let currentMode: GameMode = "solo";
 let teamGameType: TeamGameType = "deathmatch";
-let bossCharacterId: string | null = null;
 const LARGE_SOLO_CHARACTER_RADIUS = 53;
-const BOSS_CHALLENGER_COUNT = 4;
-const TOURNAMENT_ENTRANT_COUNT = Math.min(16, availableCharacters.length);
 const registeredCharacters = new Map(
-  [...availableCharacters, ...availableBossCharacters].map((character) => [character.id, character]),
+  availableCharacters.map((character) => [character.id, character]),
 );
-let tournamentState: TournamentState | null = null;
-
-function getCharacterFamilyId(character: { id: string; characterFamilyId?: string }) {
-  return character.characterFamilyId ?? character.id;
-}
-
-function getSelectedBossFamilyId() {
-  const boss = availableBossCharacters.find((character) => character.id === bossCharacterId);
-  return boss ? getCharacterFamilyId(boss) : null;
-}
-
-function tournamentRoundName(round: TournamentMatch[]) {
-  return round.length === 1 ? "결승" : `${round.length * 2}강`;
-}
-
-function tournamentName(id: string | null) {
-  return availableCharacters.find((character) => character.id === id)?.name ?? "대기";
-}
-
-function renderTournamentBracket() {
-  if (!tournamentState) return "";
-  const rounds = tournamentState.rounds.map((round) => {
-    const matches = round.map((match, index) => {
-      const [entrant, opponent] = match.players;
-      const opponentLabel = match.winnerId && opponent === null ? "부전승" : tournamentName(opponent);
-      return `<div class="tournament-match ${match.winnerId ? "complete" : ""}">
-        <span>${index + 1}. ${tournamentName(entrant)}</span>
-        <span>${opponentLabel}</span>
-        <b>${match.winnerId ? `→ ${tournamentName(match.winnerId)}` : ""}</b>
-      </div>`;
-    }).join("");
-    return `<div class="tournament-round"><strong>${tournamentRoundName(round)}</strong>${matches}</div>`;
-  }).join("");
-  return `<div class="tournament-bracket">${rounds}</div>`;
-}
-
-function updateTournamentHeader() {
-  if (!tournamentHeader || !tournamentStatus || !tournamentState) return;
-  const match = findNextTournamentMatch();
-  tournamentHeader.classList.remove("hidden");
-  tournamentStatus.textContent = match
-    ? `🏆 ${tournamentRoundName(tournamentState.rounds[match.roundIndex])} · ${match.matchIndex + 1}경기  |  ${tournamentName(match.match.players[0])} VS ${tournamentName(match.match.players[1])}`
-    : `🏆 토너먼트 우승: ${tournamentName(tournamentState.championId ?? null)}`;
-}
-
-function findNextTournamentMatch() {
-  if (!tournamentState) return null;
-  while (tournamentState.currentRound < tournamentState.rounds.length) {
-    const round = tournamentState.rounds[tournamentState.currentRound];
-    const matchIndex = round.findIndex((match) => match.players[0] && match.players[1] && !match.winnerId);
-    if (matchIndex >= 0) return { match: round[matchIndex], roundIndex: tournamentState.currentRound, matchIndex };
-    tournamentState.currentRound += 1;
-  }
-  return null;
-}
-
-function startTournament() {
-  if (TOURNAMENT_ENTRANT_COUNT < 2 || selectedIds.size !== TOURNAMENT_ENTRANT_COUNT) return;
-  const entrants = [...selectedIds];
-  for (let index = entrants.length - 1; index > 0; index -= 1) {
-    const randomIndex = Math.floor(Math.random() * (index + 1));
-    [entrants[index], entrants[randomIndex]] = [entrants[randomIndex], entrants[index]];
-  }
-  const firstRoundSize = 2 ** Math.ceil(Math.log2(entrants.length));
-  const firstRoundMatchCount = firstRoundSize / 2;
-  const firstRound: TournamentMatch[] = Array.from({ length: firstRoundMatchCount }, (_, index) => ({
-    players: [entrants[index], entrants[index + firstRoundMatchCount] ?? null],
-  }));
-  const rounds = [firstRound];
-  for (let size = firstRoundMatchCount / 2; size >= 1; size /= 2) {
-    rounds.push(Array.from({ length: size }, () => ({ players: [null, null] })));
-  }
-  // 상대가 없는 첫 라운드 참가자는 경기 없이 다음 라운드에 배정한다.
-  firstRound.forEach((match, index) => {
-    const [entrant, opponent] = match.players;
-    if (entrant === null || opponent !== null) return;
-    match.winnerId = entrant;
-    rounds[1][Math.floor(index / 2)].players[index % 2] = entrant;
-  });
-  tournamentState = {
-    rounds,
-    currentRound: 0,
-    awaitingNext: false,
-  };
-  launchNextTournamentMatch();
-}
-
-function launchNextTournamentMatch() {
-  const next = findNextTournamentMatch();
-  if (!next) return;
-  selectedIds.clear();
-  next.match.players.forEach((id) => id && selectedIds.add(id));
-  updateTournamentHeader();
-  startGame();
-}
 
 function updateTeamGameTypeVisibility() {
   teamGameTypeSetting.classList.toggle("hidden", currentMode !== "team");
@@ -304,13 +202,6 @@ interface DamageRankingEntry {
   avgDamageDealt: number;
 }
 
-interface BossDifficultyEntry {
-  bossId: string;
-  games: number;
-  clears: number;
-  clearRate: number;
-}
-
 const DEFAULT_TIERS: Record<string, "S" | "A" | "B" | "C" | "D" | "E" | "F"> = {
   chanhwi: "S",
   juju: "S",
@@ -328,17 +219,13 @@ const DEFAULT_TIERS: Record<string, "S" | "A" | "B" | "C" | "D" | "E" | "F"> = {
 let statsUnsubscribe: (() => void) | null = null;
 let countersUnsubscribe: (() => void) | null = null;
 let damageRankingUnsubscribe: (() => void) | null = null;
-let bossDifficultyUnsubscribe: (() => void) | null = null;
 
 let currentGlobalStats: GlobalCharacterStats[] = [];
 let currentGlobalCounters: GlobalCounterStats[] = [];
 let currentGlobalDamageRanking: DamageRankingEntry[] = [];
-let currentBossDifficulty: BossDifficultyEntry[] = [];
 
 function getCurrentStatsMode() {
   if (currentMode === "team") return `team:${teamGameType}`;
-  if (currentMode === "boss") return "boss";
-  if (currentMode === "tournament") return "2";
   return selectedIds.size.toString();
 }
 
@@ -420,8 +307,6 @@ function calculateDynamicTiers() {
   charScores.sort((a, b) => {
     if (mode === "team") {
       return b.contribution - a.contribution;
-    } else if (mode === "boss") {
-      return b.winRate - a.winRate;
     } else {
       if (a.winRate !== b.winRate) {
         return b.winRate - a.winRate;
@@ -523,10 +408,6 @@ async function recordCharacterDeath(
 }
 
 function renderTierList() {
-  if (selectedStatsMode === "boss") {
-    renderBossDifficultyList();
-    return;
-  }
   const statsAll = getStoredStats();
   const mode = selectedStatsMode;
   const stats = statsAll[mode] || {};
@@ -609,9 +490,6 @@ function renderTierList() {
           });
           const assists = Math.floor(s.damageDealt / 250);
           subText = `<span style="color: var(--neon-cyan);">${kills}K / ${deaths}D / ${assists}A</span> <span style="font-size: 0.65rem; opacity: 0.5;">(${s.games}판)</span>`;
-        } else if (mode === "boss") {
-          // 보스 난이도 노출
-          subText = `<span style="color: var(--neon-yellow);">보스승률 ${winRate.toFixed(0)}%</span> <span style="font-size: 0.65rem; opacity: 0.5;">(${s.games}판)</span>`;
         } else {
           subText = `<span>승률 ${winRate.toFixed(0)}%</span> <span style="font-size: 0.65rem; opacity: 0.5;">(${s.games}판)</span>`;
         }
@@ -635,33 +513,6 @@ function renderTierList() {
   });
 }
 
-function bossTier(clearRate: number): "S" | "A" | "B" | "C" | "D" {
-  if (clearRate < 15) return "S";
-  if (clearRate < 30) return "A";
-  if (clearRate < 50) return "B";
-  if (clearRate < 70) return "C";
-  return "D";
-}
-
-function renderBossDifficultyList() {
-  const tiers = ["s", "a", "b", "c", "d", "e", "f"] as const;
-  tiers.forEach((tier) => {
-    const container = document.getElementById(`tier-chars-${tier}`);
-    if (container) container.innerHTML = "";
-  });
-  currentBossDifficulty.forEach((entry) => {
-    const boss = availableBossCharacters.find((character) => character.id === entry.bossId);
-    if (!boss) return;
-    const tier = bossTier(entry.clearRate).toLowerCase();
-    const container = document.getElementById(`tier-chars-${tier}`);
-    if (!container) return;
-    const chip = document.createElement("div");
-    chip.className = `tier-char-chip-premium tier-chip-${tier}`;
-    chip.innerHTML = `<div class="tier-char-avatar">${getAvatarHTML(boss.name, boss.image, "tier-avatar-img")}</div><div class="tier-char-info"><span class="tier-char-name" style="color: ${boss.color};">${boss.name}</span><span class="tier-char-winrate" style="font-size: 0.72rem;">처치율 ${entry.clearRate.toFixed(0)}% · ${entry.clears}/${entry.games}회 클리어</span></div>`;
-    container.appendChild(chip);
-  });
-}
-
 // Initialize Lobby character list
 function initLobby(preserveSelections = false) {
   calculateDynamicTiers(); // 로비 갱신 시 실시간 계산
@@ -675,11 +526,7 @@ function initLobby(preserveSelections = false) {
   renderTierList();
 
   // 역할군 필터 적용
-  const lobbyCharacters =
-    currentMode === "boss"
-      ? [...availableBossCharacters, ...availableCharacters]
-      : availableCharacters;
-  const filteredChars = lobbyCharacters.filter(
+  const filteredChars = availableCharacters.filter(
     (char) => currentRoleFilter === "all" || char.role === currentRoleFilter,
   );
 
@@ -697,9 +544,6 @@ function initLobby(preserveSelections = false) {
   }
 
   filteredChars.forEach((char) => {
-    const isBossCharacter = availableBossCharacters.some(
-      (boss) => boss.id === char.id,
-    );
     const statsAll = getStoredStats();
     const mode = selectedStatsMode;
     const stats = statsAll[mode] || {};
@@ -763,7 +607,7 @@ function initLobby(preserveSelections = false) {
     card.className = "character-row";
 
     // 모드별 카드 테두리 및 선택 스타일 적용
-    if (currentMode === "solo" || currentMode === "tournament") {
+    if (currentMode === "solo") {
       if (selectedIds.has(char.id)) {
         card.classList.add("selected");
       }
@@ -775,14 +619,6 @@ function initLobby(preserveSelections = false) {
         card.classList.add("selected");
         card.classList.add("team-indicator-2"); // BLUE 테두리
       }
-    } else if (currentMode === "boss") {
-      if (bossCharacterId === char.id) {
-        card.classList.add("selected");
-        card.classList.add("boss-selected"); // BOSS 황금 테두리
-      } else if (selectedRedIds.has(char.id)) {
-        card.classList.add("selected");
-        card.classList.add("team-indicator-1"); // 도전자 RED 테두리
-      }
     }
     card.dataset.id = char.id;
 
@@ -792,12 +628,6 @@ function initLobby(preserveSelections = false) {
         modeBadgeHTML = `<span class="mode-row-badge red">RED</span>`;
       } else if (selectedBlueIds.has(char.id)) {
         modeBadgeHTML = `<span class="mode-row-badge blue">BLUE</span>`;
-      }
-    } else if (currentMode === "boss") {
-      if (bossCharacterId === char.id) {
-        modeBadgeHTML = `<span class="mode-row-badge boss">BOSS</span>`;
-      } else if (selectedRedIds.has(char.id)) {
-        modeBadgeHTML = `<span class="mode-row-badge red">도전자</span>`;
       }
     }
 
@@ -810,18 +640,6 @@ function initLobby(preserveSelections = false) {
         <div class="row-team-selector">
           <button class="red-team-btn" style="flex: 1; padding: 5px 0; font-size: 0.72rem; border-radius: 6px; border: 1px solid ${isRed ? "#ff3b30" : "rgba(255,255,255,0.1)"}; background: ${isRed ? "#ff3b30" : "rgba(0,0,0,0.2)"}; color: ${isRed ? "#fff" : "#888"}; font-weight: bold; cursor: pointer; transition: all 0.2s; font-family: 'Orbit', sans-serif;">🔴 RED</button>
           <button class="blue-team-btn" style="flex: 1; padding: 5px 0; font-size: 0.72rem; border-radius: 6px; border: 1px solid ${isBlue ? "#007aff" : "rgba(255,255,255,0.1)"}; background: ${isBlue ? "#007aff" : "rgba(0,0,0,0.2)"}; color: ${isBlue ? "#fff" : "#888"}; font-weight: bold; cursor: pointer; transition: all 0.2s; font-family: 'Orbit', sans-serif;">🔵 BLUE</button>
-        </div>
-      `;
-    } else if (currentMode === "boss") {
-      const isBoss = isBossCharacter && bossCharacterId === char.id;
-      const isChallenger = selectedRedIds.has(char.id);
-      teamSelectorHTML = `
-        <div class="row-team-selector">
-          ${
-            isBossCharacter
-              ? `<button class="boss-team-btn" style="width: 100%; padding: 5px 0; font-size: 0.72rem; border-radius: 6px; border: 1px solid ${isBoss ? "#ffd700" : "rgba(255,255,255,0.1)"}; background: ${isBoss ? "#ffd700" : "rgba(0,0,0,0.2)"}; color: ${isBoss ? "#000" : "#888"}; font-weight: bold; cursor: pointer; transition: all 0.2s; font-family: 'Orbit', sans-serif;">👑 보스 버전</button>`
-              : `<button class="challenger-team-btn" style="width: 100%; padding: 5px 0; font-size: 0.72rem; border-radius: 6px; border: 1px solid ${isChallenger ? "#ff3b30" : "rgba(255,255,255,0.1)"}; background: ${isChallenger ? "#ff3b30" : "rgba(0,0,0,0.2)"}; color: ${isChallenger ? "#fff" : "#888"}; font-weight: bold; cursor: pointer; transition: all 0.2s; font-family: 'Orbit', sans-serif;">👤 플레이어 버전</button>`
-          }
         </div>
       `;
     }
@@ -889,63 +707,10 @@ function initLobby(preserveSelections = false) {
         }
         initLobby(true);
       });
-    } else if (currentMode === "boss") {
-      const bossBtn = card.querySelector(".boss-team-btn");
-      const challengerBtn = card.querySelector(".challenger-team-btn");
-
-      bossBtn?.addEventListener("click", (e) => {
-        e.stopPropagation();
-        if (bossCharacterId === char.id) {
-          bossCharacterId = null;
-          selectedIds.delete(char.id);
-        } else {
-          // 보스는 1명 제한
-          const prevBossId = bossCharacterId;
-          if (prevBossId) {
-            selectedIds.delete(prevBossId);
-          }
-          bossCharacterId = char.id;
-          const bossFamilyId = getCharacterFamilyId(char);
-          selectedRedIds.forEach((selectedId) => {
-            const selectedCharacter = availableCharacters.find((character) => character.id === selectedId);
-            if (selectedCharacter && getCharacterFamilyId(selectedCharacter) === bossFamilyId) {
-              selectedRedIds.delete(selectedId);
-              selectedIds.delete(selectedId);
-            }
-          });
-          selectedRedIds.delete(char.id); // 도전자 해제
-          selectedIds.add(char.id);
-        }
-        initLobby(true);
-      });
-
-      challengerBtn?.addEventListener("click", (e) => {
-        e.stopPropagation();
-        if (selectedRedIds.has(char.id)) {
-          selectedRedIds.delete(char.id);
-          selectedIds.delete(char.id);
-        } else {
-          if (getSelectedBossFamilyId() === getCharacterFamilyId(char)) {
-            alert("같은 캐릭터의 보스 버전과 플레이어 버전은 함께 편성할 수 없습니다.");
-            return;
-          }
-          // 도전자 4명 제한
-          if (selectedRedIds.size >= BOSS_CHALLENGER_COUNT) {
-            alert(`⚔️ 도전자는 최대 ${BOSS_CHALLENGER_COUNT}명까지만 선택할 수 있습니다!`);
-            return;
-          }
-          if (bossCharacterId === char.id) {
-            bossCharacterId = null;
-          }
-          selectedRedIds.add(char.id);
-          selectedIds.add(char.id);
-        }
-        initLobby(true);
-      });
     }
 
     card.addEventListener("click", () => {
-      if (currentMode !== "solo" && currentMode !== "tournament") return; // 팀/보스전은 하단 전용 버튼으로만 지정
+      if (currentMode !== "solo") return; // 팀전은 전용 버튼으로 지정
 
       if (selectedIds.has(char.id)) {
         selectedIds.delete(char.id);
@@ -964,12 +729,7 @@ function initLobby(preserveSelections = false) {
 function updateStartButtonState() {
   let canStart = false;
 
-  if (currentMode === "tournament") {
-    canStart = TOURNAMENT_ENTRANT_COUNT >= 2 && selectedIds.size === TOURNAMENT_ENTRANT_COUNT;
-  } else if (currentMode === "boss") {
-    // 보스전 (1vs4): 보스 1명 및 도전자 4명일 때 활성화
-    canStart = bossCharacterId !== null && selectedRedIds.size === BOSS_CHALLENGER_COUNT;
-  } else if (currentMode === "team") {
+  if (currentMode === "team") {
     // 팀전 (3vs3): 레드 3명 & 블루 3명 합쳐서 6명일 때 활성화
     canStart = selectedRedIds.size === 3 && selectedBlueIds.size === 3;
   } else {
@@ -987,12 +747,8 @@ function updateStartButtonState() {
 
   // 게임 시작 버튼 문구에 가이드 메시지 실시간 노출
   let startBtnText = "게임 시작하기";
-  if (currentMode === "tournament") {
-    startBtnText = `토너먼트 시작 (${selectedIds.size}/${TOURNAMENT_ENTRANT_COUNT}명 선택됨)`;
-  } else if (currentMode === "team") {
+  if (currentMode === "team") {
     startBtnText = `게임 시작 (팀전 RED ${selectedRedIds.size}/3 | BLUE ${selectedBlueIds.size}/3)`;
-  } else if (currentMode === "boss") {
-    startBtnText = `게임 시작 (보스전 BOSS ${bossCharacterId ? 1 : 0}/1 | 도전자 ${selectedRedIds.size}/${BOSS_CHALLENGER_COUNT})`;
   } else {
     startBtnText = `게임 시작 (개인전 ${selectedIds.size}명 선택됨)`;
   }
@@ -1002,10 +758,6 @@ function updateStartButtonState() {
   if (selectionSummary) {
     if (currentMode === "team") {
       selectionSummary.textContent = `레드 ${selectedRedIds.size}/3 · 블루 ${selectedBlueIds.size}/3 편성`;
-    } else if (currentMode === "boss") {
-      selectionSummary.textContent = `보스 ${bossCharacterId ? 1 : 0}/1 · 도전자 ${selectedRedIds.size}/${BOSS_CHALLENGER_COUNT} 편성`;
-    } else if (currentMode === "tournament") {
-      selectionSummary.textContent = `토너먼트 참가자 ${selectedIds.size}/${TOURNAMENT_ENTRANT_COUNT}명 선택`;
     } else {
       selectionSummary.textContent = `개인전 참가자 ${selectedIds.size}명 · 최소 2명 필요`;
     }
@@ -1028,44 +780,19 @@ function updateStartButtonState() {
 
 // Start Simulator
 function startGame() {
-  if (currentMode === "tournament" && !tournamentState) {
-    startTournament();
-    return;
-  }
   if (selectedIds.size < 2) return;
-  if (currentMode === "boss" && !bossCharacterId) return;
 
   isPracticeMode = false; // 표준 대전 모드로 보정
 
-  const selectedConfigs = (
-    currentMode === "boss"
-      ? [...availableBossCharacters, ...availableCharacters]
-      : availableCharacters
-  ).filter((char) => selectedIds.has(char.id));
-  applyArenaToCanvas(
-    getArenaForMatch(currentMode === "tournament" ? "solo" : currentMode, selectedConfigs.length, teamGameType),
-  );
+  const selectedConfigs = availableCharacters.filter((char) => selectedIds.has(char.id));
+  applyArenaToCanvas(getArenaForMatch(currentMode, selectedConfigs.length, teamGameType));
 
   lobbyView.classList.add("hidden");
   gameView.classList.remove("hidden");
   gameView.dataset.mode = currentMode;
   setHudCollapsed(true);
 
-  // 보스전과 팀전 전용 헤더 UI 토글
-  const bossHeader = document.getElementById("boss-battle-header");
-  const teamHeader = document.getElementById("team-battle-header");
-  if (bossHeader) {
-    if (currentMode === "boss") bossHeader.classList.remove("hidden");
-    else bossHeader.classList.add("hidden");
-  }
-  if (teamHeader) {
-    if (currentMode === "team") teamHeader.classList.remove("hidden");
-    else teamHeader.classList.add("hidden");
-  }
-  if (tournamentHeader) {
-    if (currentMode === "tournament") updateTournamentHeader();
-    else tournamentHeader.classList.add("hidden");
-  }
+  document.getElementById("team-battle-header")?.classList.toggle("hidden", currentMode !== "team");
 
   const total = selectedConfigs.length;
   const isLargeSoloMatch = currentMode === "solo" && total >= 4;
@@ -1080,30 +807,9 @@ function startGame() {
     );
     if (isLargeSoloMatch) state.radius = LARGE_SOLO_CHARACTER_RADIUS;
 
-    // 모드별 스탯 및 팀 세팅
-    if (currentMode === "boss") {
-      if (state.id === bossCharacterId) {
-        state.isBoss = true;
-        state.teamId = 2; // 보스는 2팀 (블루)
-      } else {
-        state.isBoss = false;
-        state.teamId = 1; // 도전자들은 1팀 (레드)
-        state.cooldownMultiplier = 1.0;
-        state.damageMultiplier = 1.0;
-      }
-    } else if (currentMode === "team") {
-      // 수동 지정된 팀 배정 (1: 레드, 2: 블루)
-      state.teamId = selectedRedIds.has(state.id) ? 1 : 2;
-      state.isBoss = false;
-      state.cooldownMultiplier = 1.0;
-      state.damageMultiplier = 1.0;
-    } else {
-      // 개인전: 모든 팀 ID 미정의
-      state.teamId = undefined;
-      state.isBoss = false;
-      state.cooldownMultiplier = 1.0;
-      state.damageMultiplier = 1.0;
-    }
+    if (currentMode === "team") state.teamId = selectedRedIds.has(state.id) ? 1 : 2;
+    state.cooldownMultiplier = 1.0;
+    state.damageMultiplier = 1.0;
 
     return state;
   });
@@ -1235,26 +941,7 @@ function updateHUD(characters: CharacterState[]) {
   aliveCountEl.textContent = aliveCount.toString();
 
   // === 모드별 헤더 UI 실시간 업데이트 ===
-  if (currentMode === "boss") {
-    const boss = characters.find(
-      (c) => c.isBoss && !c.id.includes("eunsu_clone"),
-    );
-    const bossHpFill = document.getElementById("boss-hp-fill");
-    const bossHpRatio = document.getElementById("boss-hp-ratio");
-    const bossNameLabel = document.getElementById("boss-name-label");
-
-    if (boss) {
-      const hpRatio = boss.hp / boss.maxHp;
-      const hpPercent = Math.max(0, Math.min(100, hpRatio * 100));
-      if (bossHpFill) bossHpFill.style.width = `${hpPercent}%`;
-      if (bossHpRatio)
-        bossHpRatio.textContent = `${hpPercent.toFixed(1)}% (${formatHp(boss.hp)}/${formatHp(boss.maxHp)})`;
-      if (bossNameLabel) bossNameLabel.textContent = `👑 BOSS (${boss.name})`;
-    } else {
-      if (bossHpFill) bossHpFill.style.width = "0%";
-      if (bossHpRatio) bossHpRatio.textContent = "0% (처치됨)";
-    }
-  } else if (currentMode === "team") {
+  if (currentMode === "team") {
     const redTeam = characters.filter(
       (c) => c.teamId === 1 && !c.id.includes("eunsu_clone"),
     );
@@ -1351,10 +1038,6 @@ function updateHUD(characters: CharacterState[]) {
     if (currentMode === "team") {
       teamIndicatorClass =
         char.teamId === 1 ? "team-indicator-1" : "team-indicator-2";
-    } else if (currentMode === "boss") {
-      teamIndicatorClass = char.isBoss
-        ? "team-indicator-2"
-        : "team-indicator-1";
     }
 
     item.innerHTML = `
@@ -1363,7 +1046,7 @@ function updateHUD(characters: CharacterState[]) {
       </div>
       <div class="hud-info">
         <div class="hud-name-row">
-          <span style="color: ${char.color}">${char.name}${char.isBoss ? " (👑)" : ""}</span>
+          <span style="color: ${char.color}">${char.name}</span>
           <span class="hud-hp-text">${char.isDead ? "탈락" : `${formatHp(char.hp)}/${formatHp(char.maxHp)}`}</span>
         </div>
         <!-- HP Bar -->
@@ -1401,44 +1084,9 @@ function showWinner(winner: CharacterState | null, allChars: CharacterState[]) {
   gameStatusText.textContent = "게임 종료";
   const winnerTitle = winnerModal.querySelector(".winner-title") as HTMLElement | null;
 
-  if (currentMode === "tournament" && tournamentState) {
-    const finalists = allChars.filter((char) => !char.id.includes("clone") && char.id !== "dummy");
-    const resolvedWinner = winner ?? [...finalists].sort((a, b) => (b.totalDamageDealt || 0) - (a.totalDamageDealt || 0))[0] ?? null;
-    const next = findNextTournamentMatch();
-    if (!next || !resolvedWinner) return;
-    next.match.winnerId = resolvedWinner.id;
-    recordGameEnd(resolvedWinner.id, allChars, "2");
-
-    if (next.roundIndex === tournamentState.rounds.length - 1) {
-      tournamentState.championId = resolvedWinner.id;
-      tournamentState.awaitingNext = false;
-      winnerInfo.innerHTML = `<div class="winner-trophy">🏆</div><h2 class="winner-title">TOURNAMENT CHAMPION</h2><div class="win-name" style="color:${resolvedWinner.color}">${resolvedWinner.name}</div>${renderTournamentBracket()}`;
-      modalCloseBtn.textContent = "토너먼트 종료 · 로비로";
-    } else {
-      const followingRound = tournamentState.rounds[next.roundIndex + 1];
-      const followingMatch = followingRound[Math.floor(next.matchIndex / 2)];
-      followingMatch.players[next.matchIndex % 2] = resolvedWinner.id;
-      tournamentState.awaitingNext = true;
-      winnerInfo.innerHTML = `<div class="winner-trophy">🏆</div><h2 class="winner-title">${tournamentRoundName(tournamentState.rounds[next.roundIndex])} 결과</h2><div class="win-name" style="color:${resolvedWinner.color}">${resolvedWinner.name} 승리</div><p class="win-desc">다음 1대1 경기를 진행하세요.</p>${renderTournamentBracket()}`;
-      modalCloseBtn.textContent = "다음 경기";
-    }
-    winnerModal.classList.remove("hidden");
-    return;
-  }
-
   // 승리 정보 기록 (승리 판수 증가 및 티어 갱신)
   const gameModeStr = currentMode === "solo" ? allChars.length.toString() : getCurrentStatsMode();
   recordGameEnd(winner ? winner.id : "draw", allChars, gameModeStr);
-  if (currentMode === "boss") {
-    const boss = allChars.find((character) => character.isBoss);
-    if (boss) {
-      void convexClient.mutation(api.stats.recordBossResult, {
-        bossId: boss.id,
-        cleared: winner !== null && !winner.isBoss,
-      });
-    }
-  }
-
   if (isPracticeMode) {
     const player = allChars.find(
       (c) => c.id !== "dummy" && !c.id.includes("clone"),
@@ -1496,25 +1144,6 @@ function showWinner(winner: CharacterState | null, allChars: CharacterState[]) {
         </div>
       `;
     }
-  } else if (currentMode === "boss") {
-    const boss = realChars.find((c) => c.isBoss);
-    const bossDead = boss ? boss.isDead : true;
-
-    if (bossDead) {
-      if (winnerTitle) winnerTitle.textContent = "BOSS CLEARED";
-      modeWinnerBanner = `
-        <div style="background: rgba(255,59,48,0.15); border: 2.5px solid #ff3b30; color: #ff3b30; font-size: 1.3rem; font-weight: 800; text-align: center; padding: 0.75rem; border-radius: 10px; margin-bottom: 1.2rem; font-family: 'Orbit', sans-serif; text-shadow: 0 0 8px rgba(255,59,48,0.4); box-shadow: 0 0 20px rgba(255,59,48,0.15);">
-          ⚔️ 토벌 성공! (보스 처치 완료)
-        </div>
-      `;
-    } else {
-      if (winnerTitle) winnerTitle.textContent = "RAID FAILED";
-      modeWinnerBanner = `
-        <div style="background: rgba(255,215,0,0.15); border: 2.5px solid #ffd700; color: #ffd700; font-size: 1.3rem; font-weight: 800; text-align: center; padding: 0.75rem; border-radius: 10px; margin-bottom: 1.2rem; font-family: 'Orbit', sans-serif; text-shadow: 0 0 8px rgba(255,215,0,0.4); box-shadow: 0 0 20px rgba(255,215,0,0.15);">
-          👑 토벌 실패! (도전자단 전멸)
-        </div>
-      `;
-    }
   } else if (winnerTitle) {
     winnerTitle.textContent = "VICTORY!";
   }
@@ -1530,7 +1159,6 @@ function showWinner(winner: CharacterState | null, allChars: CharacterState[]) {
   const topCc = [...realChars].sort((a, b) => (b.totalCcDuration || 0) - (a.totalCcDuration || 0))[0];
   const topReflect = [...realChars].sort((a, b) => (b.reflectedDamage || 0) - (a.reflectedDamage || 0))[0];
   const topObjective = [...realChars].sort((a, b) => (b.objectiveContribution || 0) - (a.objectiveContribution || 0))[0];
-  const topBossSurvival = [...realChars].filter((char) => !char.isBoss).sort((a, b) => (b.bossSurvivalTime || 0) - (a.bossSurvivalTime || 0))[0];
   const objectiveMetric = teamGameType === 'control' ? '점령' : '보석';
   const highlights = [
     topDamage && `🔥 최다 피해 <b>${topDamage.name}</b> ${Math.round(topDamage.totalDamageDealt || 0)}`,
@@ -1538,7 +1166,6 @@ function showWinner(winner: CharacterState | null, allChars: CharacterState[]) {
     topCc && (topCc.totalCcDuration || 0) > 0 ? `💫 CC 기여 <b>${topCc.name}</b> ${(topCc.totalCcDuration || 0).toFixed(1)}초` : null,
     topReflect && (topReflect.reflectedDamage || 0) > 0 ? `🪞 반사 피해 <b>${topReflect.name}</b> ${Math.round(topReflect.reflectedDamage || 0)}` : null,
     currentMode === 'team' && topObjective ? `🎯 ${objectiveMetric} 기여 <b>${topObjective.name}</b> ${teamGameType === 'control' ? `${(topObjective.objectiveContribution || 0).toFixed(1)}초` : `${topObjective.objectiveContribution || 0}개`}` : null,
-    currentMode === 'boss' && topBossSurvival ? `⏱ 생존 <b>${topBossSurvival.name}</b> ${(topBossSurvival.bossSurvivalTime || 0).toFixed(1)}초` : null,
   ].filter(Boolean).map((item) => `<div class="battle-highlight">${item}</div>`).join('');
 
   let html = `
@@ -1593,7 +1220,6 @@ function showWinner(winner: CharacterState | null, allChars: CharacterState[]) {
             const cc = char.totalCcDuration || 0;
             const reflect = char.reflectedDamage || 0;
             const objective = char.objectiveContribution || 0;
-            const survival = char.bossSurvivalTime || 0;
             const hpStatus = char.isDead
               ? '<span style="color: #ff3366;">탈락</span>'
               : `<span style="color: #39ff14;">${formatHp(char.hp)} HP</span>`;
@@ -1617,7 +1243,6 @@ function showWinner(winner: CharacterState | null, allChars: CharacterState[]) {
                 <span>💫 ${cc.toFixed(1)}s</span>
                 ${reflect > 0 ? `<span>🪞 ${reflect}</span>` : ''}
                 ${currentMode === 'team' ? `<span>🎯 ${teamGameType === 'control' ? `${objective.toFixed(1)}s` : `${objective}개`}</span>` : ''}
-                ${currentMode === 'boss' && !char.isBoss ? `<span>⏱ ${survival.toFixed(1)}s</span>` : ''}
               </div>
             </div>
           `;
@@ -1634,19 +1259,12 @@ function showWinner(winner: CharacterState | null, allChars: CharacterState[]) {
 // Close Winner Modal and go to Lobby
 function closeWinnerModal() {
   winnerModal.classList.add("hidden");
-  if (currentMode === "tournament" && tournamentState?.awaitingNext) {
-    tournamentState.awaitingNext = false;
-    launchNextTournamentMatch();
-    return;
-  }
   goBackToLobby();
 }
 
 function goBackToLobby() {
   if (gameView.classList.contains("is-focus-mode")) void setFocusMode(false);
   isPracticeMode = false;
-  tournamentState = null;
-  if (tournamentHeader) tournamentHeader.classList.add("hidden");
   if (gameLounge) {
     gameLounge.stop();
   }
@@ -1666,30 +1284,12 @@ function startRandomGame() {
   selectedIds.clear();
   selectedRedIds.clear();
   selectedBlueIds.clear();
-  bossCharacterId = null;
 
   if (currentMode === "team") {
     shuffled.slice(0, 6).forEach((character, index) => {
       selectedIds.add(character.id);
       (index < 3 ? selectedRedIds : selectedBlueIds).add(character.id);
     });
-  } else if (currentMode === "boss") {
-    const boss = availableBossCharacters[Math.floor(Math.random() * availableBossCharacters.length)];
-    if (!boss) {
-      alert("등록된 보스 캐릭터가 없습니다.");
-      return;
-    }
-    bossCharacterId = boss.id;
-    selectedIds.add(boss.id);
-    shuffled
-      .filter((character) => getCharacterFamilyId(character) !== getCharacterFamilyId(boss))
-      .slice(0, BOSS_CHALLENGER_COUNT)
-      .forEach((character) => {
-        selectedIds.add(character.id);
-        selectedRedIds.add(character.id);
-      });
-  } else if (currentMode === "tournament") {
-    shuffled.slice(0, TOURNAMENT_ENTRANT_COUNT).forEach((character) => selectedIds.add(character.id));
   } else {
     const count = /^[2-6]$/.test(selectedStatsMode)
       ? Number(selectedStatsMode)
@@ -1699,8 +1299,7 @@ function startRandomGame() {
 
   initLobby(true);
   updateStartButtonState();
-  if (currentMode === "tournament") startTournament();
-  else startGame();
+  startGame();
 }
 
 // Listeners
@@ -1761,7 +1360,6 @@ function subscribeToGlobalData() {
   if (statsUnsubscribe) statsUnsubscribe();
   if (countersUnsubscribe) countersUnsubscribe();
   if (damageRankingUnsubscribe) damageRankingUnsubscribe();
-  if (bossDifficultyUnsubscribe) bossDifficultyUnsubscribe();
 
   const mode = selectedStatsMode;
 
@@ -1796,18 +1394,7 @@ function subscribeToGlobalData() {
     },
   );
 
-  if (mode === "boss") {
-    bossDifficultyUnsubscribe = convexClient.onUpdate(
-      api.stats.getBossDifficulty,
-      {},
-      (bosses) => {
-        currentBossDifficulty = bosses;
-        updateLobbyUI();
-      },
-    );
-  } else {
-    currentBossDifficulty = [];
-  }
+
 }
 
 function updateLobbyUI() {
@@ -2092,8 +1679,6 @@ function initModeSelection() {
   const modeDescriptions: Record<string, string> = {
     solo: "⚔️ 개인전: 최후의 1인이 승리하는 배틀로얄 방식입니다. (최소 2명 선택 필요)",
     team: "🔴🔵 팀전: 레드팀과 블루팀으로 나뉘어 전면전을 펼칩니다. 아군 킬(Friendly Fire)은 면역입니다.",
-    boss: "👑 보스전: 전용 보스 캐릭터(1명) vs 도전자들의 비대칭 대결입니다. 보스의 능력치와 스킬은 전용 파일에서 정의됩니다.",
-    tournament: `🏆 토너먼트: ${TOURNAMENT_ENTRANT_COUNT}명을 선택하세요. 대진을 무작위로 배정하며 빈자리는 부전승으로 처리합니다.`,
   };
 
   modeTabs.forEach((tab) => {
@@ -2121,7 +1706,6 @@ function initModeSelection() {
       selectedIds.clear();
       selectedRedIds.clear();
       selectedBlueIds.clear();
-      bossCharacterId = null;
 
       // 로비 재렌더링하여 모드별 특화 UI 동기화
       initLobby(false);
@@ -2165,11 +1749,9 @@ function initCombatSettings() {
 function updateStatsModeControls(mode: GameMode) {
   const statsContextLabel = document.getElementById("stats-context-label");
   const statsButtons = document.getElementById("stats-mode-buttons");
-  const context: Record<GameMode, { label: string; statsMode: string; buttonContext: string | null }> = {
+  const context: Record<GameMode, { label: string; statsMode: string; buttonContext: string }> = {
     solo: { label: "개인전 전적", statsMode: ["solo", "2", "3", "4", "5", "6"].includes(selectedStatsMode) ? selectedStatsMode : "solo", buttonContext: "solo" },
     team: { label: "팀전 전적", statsMode: "team", buttonContext: "team" },
-    boss: { label: "보스 난이도", statsMode: "boss", buttonContext: null },
-    tournament: { label: "토너먼트 전적", statsMode: "2", buttonContext: null },
   };
   const next = context[mode];
   selectedStatsMode = next.statsMode;
@@ -2198,8 +1780,6 @@ function updateRandomMatchButtonLabel() {
   };
   const labels: Record<Exclude<GameMode, "solo">, string> = {
     team: `🎲 ${teamRuleLabels[teamGameType]} 랜덤 팀전 시작`,
-    boss: "🎲 보스 1 vs 도전자 4 랜덤전 시작",
-    tournament: "🎲 토너먼트 랜덤전 시작",
   };
   randomStartBtn.textContent = labels[currentMode];
 }

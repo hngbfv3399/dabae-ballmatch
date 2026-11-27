@@ -1,9 +1,6 @@
 import type {
   CharacterState,
   CharacterBehaviorContext,
-  BossDropDefinition,
-  MapCutDefinition,
-  CinematicRequest,
 } from "../characters/character.interface";
 import { checkWallCollision, resolveCollision, limitMinSpeed } from "./physics";
 import { finalizeMatchResults } from "./matchResults";
@@ -34,41 +31,13 @@ interface RelicGem {
   y: number;
 }
 
-type BossDrop = BossDropDefinition;
-interface MapCut extends MapCutDefinition { source: CharacterState; timeLeft: number; hitIds: string[]; }
-type ActiveCinematic = CinematicRequest & { timeLeft: number; totalDuration: number };
-
-function overlapsMapCut(target: CharacterState, cut: MapCut): boolean {
-  const angle = cut.angle ?? 0;
-  const centerX = cut.x + cut.width / 2;
-  const centerY = cut.y + cut.height / 2;
-  const dx = target.x - centerX;
-  const dy = target.y - centerY;
-  const localX = dx * Math.cos(angle) + dy * Math.sin(angle);
-  const localY = -dx * Math.sin(angle) + dy * Math.cos(angle);
-  return Math.abs(localX) < cut.width / 2 + target.radius && Math.abs(localY) < cut.height / 2 + target.radius;
-}
-
-function traceTornEdge(ctx: CanvasRenderingContext2D, cut: MapCut, y: number, reverse = false) {
-  const halfWidth = cut.width / 2;
-  const segmentCount = 26;
-  const seed = (cut.x * 0.017 + cut.y * 0.023) % (Math.PI * 2);
-  for (let index = 0; index <= segmentCount; index += 1) {
-    const progress = index / segmentCount;
-    const x = reverse ? halfWidth - progress * cut.width : -halfWidth + progress * cut.width;
-    const tear = Math.sin(progress * 29 + seed) * 8 + Math.sin(progress * 61 + seed * 1.7) * 4;
-    if (index === 0) ctx.moveTo(x, y + tear);
-    else ctx.lineTo(x, y + tear);
-  }
-}
-
 export class GameLounge {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
+  private readonly arenaEffects: HTMLElement | null;
   private characters: CharacterState[] = [];
   private particles: Particle[] = [];
   private floatingTexts: FloatingText[] = [];
-  private activeCinematic: ActiveCinematic | null = null;
 
   private isRunning: boolean = false;
   private isPrepared: boolean = false;
@@ -88,8 +57,6 @@ export class GameLounge {
   private controlScores = { red: 0, blue: 0 };
   private controlPoint = { x: 0, y: 0 };
   private relicGems: RelicGem[] = [];
-  private bossDrops: BossDrop[] = [];
-  private mapCuts: MapCut[] = [];
   private relicSpawnTimer = 0;
   private relicGeneratedCount = 0;
   private relicDeathmatchPhase = false;
@@ -147,6 +114,7 @@ export class GameLounge {
     const context = canvas.getContext("2d");
     if (!context) throw new Error("Could not get Canvas 2D context");
     this.ctx = context;
+    this.arenaEffects = canvas.parentElement?.querySelector(".arena-effects") ?? null;
 
     this.onUpdateHUD = onUpdateHUD;
     this.onGameEnd = onGameEnd;
@@ -184,7 +152,7 @@ export class GameLounge {
         amount: number,
         customText?: string,
       ) => {
-        this.dealDamage(attacker, target, amount, customText);
+        return this.dealDamage(attacker, target, amount, customText);
       },
       applyStun: (source, target, duration, isReflected = false) => {
         if (!isReflected && target.onReceiveCrowdControl?.(target, source, 'stun', duration, this.getBehaviorContext())) return false;
@@ -235,33 +203,13 @@ export class GameLounge {
           life: life !== undefined ? life : 1.0,
         });
       },
-      spawnBossDrop: (drop) => {
-        if (this.bossDrops.length > 0) return;
-        this.bossDrops.push(drop);
-        this.floatingTexts.push({ x: drop.x, y: drop.y - 28, text: `${drop.icon} ${drop.name} 출현!`, color: drop.color, life: 1.5 });
-      },
-      spawnMapCut: (source, cut) => {
-        this.mapCuts.push({ ...cut, source, timeLeft: cut.warningDuration + cut.activeDuration, hitIds: [] });
-      },
-      startCinematic: (request) => {
-        this.activeCinematic = { ...request, timeLeft: request.duration, totalDuration: request.duration };
-      },
       arenaWidth: this.canvas.width,
       arenaHeight: this.canvas.height,
+      arenaEffects: this.arenaEffects,
       logMessage: (msg: string, type: string) => {
         this.onLogMessage?.(msg, type);
       },
     };
-  }
-
-  private isCinematicLocked() {
-    return this.activeCinematic?.freezePlayers === true && this.activeCinematic.timeLeft > 0;
-  }
-
-  private updateCinematic(dt: number) {
-    if (!this.activeCinematic) return;
-    this.activeCinematic.timeLeft -= dt;
-    if (this.activeCinematic.timeLeft <= 0) this.activeCinematic = null;
   }
 
   private updateKnockbackInertia(char: CharacterState, dt: number) {
@@ -276,43 +224,6 @@ export class GameLounge {
     if ((char.knockbackInertiaLeft ?? 0) > 0) {
       char.knockbackInertiaLeft = Math.max(0, (char.knockbackInertiaLeft ?? 0) - dt);
     }
-  }
-
-  private updateBossDrops() {
-    for (let index = this.bossDrops.length - 1; index >= 0; index -= 1) {
-      const drop = this.bossDrops[index];
-      const collector = this.characters.find((char) => !char.isDead && !char.isBoss && Math.hypot(char.x - drop.x, char.y - drop.y) <= char.radius + 24);
-      if (!collector) continue;
-      const recipients = this.characters.filter((char) => !char.isDead && !char.isBoss);
-      recipients.forEach((recipient) => {
-        recipient.hp = Math.min(recipient.maxHp, recipient.hp + drop.heal);
-        if (drop.damageMultiplier > 1) recipient.raidDamageMultiplier = Math.max(recipient.raidDamageMultiplier ?? 1, drop.damageMultiplier);
-        if (drop.speedMultiplier > 1) recipient.raidSpeedMultiplier = Math.max(recipient.raidSpeedMultiplier ?? 1, drop.speedMultiplier);
-        if (drop.duration > 0) recipient.raidBuffTimeLeft = Math.max(recipient.raidBuffTimeLeft ?? 0, drop.duration);
-        if (drop.immunityDuration > 0) recipient.raidImmunityTimeLeft = Math.max(recipient.raidImmunityTimeLeft ?? 0, drop.immunityDuration);
-        recipient.statusIndicators = (recipient.statusIndicators ?? []).filter((effect) => !effect.label.startsWith('레이드:'));
-        if (drop.duration > 0 || drop.immunityDuration > 0) recipient.statusIndicators.push({ icon: drop.icon, label: `레이드: ${drop.name}`, timeLeft: Math.max(drop.duration, drop.immunityDuration), duration: Math.max(drop.duration, drop.immunityDuration), color: drop.color });
-        this.floatingTexts.push({ x: recipient.x, y: recipient.y - 58, text: `${drop.icon} ${drop.name}!`, color: drop.color, life: 1.3 });
-      });
-      this.createExplosion(collector.x, collector.y, drop.color, 20);
-      this.bossDrops.splice(index, 1);
-    }
-  }
-
-  private updateMapCuts(dt: number) {
-    this.mapCuts.forEach((cut) => {
-      cut.timeLeft -= dt;
-      if (cut.timeLeft > cut.activeDuration) return;
-      if (cut.damage <= 0) return;
-      this.characters.forEach((target) => {
-        if (target.isDead || target.id === cut.source.id || cut.hitIds.includes(target.id)) return;
-        if (cut.source.teamId !== undefined && target.teamId !== undefined && cut.source.teamId === target.teamId) return;
-        if (!overlapsMapCut(target, cut)) return;
-        cut.hitIds.push(target.id);
-        this.dealDamage(cut.source, target, cut.damage, '⬛ 공간 삭제');
-      });
-    });
-    this.mapCuts = this.mapCuts.filter((cut) => cut.timeLeft > 0);
   }
 
   public getTeamObjectiveState() {
@@ -511,11 +422,11 @@ export class GameLounge {
     simulationSpeed: number = 1.0,
     teamGameType: TeamGameType = "deathmatch",
   ) {
+    this.arenaEffects?.replaceChildren();
     this.characters = JSON.parse(JSON.stringify(selectedCharacters)); // 딥카피로 초기 상태 보존
     this.simulationSpeed = simulationSpeed;
     this.particles = [];
     this.floatingTexts = [];
-    this.activeCinematic = null;
     this.prepTimer = 3.0;
     this.isPrepared = false;
     this.isRunning = true;
@@ -530,8 +441,6 @@ export class GameLounge {
     this.controlScores = { red: 0, blue: 0 };
     this.randomizeControlPoint();
     this.relicGems = [];
-    this.bossDrops = [];
-    this.mapCuts = [];
     this.relicSpawnTimer = 0;
     this.relicGeneratedCount = 0;
     this.relicDeathmatchPhase = false;
@@ -550,9 +459,13 @@ export class GameLounge {
       const orig = selectedCharacters.find((c) => c.id === char.id);
       if (orig) {
         char.onSkillTrigger = orig.onSkillTrigger;
+        char.canStartSkill = orig.canStartSkill;
         char.onUpdate = orig.onUpdate;
         char.onCollisionWithTarget = orig.onCollisionWithTarget;
+        char.canBasicAttack = orig.canBasicAttack;
+        char.replaceBasicAttack = orig.replaceBasicAttack;
         char.onBasicAttack = orig.onBasicAttack;
+        char.getMovementMultiplier = orig.getMovementMultiplier;
         char.onRenderExtra = orig.onRenderExtra;
 
         // Restore new lifecycle hooks
@@ -563,6 +476,7 @@ export class GameLounge {
         char.onPreRender = orig.onPreRender;
         char.onRenderBackground = orig.onRenderBackground;
         char.onRenderOverlay = orig.onRenderOverlay;
+        char.getStatusEffects = orig.getStatusEffects;
         char.isTargetable = orig.isTargetable;
       }
 
@@ -582,39 +496,7 @@ export class GameLounge {
       this.initialAngles.set(char.id, Math.random() * Math.PI * 2);
     });
 
-    const isBossGame = this.characters.some((char) => char.isBoss && !char.id.includes("clone"));
-    if (isBossGame) {
-      // 보스전은 카운트다운 대신 보스 전용 첫 등장 시네마틱으로 시작한다.
-      this.prepTimer = 0;
-      this.isPrepared = true;
-      const challengers = this.characters.filter((char) => !char.isBoss && !char.id.includes("clone"));
-      if (challengers.length === 4) {
-        // 맵 모서리가 아닌 중앙 전투 구역의 네 꼭짓점에 4명의 도전자를 배치한다.
-        const centerX = this.canvas.width / 2;
-        const centerY = this.canvas.height / 2;
-        const offsetX = this.canvas.width * 0.19;
-        const offsetY = this.canvas.height * 0.2;
-        const vertices = [
-          { x: centerX - offsetX, y: centerY - offsetY },
-          { x: centerX + offsetX, y: centerY - offsetY },
-          { x: centerX - offsetX, y: centerY + offsetY },
-          { x: centerX + offsetX, y: centerY + offsetY },
-        ];
-        challengers.forEach((char, index) => {
-          char.x = vertices[index].x;
-          char.y = vertices[index].y;
-        });
-      }
-      this.characters.forEach((char) => {
-        const angle = this.initialAngles.get(char.id) || 0;
-        const initialSpeed = 3.5 * char.speed;
-        char.vx = Math.cos(angle) * initialSpeed;
-        char.vy = Math.sin(angle) * initialSpeed;
-      });
-      this.onCountdown(0);
-    } else {
-      this.onCountdown(3);
-    }
+    this.onCountdown(3);
     this.onUpdateHUD(this.characters);
 
     if (this.animationFrameId) {
@@ -628,6 +510,7 @@ export class GameLounge {
    */
   public stop() {
     this.isRunning = false;
+    this.arenaEffects?.replaceChildren();
     if (this.animationFrameId) {
       cancelAnimationFrame(this.animationFrameId);
       this.animationFrameId = null;
@@ -677,7 +560,6 @@ export class GameLounge {
     }
 
     this.respawnObjectivePlayers(dt);
-    this.updateCinematic(dt);
 
     // 사망 캐릭터 데스 애니메이션 타임 업데이트
     this.characters.forEach((char) => {
@@ -706,13 +588,9 @@ export class GameLounge {
       (c) => !c.id.includes("eunsu_clone"),
     );
 
-    // 보스전은 제한시간 없이 보스 또는 도전자의 전멸까지 진행한다.
     const isPractice = this.characters.some((c) => c.id === "dummy");
-    const isBossGame = this.characters.some(
-      (c) => c.isBoss && !c.id.includes("clone"),
-    );
 
-    if (this.isPrepared && !this.isGameOver && !isPractice && !isBossGame && !this.isObjectiveTeamMode()) {
+    if (this.isPrepared && !this.isGameOver && !isPractice && !this.isObjectiveTeamMode()) {
       this.roundTimer -= dt;
       if (this.roundTimer <= 0) {
         this.roundTimer = 0;
@@ -782,44 +660,11 @@ export class GameLounge {
 
     // 승리 조건 검사 (데스 애니메이션을 위해 2초 지연 적용)
     if (!this.isGameOver) {
-      const isBossGame = this.characters.some(
-        (p) => p.isBoss && !p.id.includes("clone"),
-      );
       const isTeamGame = this.characters.some(
         (p) => p.teamId !== undefined && !p.id.includes("clone"),
       );
 
-      if (isBossGame) {
-        const bossAlive = aliveRealPlayers.some((p) => p.isBoss);
-        const challengersAlive = aliveRealPlayers.some((p) => !p.isBoss);
-
-        if (!bossAlive || !challengersAlive) {
-          this.isGameOver = true;
-          this.gameOverTimer = 2.0;
-
-          if (!bossAlive && challengersAlive) {
-            this.winnerCharacter =
-              aliveRealPlayers.find((p) => !p.isBoss) || null;
-            this.onLogMessage?.(
-              `👑 [보스 레이드 성공] 도전자들이 보스를 처치하였습니다!`,
-              "skill",
-            );
-          } else if (bossAlive && !challengersAlive) {
-            this.winnerCharacter =
-              aliveRealPlayers.find((p) => p.isBoss) || null;
-            this.onLogMessage?.(
-              `👑 [보스 레이드 방어 성공] 보스가 모든 도전자를 전멸시켰습니다!`,
-              "skill",
-            );
-          } else {
-            this.winnerCharacter = null;
-            this.onLogMessage?.(
-              `⚔️ [보스 레이드 종료] 동시 처치로 무승부 처리되었습니다!`,
-              "default",
-            );
-          }
-        }
-      } else if (isTeamGame && (!this.isObjectiveTeamMode() || this.relicDeathmatchPhase)) {
+      if (isTeamGame && (!this.isObjectiveTeamMode() || this.relicDeathmatchPhase)) {
         const redTeamAlive = aliveRealPlayers.some((p) => p.teamId === 1);
         const blueTeamAlive = aliveRealPlayers.some((p) => p.teamId === 2);
 
@@ -912,34 +757,15 @@ export class GameLounge {
     }
 
     this.updateTeamObjective(dt);
-    this.updateBossDrops();
-    this.updateMapCuts(dt);
 
     const context = this.getBehaviorContext();
+    const movementSources = aliveCharacters.filter((char) => char.getMovementMultiplier);
 
     aliveCharacters.forEach((char) => {
-      // 보스 시네마틱 중 도전자는 스킬·이동·공격을 모두 멈춘다.
-      if (this.isCinematicLocked() && !char.isBoss) {
-        return;
-      }
-      if ((char.raidBuffTimeLeft ?? 0) > 0) {
-        char.raidBuffTimeLeft! -= dt;
-        char.statusIndicators = (char.statusIndicators ?? []).filter((effect) => !effect.label.startsWith('레이드:'));
-        if (char.raidBuffTimeLeft! > 0) {
-          char.statusIndicators.push({ icon: '✦', label: '레이드 강화', timeLeft: char.raidBuffTimeLeft!, duration: 8, color: '#67e8f9' });
-        } else {
-          char.raidDamageMultiplier = 1;
-          char.raidSpeedMultiplier = 1;
-        }
-      }
-      if ((char.raidImmunityTimeLeft ?? 0) > 0) {
-        char.raidImmunityTimeLeft! -= dt;
-        char.statusIndicators = (char.statusIndicators ?? []).filter((effect) => effect.label !== '레이드: 시간 보호막');
-        if (char.raidImmunityTimeLeft! > 0) char.statusIndicators.push({ icon: '🛡', label: '레이드: 시간 보호막', timeLeft: char.raidImmunityTimeLeft!, duration: 3, color: '#67e8f9' });
-      }
+      if (char.isDead) return;
       // 2-A. 캐릭터 고유 업데이트 로직 실행 (지호의 코딩 틱, 도윤의 덩크 틱 등)
       char.onUpdate?.(char, dt, context);
-      if (isBossGame && !char.isBoss) char.bossSurvivalTime = (char.bossSurvivalTime ?? 0) + dt;
+      if (char.isDead) return;
       this.updateKnockbackInertia(char, dt);
 
       if (char.isConfused) {
@@ -997,12 +823,20 @@ export class GameLounge {
       }
 
       // 2-B. 타이핑 정지 상태 체크하여 물리 연산 건너뛰기 (기절 중에는 물리 비행 이동은 허용하되 공격/스킬만 차단)
+      if (char.restrainedBy && !char.restrainedBy.isDead) {
+        char.vx = 0;
+        char.vy = 0;
+        return;
+      }
       if (char.isTyping) {
         return; // 코딩 정지 중에는 이동/공격 불가
       }
 
       // 위치 업데이트
-      const moveMultiplier = (char.relicSpeedMultiplier ?? 1) * (char.raidSpeedMultiplier ?? 1);
+      const moveMultiplier = movementSources.reduce(
+        (multiplier, source) => multiplier * (source.isDead ? 1 : source.getMovementMultiplier?.(source, char) ?? 1),
+        char.relicSpeedMultiplier ?? 1,
+      );
       char.x += char.vx * dt * 60 * moveMultiplier; // 60fps 기준 속도 조절
       char.y += char.vy * dt * 60 * moveMultiplier;
 
@@ -1029,7 +863,7 @@ export class GameLounge {
         }
         if (char.skillGauge >= 100) {
           char.skillGauge = 100;
-          this.triggerSkill(char);
+          if (char.canStartSkill?.(char, context) !== false) this.triggerSkill(char);
         }
       }
 
@@ -1049,16 +883,16 @@ export class GameLounge {
       }
 
       // 기본 공격 사거리 내 적 감지 및 자동 공격 (기절 중에는 공격 불가)
-      if (char.baseAttackCooldown <= 0 && !char.isStunned && !char.isConfused) {
+      if (char.baseAttackCooldown <= 0 && !char.isStunned && !char.isConfused && !char.airborneHeight && char.canBasicAttack?.(char) !== false) {
         let closestEnemy: CharacterState | null = null;
         let minDist = Infinity;
 
         aliveCharacters.forEach((enemy) => {
-          if (enemy.id === char.id) return;
+          if (enemy.id === char.id || enemy.isDead || enemy.airborneHeight) return;
           if (enemy.isTargetable && !enemy.isTargetable(enemy)) return; // hook-based targetable check (e.g. Su invisibility)
           if (char.isCharmed && enemy.id === "seyeon") return; // 매혹 중에는 세연 공격 타겟 제외
 
-          // 팀전 아군 및 보스전 도전자 아군은 공격 대상에서 제외 (타겟팅 차단)
+          // 팀전 아군은 공격 대상에서 제외한다.
           if (
             char.teamId !== undefined &&
             enemy.teamId !== undefined &&
@@ -1100,17 +934,18 @@ export class GameLounge {
         const c1 = aliveCharacters[i];
         const c2 = aliveCharacters[j];
 
+        if (c1.airborneHeight || c2.airborneHeight) continue;
         const collided = resolveCollision(c1, c2);
         if (collided) {
           const midX = (c1.x + c2.x) / 2;
           const midY = (c1.y + c2.y) / 2;
           this.createExplosion(midX, midY, "#ffffff", 5);
 
-          // 충돌 시 양측 스킬 게이지 충전 보너스 (+5, 보스는 배율 적용)
+          // 충돌 시 양측 스킬 게이지 충전 보너스 (+5)
           if (
             !c1.skillActive &&
             (!c1.isStunned || c1.canUseSkillWhileCc) &&
-            !c1.isTyping
+            !c1.isTyping && !c1.restrainedBy
           ) {
             const mult =
               c1.cooldownMultiplier !== undefined
@@ -1121,7 +956,7 @@ export class GameLounge {
           if (
             !c2.skillActive &&
             (!c2.isStunned || c2.canUseSkillWhileCc) &&
-            !c2.isTyping
+            !c2.isTyping && !c2.restrainedBy
           ) {
             const mult =
               c2.cooldownMultiplier !== undefined
@@ -1166,10 +1001,21 @@ export class GameLounge {
    */
   private performBasicAttack(attacker: CharacterState, target: CharacterState) {
     attacker.baseAttackCooldown = 1.2; // 1.2초 공격 쿨타임
+    const context = this.getBehaviorContext();
+    if (attacker.replaceBasicAttack) {
+      attacker.replaceBasicAttack(attacker, target, context);
+    } else {
+      const didDamage = this.dealDamage(attacker, target, attacker.attackPower);
+      attacker.onBasicAttack?.(attacker, target, context, didDamage);
+      this.renderBasicAttackImpact(attacker, target);
+    }
 
-    this.dealDamage(attacker, target, attacker.attackPower);
-    attacker.onBasicAttack?.(attacker, target, this.getBehaviorContext());
+    if (!attacker.skillActive) {
+      attacker.skillGauge = Math.min(100, attacker.skillGauge + 10);
+    }
+  }
 
+  private renderBasicAttackImpact(attacker: CharacterState, target: CharacterState) {
     const midX = (attacker.x + target.x) / 2;
     const midY = (attacker.y + target.y) / 2;
     this.createExplosion(midX, midY, attacker.color, 6);
@@ -1190,9 +1036,6 @@ export class GameLounge {
       });
     }
 
-    if (!attacker.skillActive) {
-      attacker.skillGauge = Math.min(100, attacker.skillGauge + 10);
-    }
   }
 
   /**
@@ -1204,16 +1047,15 @@ export class GameLounge {
     amount: number,
     customText?: string,
   ) {
-    if (target.isDead) return;
-    if ((target.raidImmunityTimeLeft ?? 0) > 0) return;
+    if (target.isDead) return false;
 
-    // 팀전 아군 피해 면역 및 보스전 도전자 간 피해 면역 (팀 킬 방지)
+    // 팀전 아군 피해 면역 (팀 킬 방지)
     if (
       attacker.teamId !== undefined &&
       target.teamId !== undefined &&
       attacker.teamId === target.teamId
     ) {
-      return;
+      return false;
     }
 
     // 은수 본체와 분신 간 상호 피해 무시 (분신 시스템 아군 판정이므로 엔진 레벨 유지)
@@ -1222,16 +1064,15 @@ export class GameLounge {
       (attacker.id.includes("eunsu_clone") && target.id === "eunsu") ||
       (attacker.id.includes("eunsu_clone") && target.id.includes("eunsu_clone"))
     ) {
-      return;
+      return false;
     }
 
     let finalDamage = amount;
 
-    // 공격자가 보스이거나 대미지 배율이 설정되어 있을 경우 보정 적용 (2배 대미지)
+    // 설정된 피해 배율 적용
     if (attacker && attacker.damageMultiplier !== undefined) {
       finalDamage *= attacker.damageMultiplier;
     }
-    finalDamage *= attacker.raidDamageMultiplier ?? 1;
 
     const context = this.getBehaviorContext();
 
@@ -1255,7 +1096,7 @@ export class GameLounge {
       );
       finalDamage = result.finalDamage;
       if (result.blocked) {
-        return; // Damage fully blocked or processed by passive Swaps
+        return false;
       }
     }
 
@@ -1310,6 +1151,7 @@ export class GameLounge {
     if (target.hp <= 0) {
       target.hp = 0;
       target.isDead = true;
+      target.restrainedBy = undefined;
       if (this.teamGameType === "relic") this.dropRelics(target);
       target.opacity = 0.8;
       if (
@@ -1371,6 +1213,7 @@ export class GameLounge {
         life: 1.5,
       });
     }
+    return statDamage > 0;
   }
 
   /**
@@ -1504,58 +1347,6 @@ export class GameLounge {
     this.ctx.lineWidth = 6;
     this.ctx.strokeRect(0, 0, this.canvas.width, this.canvas.height);
 
-    this.mapCuts.forEach((cut) => {
-      const active = cut.timeLeft <= cut.activeDuration;
-      const rejoining = cut.damage <= 0 && active && cut.timeLeft < 0.45;
-      const rejoinAlpha = rejoining ? cut.timeLeft / 0.45 : 1;
-      this.ctx.save();
-      const centerX = cut.x + cut.width / 2;
-      const centerY = cut.y + cut.height / 2;
-      const halfHeight = cut.height / 2;
-      this.ctx.translate(centerX, centerY);
-      this.ctx.rotate(cut.angle ?? 0);
-      this.ctx.beginPath();
-      traceTornEdge(this.ctx, cut, -halfHeight);
-      traceTornEdge(this.ctx, cut, halfHeight, true);
-      this.ctx.closePath();
-      this.ctx.fillStyle = active ? `rgba(0,0,0,${0.96 * rejoinAlpha})` : 'rgba(244,114,182,0.13)';
-      this.ctx.fill();
-
-      this.ctx.shadowColor = active ? '#c084fc' : '#f0abfc';
-      this.ctx.shadowBlur = active ? 24 : 12;
-      this.ctx.strokeStyle = active ? '#f5d0fe' : '#f0abfc';
-      this.ctx.lineWidth = active ? 7 * rejoinAlpha : 3;
-      this.ctx.setLineDash(active ? [] : [16, 9]);
-      this.ctx.beginPath();
-      traceTornEdge(this.ctx, cut, -halfHeight);
-      this.ctx.stroke();
-      this.ctx.beginPath();
-      traceTornEdge(this.ctx, cut, halfHeight);
-      this.ctx.stroke();
-      this.ctx.setLineDash([]);
-
-      if (active) {
-        this.ctx.fillStyle = `rgba(196,181,253,${0.26 * rejoinAlpha})`;
-        this.ctx.fillRect(-cut.width / 2, -halfHeight - 14, cut.width, 10);
-        this.ctx.fillStyle = `rgba(91,33,182,${0.5 * rejoinAlpha})`;
-        this.ctx.fillRect(-cut.width / 2, halfHeight + 4, cut.width, 10);
-        if (rejoining) {
-          this.ctx.shadowBlur = 0;
-          this.ctx.fillStyle = '#f5d0fe';
-          this.ctx.font = 'bold 15px Orbit';
-          this.ctx.textAlign = 'center';
-          this.ctx.fillText('✦ 전장이 봉합된다', 0, 5);
-        }
-      } else {
-        this.ctx.shadowBlur = 0;
-        this.ctx.fillStyle = '#f5d0fe';
-        this.ctx.font = 'bold 15px Orbit';
-        this.ctx.textAlign = 'center';
-        this.ctx.fillText(`✂ 전장 절단 ${(cut.timeLeft - cut.activeDuration).toFixed(1)}s`, 0, 5);
-      }
-      this.ctx.restore();
-    });
-
     if (this.teamGameType === "control") {
       const { x: centerX, y: centerY } = this.controlPoint;
       this.ctx.save();
@@ -1618,23 +1409,9 @@ export class GameLounge {
       this.ctx.restore();
     }
 
-    this.bossDrops.forEach((drop) => {
-      const pulse = 0.85 + Math.sin(performance.now() / 110) * 0.15;
-      this.ctx.save();
-      this.ctx.shadowBlur = 18; this.ctx.shadowColor = drop.color;
-      this.ctx.fillStyle = `${drop.color}44`; this.ctx.beginPath(); this.ctx.arc(drop.x, drop.y, 24 * pulse, 0, Math.PI * 2); this.ctx.fill();
-      this.ctx.strokeStyle = drop.color; this.ctx.lineWidth = 3; this.ctx.beginPath(); this.ctx.arc(drop.x, drop.y, 20, 0, Math.PI * 2); this.ctx.stroke();
-      this.ctx.shadowBlur = 0; this.ctx.fillStyle = '#fff'; this.ctx.font = 'bold 20px Orbit'; this.ctx.textAlign = 'center'; this.ctx.fillText(drop.icon, drop.x, drop.y + 7);
-      this.ctx.font = 'bold 11px Orbit'; this.ctx.fillStyle = drop.color; this.ctx.fillText(`${drop.name} · 전체 적용`, drop.x, drop.y - 31); this.ctx.restore();
-    });
-
-    // 보스전에서는 제한시간 HUD를 표시하지 않는다.
     const isPractice = this.characters.some((c) => c.id === "dummy");
-    const isBossGame = this.characters.some(
-      (c) => c.isBoss && !c.id.includes("clone"),
-    );
 
-    if (this.isPrepared && !this.isGameOver && !isPractice && !isBossGame && !this.isObjectiveTeamMode()) {
+    if (this.isPrepared && !this.isGameOver && !isPractice && !this.isObjectiveTeamMode()) {
       this.ctx.save();
       this.ctx.fillStyle = this.roundTimer <= 10.0 ? "#ff3366" : "#ffffff";
       this.ctx.shadowBlur = 15;
@@ -1652,8 +1429,8 @@ export class GameLounge {
     }
 
     // 2. 캐릭터 렌더링
-    this.characters.forEach((char) => {
-      if (this.activeCinematic?.hidePlayers && !char.isBoss && !char.isDead) return;
+    const drawOrder = [...this.characters].sort((a, b) => Number(Boolean(a.airborneHeight)) - Number(Boolean(b.airborneHeight)));
+    drawOrder.forEach((char) => {
       // 2-A. 사망 캐릭터 렌더링 (회전, 수축, 서서히 사라짐 연출)
       if (char.isDead) {
         const animTime = char.deathAnimationTime;
@@ -1731,6 +1508,7 @@ export class GameLounge {
       }
 
       this.ctx.save();
+      if (char.airborneHeight) this.ctx.translate(0, -char.airborneHeight);
 
       // Invoke character-specific pre-render adjustments (e.g. Su alpha, Jiho aura glow)
       char.onPreRender?.(char, this.ctx);
@@ -1768,7 +1546,7 @@ export class GameLounge {
       }
       this.ctx.restore(); // 클리핑 해제
 
-      // 캐릭터 테두리 빛 효과 선 (팀전/보스전일 경우 전용 테두리 링 및 글로우 적용)
+      // 캐릭터 테두리 빛 효과 선 (팀전일 경우 전용 테두리 링 및 글로우 적용)
       this.ctx.save();
 
       let strokeColor = char.color;
@@ -1776,13 +1554,8 @@ export class GameLounge {
       let shadowB = char.skillActive ? 25 : 10;
       let shadowC = char.skillActive ? char.color : "rgba(0,0,0,0.5)";
 
-      if (char.isBoss) {
-        strokeColor = "#ffd700"; // 보스는 눈부신 골드색
-        strokeWidth = 6;
-        shadowB = 25;
-        shadowC = "#ffd700";
-      } else if (char.teamId !== undefined) {
-        strokeColor = char.teamId === 1 ? "#ff3b30" : "#007aff"; // 1: 레드팀(도전자), 2: 블루팀
+      if (char.teamId !== undefined) {
+        strokeColor = char.teamId === 1 ? "#ff3b30" : "#007aff"; // 1: 레드팀, 2: 블루팀
         strokeWidth = 4.5;
         shadowB = 15;
         shadowC = strokeColor;
@@ -1802,7 +1575,7 @@ export class GameLounge {
       char.onRenderExtra?.(char, this.ctx, currentRadius);
       this.renderStatusEffects(char, currentRadius);
 
-      // 2-B. 팀전/보스전 소속 머리 위 텍스트 라벨 렌더링
+      // 2-B. 팀전 소속 머리 위 텍스트 라벨 렌더링
       if (!char.isDead) {
         this.ctx.save();
         this.ctx.shadowBlur = 6;
@@ -1812,24 +1585,12 @@ export class GameLounge {
         let labelText = "";
         let labelColor = "#ffffff";
 
-        const isBossGame = this.characters.some(
-          (p) => p.isBoss && !p.id.includes("clone"),
-        );
-        const isTeamGame = this.characters.some(
-          (p) => p.teamId !== undefined && !p.id.includes("clone"),
-        );
-
-        if (isBossGame && !char.isBoss) {
-          labelText = "🔴 도전자";
+        if (char.teamId === 1) {
+          labelText = "🔴 RED";
           labelColor = "#ff3b30";
-        } else if (isTeamGame) {
-          if (char.teamId === 1) {
-            labelText = "🔴 RED";
-            labelColor = "#ff3b30";
-          } else if (char.teamId === 2) {
-            labelText = "🔵 BLUE";
-            labelColor = "#007aff";
-          }
+        } else if (char.teamId === 2) {
+          labelText = "🔵 BLUE";
+          labelColor = "#007aff";
         }
 
         if (labelText) {
@@ -1838,27 +1599,6 @@ export class GameLounge {
           this.ctx.font = `bold ${Math.max(10, currentRadius * 0.32)}px "Orbit", sans-serif`;
           this.ctx.fillText(labelText, char.x, char.y - currentRadius - 8);
         }
-        this.ctx.restore();
-      }
-
-      // 2-C. 보스 캐릭터 추가 장식 (머리 위 왕관 👑 렌더링 및 하단 BOSS 표기)
-      if (char.isBoss) {
-        this.ctx.save();
-        this.ctx.shadowBlur = 10;
-        this.ctx.shadowColor = "#ffd700";
-
-        // 캐릭터 머리 위에 왕관 이모지를 둥실둥실 뜨는 효과와 함께 띄웁니다.
-        const bobbing = Math.sin(Date.now() / 200) * 3;
-        this.ctx.font = `${currentRadius * 0.5}px "Orbit", sans-serif`;
-        this.ctx.textAlign = "center";
-        this.ctx.textBaseline = "bottom";
-        this.ctx.fillText("👑", char.x, char.y - currentRadius - 5 + bobbing);
-
-        // BOSS 라벨 텍스트
-        this.ctx.fillStyle = "#ffd700";
-        this.ctx.font = `bold ${Math.max(9, currentRadius * 0.25)}px "Orbit", sans-serif`;
-        this.ctx.textBaseline = "top";
-        this.ctx.fillText("BOSS", char.x, char.y + currentRadius + 18);
         this.ctx.restore();
       }
 
@@ -1992,7 +1732,6 @@ export class GameLounge {
       );
     });
 
-    this.renderCinematic();
 
     // 8. 데미지 플로팅 텍스트 렌더링
     this.ctx.save();
@@ -2011,53 +1750,7 @@ export class GameLounge {
     this.ctx.restore(); // 전체 흔들림 복구
   }
 
-  private renderCinematic() {
-    const cinematic = this.activeCinematic;
-    if (!cinematic) return;
-    const progress = 1 - cinematic.timeLeft / cinematic.totalDuration;
-    const fade = Math.min(1, Math.min(progress * 4, cinematic.timeLeft * 3));
-    const isEnd = cinematic.tone === "end";
-    const isTime = cinematic.tone === "time";
-    this.ctx.save();
-    this.ctx.fillStyle = isEnd
-      ? `rgba(255, 255, 255, ${0.72 * fade})`
-      : isTime
-        ? `rgba(0, 0, 0, ${0.76 * fade})`
-        : `rgba(0, 0, 8, ${0.9 * fade})`;
-    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-    if (isTime) this.ctx.filter = "grayscale(1)";
-    const centerX = this.canvas.width / 2;
-    const centerY = this.canvas.height / 2;
-    if (cinematic.tone === "void") {
-      const elapsed = cinematic.totalDuration - cinematic.timeLeft;
-      const lightDelay = cinematic.lightDelay ?? 0;
-      const lightDuration = cinematic.lightDuration ?? cinematic.totalDuration;
-      const explosionProgress = Math.max(0, Math.min(1, (elapsed - lightDelay) / lightDuration));
-      const remainingDuration = Math.max(0.001, cinematic.totalDuration - lightDelay - lightDuration);
-      const fadeAfterExplosion = Math.max(0, 1 - Math.max(0, elapsed - lightDelay - lightDuration) / remainingDuration);
-      const lightIntensity = explosionProgress * fadeAfterExplosion;
-      const radius = 16 + explosionProgress * Math.hypot(this.canvas.width, this.canvas.height);
-      const glow = this.ctx.createRadialGradient(centerX, centerY, 1, centerX, centerY, radius);
-      glow.addColorStop(0, "#ffffff"); glow.addColorStop(0.08, "#ffffff"); glow.addColorStop(0.22, "#b9e8ff"); glow.addColorStop(0.42, "#8b5cf6"); glow.addColorStop(1, "rgba(225,242,255,0.22)");
-      this.ctx.fillStyle = `rgba(225,242,255,${lightIntensity * 0.72})`;
-      this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-      this.ctx.fillStyle = glow; this.ctx.beginPath(); this.ctx.arc(centerX, centerY, radius, 0, Math.PI * 2); this.ctx.fill();
-    }
-    this.ctx.filter = "none";
-    this.ctx.textAlign = "center";
-    this.ctx.shadowBlur = 18;
-    this.ctx.shadowColor = isEnd ? "#ffffff" : "#c4b5fd";
-    const showQuote = cinematic.quoteDuration === undefined || (cinematic.totalDuration - cinematic.timeLeft) <= cinematic.quoteDuration;
-    this.ctx.fillStyle = isEnd ? "#1f1438" : "#f5f3ff";
-    this.ctx.font = 'bold 30px "Orbit", sans-serif';
-    if (showQuote) this.ctx.fillText(cinematic.title, centerX, centerY - 28);
-    if (cinematic.quote && showQuote) {
-      this.ctx.font = '18px "Orbit", sans-serif';
-      this.ctx.fillStyle = isEnd ? "#38255c" : "#ddd6fe";
-      this.ctx.fillText(`“${cinematic.quote}”`, centerX, centerY + 18);
-    }
-    this.ctx.restore();
-  }
+
 }
 
 function varColorToHp(percent: number): string {

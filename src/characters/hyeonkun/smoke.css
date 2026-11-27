@@ -1,0 +1,54 @@
+.hyeonkun-smoke {
+  --smoke-progress: 0;
+  --smoke-opacity: 0;
+  position: absolute;
+  isolation: isolate;
+  transform: translate(-50%, -50%);
+  opacity: var(--smoke-opacity);
+  mask-image: radial-gradient(ellipse, #000 42%, rgb(0 0 0 / 76%) 62%, transparent 76%);
+}
+
+.hyeonkun-smoke span {
+  --x: 50%;
+  --y: 50%;
+  --size: 53%;
+  --drift-x: 15%;
+  --drift-y: -26%;
+  --turn: 35deg;
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--size);
+  height: var(--size);
+  border-radius: 47% 55% 44% 52%;
+  background:
+    radial-gradient(ellipse at 31% 35%, rgb(194 211 212 / 36%) 0, transparent 46%),
+    radial-gradient(ellipse at 67% 61%, rgb(147 170 178 / 38%) 3%, transparent 55%),
+    radial-gradient(ellipse at 49% 58%, rgb(68 86 104 / 61%) 0, rgb(107 128 145 / 30%) 38%, transparent 72%);
+  filter: blur(4px);
+  transform: translate(-50%, -50%);
+  animation: hyeonkun-smoke-drift 1s both paused;
+  animation-delay: calc(-1s * var(--smoke-progress));
+}
+
+.hyeonkun-smoke span:nth-child(1) { --x: 36%; --y: 58%; --size: 62%; --drift-x: -34%; --drift-y: 6%; --turn: -35deg; }
+.hyeonkun-smoke span:nth-child(2) { --x: 65%; --y: 60%; --size: 57%; --drift-x: 32%; --drift-y: 12%; --turn: 50deg; }
+.hyeonkun-smoke span:nth-child(3) { --x: 48%; --y: 36%; --size: 61%; --drift-x: -6%; --drift-y: -35%; --turn: -72deg; }
+.hyeonkun-smoke span:nth-child(4) { --x: 71%; --y: 33%; --size: 45%; --drift-x: 30%; --drift-y: -31%; --turn: 48deg; }
+.hyeonkun-smoke span:nth-child(5) { --x: 26%; --y: 32%; --size: 45%; --drift-x: -34%; --drift-y: -26%; --turn: -20deg; }
+.hyeonkun-smoke span:nth-child(6) { --x: 57%; --y: 76%; --size: 47%; --drift-x: 9%; --drift-y: 32%; --turn: 90deg; filter: blur(7px); }
+.hyeonkun-smoke span:nth-child(7) { --x: 52%; --y: 53%; --size: 72%; --drift-x: 10%; --drift-y: -14%; --turn: 125deg; opacity: 0.68; }
+.hyeonkun-smoke span:nth-child(8) { --x: 49%; --y: 22%; --size: 42%; --drift-x: 10%; --drift-y: -28%; --turn: -60deg; opacity: 0.6; }
+
+@keyframes hyeonkun-smoke-drift {
+  from { transform: translate(-50%, -37%) scale(0.58) rotate(-14deg); opacity: 0.5; }
+  40% { opacity: 0.9; }
+  to {
+    transform: translate(calc(-50% + var(--drift-x)), calc(-50% + var(--drift-y))) scale(1.36) rotate(var(--turn));
+    opacity: 0.66;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hyeonkun-smoke span { animation: none; }
+}

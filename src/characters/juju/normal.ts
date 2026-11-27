@@ -63,7 +63,6 @@ function findSafestEscapePoint(target: CharacterState, enemies: CharacterState[]
 // ═══════════════════════════════════════════
 export const jujuConfig: CharacterConfig = {
   id: 'juju',
-  characterFamilyId: 'juju',
   name: '주주',
   maxHp: 135,
   speed: 1.25,

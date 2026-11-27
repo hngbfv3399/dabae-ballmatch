@@ -121,7 +121,7 @@ This document maps character-specific file paths and `#region` maps to allow AI 
 - **Role**: Juggernaut | **Tier**: B
 - **Region Map**:
   - `TYPES`: BowlingBall, MyeongseokState.
-  - `CONSTANTS`: Cooldown (6s), speed, damage ticks.
+  - `CONSTANTS`: Cooldown (5s), speed, damage ticks.
   - `CONFIG`: Config description.
   - `SKILL_TRIGGER`: Shoot bowling ball.
   - `UPDATE`: Physical updates, wall bounces (+4), enemy strikes (+6).
@@ -131,12 +131,12 @@ This document maps character-specific file paths and `#region` maps to allow AI 
 - **File**: `src/characters/mongshil/normal.ts`
 - **Role**: Specialist | **Tier**: B
 - **Region Map**:
-  - `TYPES`: Thrown toxic bottle and magic residue runtime state.
-  - `CONSTANTS`: Heat DOT and toxic residue tuning.
+  - `TYPES`: Toxic bottle, residue, and scissor stack state.
+  - `CONSTANTS`: Scissor stack duration, attack interval reduction, and residue tuning.
   - `SKILL_TRIGGER`: Throw toxic material at the nearest enemy.
   - `UPDATE`: Move bottles, create residues on impact, and resolve effects.
-  - `BASIC_ATTACK`: Apply probabilistic magic-iron heat.
-  - `RENDER`: Draw residue zones.
+  - `BASIC_ATTACK`: Build scissor stacks on damage and shorten the next attack interval.
+  - `RENDER`: Draw the scissor swing and residue zones.
 
 ## 12. Jiwoo (jiwoo)
 - **File**: `src/characters/jiwoo/normal.ts`
@@ -150,20 +150,7 @@ This document maps character-specific file paths and `#region` maps to allow AI 
   - `DAMAGE`: Passive reality rewrite, active invulnerability, and one-time-per-attacker damage reflection.
   - `RENDER`: Phantom transparency and untargetability.
 
-## 13. Juju Singularity Boss (juju_singularity_boss)
-- **File**: `src/characters/juju/boss.ts`
-- **Role**: Boss Disabler | **Tier**: S
-- **Region Map**:
-  - `TYPES`: Phase state, singularities, time faults, future rifts, and player history.
-  - `CONSTANTS`: Raid HP, 70%/35% phase thresholds, cinematic durations, damage, duration, and enrage tuning.
-  - `CONFIG`: Independent boss-only registration data.
-  - `SKILL_TRIGGER`: Phase 3 singularity cast.
-  - `UPDATE`: Intro descent plus three-phase space/time raid pattern scheduler; phase 3 uses map-cut hazards and time faults.
-  - `DAMAGE`: Boss damage hook.
-  - `DEATH`: Singularity-collapse finale cinematic.
-  - `RENDER`: Starfield, black-hole arrival, phase-specific arenas, collapsing singularities, time-fault telegraphs, and phase subtitles.
-
-## 14. Junseok (junseok)
+## 13. Junseok (junseok)
 - **File**: `src/characters/junseok/normal.ts`
 - **Role**: Specialist | **Tier**: A
 - **Region Map**:
@@ -178,3 +165,43 @@ This document maps character-specific file paths and `#region` maps to allow AI 
   - `DAMAGE`: Standard incoming damage hook.
   - `DEATH`: Clear queued block points.
   - `RENDER`: Draw operation-data ring and predicted blast telegraphs.
+
+## 14. Gaeun (gaeun)
+- **File**: `src/characters/gaeun/normal.ts`
+- **Role**: Speedster
+- **Region Map**:
+  - `CONSTANTS`: Flight duration, height, movement speed, and landing damage.
+  - `SKILL_TRIGGER`: Lift off and enter the airborne layer.
+  - `UPDATE`: Advance the flight arc and deal landing damage.
+  - `RENDER`: Draw the ground shadow and airborne status.
+
+## 15. Yunji (yunji)
+- **File**: `src/characters/yunji/normal.ts`
+- **Role**: Nuker
+- **Region Map**:
+  - `CONSTANTS`: Immunity duration, contact interval, and damage per mark.
+  - `UPDATE`: Apply accumulated damage and end immunity.
+  - `COLLISION`: Add marks to contacted enemies.
+  - `DAMAGE`: Block damage while the skill is active.
+  - `RENDER`: Draw the crescent ring and each target's mark count.
+
+## 16. Seunghwan (seunghwan)
+- **File**: `src/characters/seunghwan/normal.ts`
+- **Role**: Disabler
+- **Region Map**:
+  - `CONSTANTS`: Grab reach, duration, and hit cadence.
+  - `SKILL_TRIGGER`: Wait for a nearby enemy and start the grab.
+  - `UPDATE`: Deliver timed hits and release the target.
+  - `DEATH`: Release the target when the caster dies.
+  - `RENDER`: Draw a tether and the combo timer.
+
+## 17. Hyeonkun (hyeonkun)
+- **File**: `src/characters/hyeonkun/normal.ts`
+- **Role**: Specialist
+- **Region Map**:
+  - `CONSTANTS`: Ashtray speed and smoke radius, duration, and slow.
+  - `HELPERS`: Sweep ashtray paths and create the CSS smoke layer.
+  - `SKILL_TRIGGER`: Place smoke around an enemy.
+  - `UPDATE`: Advance ashtrays and the smoke effect.
+  - `BASIC_ATTACK`: Launch an ashtray.
+  - `RENDER`: Draw the ashtray and smoke boundary.
