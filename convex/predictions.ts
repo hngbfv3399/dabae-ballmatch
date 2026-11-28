@@ -10,6 +10,11 @@ const PREDICTION_WINDOW_MS = 30_000;
 const PLAYBACK_LEAD_MS = 1_500;
 const PLAYBACK_TIMEOUT_MS = 30_000;
 const STARTING_POINTS = 100;
+const FREE_REFILL_POINTS = 100;
+const DAILY_REFILL_LIMIT = 3;
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+const KST_OFFSET_MS = 9 * HOUR_MS;
 const LEGACY_CORRECT_PREDICTION_POINTS = 10;
 const AWARD_BATCH_SIZE = 64;
 
@@ -25,6 +30,13 @@ function findPick(ctx: QueryCtx, roundId: Id<"predictionRounds">, userId: Id<"us
     .unique();
 }
 
+function findLastPick(ctx: QueryCtx, userId: Id<"users">) {
+  return ctx.db.query("predictionPicks")
+    .withIndex("by_userId", (q) => q.eq("userId", userId))
+    .order("desc")
+    .first();
+}
+
 function findScore(ctx: QueryCtx, userId: Id<"users">) {
   return ctx.db.query("predictionScores")
     .withIndex("by_userId", (q) => q.eq("userId", userId))
@@ -33,6 +45,12 @@ function findScore(ctx: QueryCtx, userId: Id<"users">) {
 
 function availablePoints(score: Doc<"predictionScores"> | null): number {
   return (score?.points ?? 0) + (score?.startingPointsGranted ? 0 : STARTING_POINTS);
+}
+
+function dailyRefillWindow(score: Doc<"predictionScores"> | null, now: number) {
+  const resetsAt = (Math.floor((now + KST_OFFSET_MS) / DAY_MS) + 1) * DAY_MS - KST_OFFSET_MS;
+  const used = score?.dailyRefill?.resetsAt === resetsAt ? score.dailyRefill.used : 0;
+  return { resetsAt, used };
 }
 
 async function saveBalance(ctx: MutationCtx, userId: Id<"users">, score: Doc<"predictionScores"> | null, points: number) {
@@ -69,11 +87,18 @@ export const getBoard = query({
     const [round, score, lastPick] = await Promise.all([
       ctx.db.query("predictionRounds").order("desc").first(),
       findScore(ctx, userId),
-      ctx.db.query("predictionPicks").withIndex("by_userId", (q) => q.eq("userId", userId)).order("desc").first(),
+      findLastPick(ctx, userId),
     ]);
     const pick = round ? await findPick(ctx, round._id, userId) : null;
     const previousRound = lastPick && lastPick.roundId !== round?._id
       ? await ctx.db.get("predictionRounds", lastPick.roundId) : null;
+    const currentPick = round && pick ? summarizePick(round, pick) : null;
+    const previous = previousRound && lastPick ? {
+      status: previousRound.status,
+      winnerId: previousRound.result?.winnerId ?? null,
+      pick: summarizePick(previousRound, lastPick),
+    } : null;
+    const { resetsAt, used } = dailyRefillWindow(score, Date.now());
     return {
       round: round ? {
         _id: round._id,
@@ -84,14 +109,44 @@ export const getBoard = query({
         result: round.result,
         playback: round.playback ? { startsAt: round.playback.startsAt, endsAt: round.playback.endsAt } : null,
       } : null,
-      pick: round && pick ? summarizePick(round, pick) : null,
+      pick: currentPick,
       points: availablePoints(score),
-      previous: previousRound && lastPick ? {
-        status: previousRound.status,
-        winnerId: previousRound.result?.winnerId ?? null,
-        pick: summarizePick(previousRound, lastPick),
-      } : null,
+      previous,
+      refill: {
+        amount: FREE_REFILL_POINTS,
+        limit: DAILY_REFILL_LIMIT,
+        remaining: DAILY_REFILL_LIMIT - used,
+        resetsAt,
+        waitingForResult: (currentPick ?? previous?.pick)?.netPoints === null,
+      },
     };
+  },
+});
+
+export const claimFreeRefill = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await requireUser(ctx);
+    const score = await findScore(ctx, userId);
+    if (!score || availablePoints(score) !== 0) {
+      throw new ConvexError("포인트가 0 P일 때 무료로 충전할 수 있어요.");
+    }
+    const { resetsAt, used } = dailyRefillWindow(score, Date.now());
+    if (used >= DAILY_REFILL_LIMIT) {
+      throw new ConvexError("오늘 무료 충전을 모두 사용했어요.");
+    }
+
+    const lastPick = await findLastPick(ctx, userId);
+    const round = lastPick ? await ctx.db.get("predictionRounds", lastPick.roundId) : null;
+    if (lastPick && round && summarizePick(round, lastPick).netPoints === null) {
+      throw new ConvexError("예측 정산 후 무료로 충전할 수 있어요.");
+    }
+
+    await ctx.db.patch("predictionScores", score._id, {
+      points: FREE_REFILL_POINTS,
+      startingPointsGranted: true,
+      dailyRefill: { resetsAt, used: used + 1 },
+    });
   },
 });
 

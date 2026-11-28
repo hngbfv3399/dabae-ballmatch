@@ -50,7 +50,9 @@
 .prediction-panel :focus-visible { outline: 2px solid #8ef6cc; outline-offset: 3px; }
 .prediction-panel button:disabled { cursor: default; }
 .prediction-primary:disabled { opacity: 0.55; }
-.prediction-balance {
+.prediction-wallet {
+  display: grid;
+  gap: 0.65rem;
   padding: 0.55rem 0.7rem;
   margin-bottom: 1rem;
   background: #101e27;
@@ -58,6 +60,8 @@
   border-radius: 11px;
 }
 .prediction-balance strong { margin-left: 0.25rem; color: #8ef6cc; }
+.prediction-refill-count { margin-top: 0.2rem; font-size: 0.8rem; }
+.prediction-refill-button { justify-self: start; }
 .prediction-match { display: grid; gap: 0.7rem; margin-bottom: 0.9rem; }
 .prediction-match-label { font-size: 0.85rem; color: #c1cbd6; }
 .prediction-match-label h2 { font-size: clamp(1rem, 3vw, 1.3rem); color: #eef6fd; }

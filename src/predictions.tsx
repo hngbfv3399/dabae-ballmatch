@@ -88,11 +88,13 @@ function PredictionBoard() {
   const board = useQuery(api.predictions.getBoard, {});
   const openRound = useMutation(api.predictions.openRound);
   const submitPick = useMutation(api.predictions.submitPick);
+  const claimFreeRefill = useMutation(api.predictions.claimFreeRefill);
   const [now, setNow] = useState(Date.now);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const [draft, setDraft] = useState<{ roundId: Round["_id"]; characterId?: string; stake?: string }>();
   const round = board?.round;
+  const refillResetAt = board?.refill.resetsAt;
 
   useEffect(() => {
     if (round?.status !== "open") return;
@@ -100,6 +102,12 @@ function PredictionBoard() {
     const timer = window.setInterval(() => setNow(Date.now()), 250);
     return () => window.clearInterval(timer);
   }, [round?._id, round?.status]);
+
+  useEffect(() => {
+    if (refillResetAt === undefined) return;
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.max(0, refillResetAt - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [refillResetAt]);
 
   async function run(action: () => Promise<unknown>) {
     if (pending) return;
@@ -125,6 +133,7 @@ function PredictionBoard() {
   const validStake = Number.isSafeInteger(stake) && stake >= 1 && stake <= board.points &&
     Number.isSafeInteger(board.points + stake);
   const canPick = accepting && !board.pick && board.points > 0;
+  const refillsLeft = now >= board.refill.resetsAt ? board.refill.limit : board.refill.remaining;
 
   function confirmPick(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -134,9 +143,20 @@ function PredictionBoard() {
   }
   return (
     <>
-      <div className="prediction-balance">
-        <span>내 포인트 <strong>{formatPoints(board.points)}</strong></span>
-        <button className="prediction-secondary" type="button" disabled={pending} onClick={() => void run(signOut)}>로그아웃</button>
+      <div className="prediction-wallet">
+        <div className="prediction-balance">
+          <div role="status">
+            <span>내 포인트 <strong>{formatPoints(board.points)}</strong></span>
+            <p className="prediction-refill-count">오늘 무료 충전 {refillsLeft}/{board.refill.limit}회 남음</p>
+          </div>
+          <button className="prediction-secondary" type="button" disabled={pending} onClick={() => void run(signOut)}>로그아웃</button>
+        </div>
+        {board.points === 0 && (
+          refillsLeft === 0 ? <p>한국 시간 자정에 무료 충전 횟수가 초기화돼요.</p>
+            : board.refill.waitingForResult ? <p>예측 정산 후 무료로 충전할 수 있어요.</p>
+              : <button className="prediction-primary prediction-refill-button" type="button" disabled={pending}
+                onClick={() => void run(() => claimFreeRefill({}))}>{formatPoints(board.refill.amount)} 무료 충전</button>
+        )}
       </div>
       {round && (
         <section className="prediction-match" aria-label="이번 경기">
@@ -177,7 +197,6 @@ function PredictionBoard() {
           {!finished && board.pick && (
             <p>{board.pick.stake === null ? "승자 선택을 저장했어요." : `${formatPoints(board.pick.stake)}를 걸었어요.`}</p>
           )}
-          {accepting && !board.pick && board.points === 0 && <p>포인트가 있어야 걸 수 있어요.</p>}
           {round.playback && <PredictionArena key={round._id} roundId={round._id} startsAt={round.playback.startsAt} />}
           {finished && (
             <p className="prediction-result" role="status">

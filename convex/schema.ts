@@ -39,6 +39,7 @@ export default defineSchema({
     userId: v.id("users"),
     points: v.number(),
     startingPointsGranted: v.optional(v.boolean()),
+    dailyRefill: v.optional(v.object({ used: v.number(), resetsAt: v.number() })),
   }).index("by_userId", ["userId"]),
 
   patchNotes: defineTable({
