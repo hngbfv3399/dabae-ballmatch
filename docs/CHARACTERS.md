@@ -170,7 +170,7 @@ This document maps character-specific file paths and `#region` maps to allow AI 
 - **File**: `src/characters/gaeun/normal.ts`
 - **Role**: Speedster
 - **Region Map**:
-  - `CONSTANTS`: Leap duration, height, and landing damage.
+  - `CONSTANTS`: Leap duration, height, landing damage, and bonus damage for the chosen target.
   - `HELPERS`: Keep the landing point inside the arena and clear the leap state.
   - `SKILL_TRIGGER`: Lock onto the nearest enemy and take off.
   - `UPDATE`: Follow the chosen enemy through the leap and deal landing damage.
