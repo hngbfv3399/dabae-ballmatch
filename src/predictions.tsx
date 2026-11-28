@@ -3,11 +3,16 @@ import { ConvexReactClient, useConvexAuth, useMutation, useQuery } from "convex/
 import { ConvexError } from "convex/values";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import type { FunctionReturnType } from "convex/server";
 import { createRoot } from "react-dom/client";
 import { api } from "../convex/_generated/api";
 import { availableCharacters } from "./characterManager";
 
 const characters = new Map(availableCharacters.map((character) => [character.id, character]));
+const DEFAULT_STAKE = 10;
+type Board = NonNullable<FunctionReturnType<typeof api.predictions.getBoard>>;
+type Round = NonNullable<Board["round"]>;
+type PickSummary = NonNullable<Board["pick"]>;
 
 function displayName(id: string | null) {
   return id ? characters.get(id)?.name ?? id : "무승부";
@@ -15,6 +20,20 @@ function displayName(id: string | null) {
 
 function messageFor(error: unknown, fallback: string) {
   return error instanceof ConvexError && typeof error.data === "string" ? error.data : fallback;
+}
+
+function formatPoints(points: number) {
+  return `${points.toLocaleString("ko-KR")} P`;
+}
+
+function resultText(status: Round["status"], winnerId: string | null, pick: PickSummary | null) {
+  const result = status === "cancelled" ? "경기 취소" : winnerId ? `${displayName(winnerId)} 승리` : "무승부";
+  if (!pick) return result;
+  if (pick.netPoints === null) return `${result} · 정산 중`;
+  if (pick.netPoints > 0) return `${result} · +${formatPoints(pick.netPoints)} 이익`;
+  if (pick.netPoints < 0) return `${result} · −${formatPoints(-pick.netPoints)} 손실`;
+  if (!winnerId && pick.stake) return `${result} · ${formatPoints(pick.stake)} 반환`;
+  return winnerId ? `${result} · 예측 실패` : result;
 }
 
 function LoginForm() {
@@ -42,7 +61,7 @@ function LoginForm() {
 
   return (
     <form className="prediction-form" onSubmit={submit}>
-      <p>로그인하고 1대1 경기의 승자를 맞혀 포인트를 모아 보세요.</p>
+      <p>로그인하고 게임 포인트를 걸어 1대1 경기의 승자를 예측하세요.</p>
       <label>이메일<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
       <label>
         비밀번호
@@ -71,6 +90,7 @@ function PredictionBoard() {
   const [now, setNow] = useState(Date.now);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
+  const [draft, setDraft] = useState<{ roundId: Round["_id"]; characterId?: string; stake?: string }>();
   const round = board?.round;
 
   useEffect(() => {
@@ -96,11 +116,23 @@ function PredictionBoard() {
 
   const secondsLeft = round ? Math.max(0, Math.ceil((round.closesAt - now) / 1000)) : 0;
   const accepting = round?.status === "open" && secondsLeft > 0;
-  const won = Boolean(round?.result?.winnerId && round.result.winnerId === board.pickedCharacterId);
+  const activeDraft = draft?.roundId === round?._id ? draft : undefined;
+  const stakeInput = activeDraft?.stake ?? String(Math.min(DEFAULT_STAKE, board.points));
+  const stake = Number(stakeInput);
+  const validStake = Number.isSafeInteger(stake) && stake >= 1 && stake <= board.points &&
+    Number.isSafeInteger(board.points + stake);
+  const canPick = accepting && !board.pick && board.points > 0;
+
+  function confirmPick(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!round || !activeDraft?.characterId || !canPick || !validStake) return;
+    const characterId = activeDraft.characterId;
+    void run(() => submitPick({ roundId: round._id, characterId, stake }));
+  }
   return (
     <>
       <div className="prediction-balance">
-        <span>내 포인트 <strong>{board.points.toLocaleString("ko-KR")} P</strong></span>
+        <span>내 포인트 <strong>{formatPoints(board.points)}</strong></span>
         <button className="prediction-secondary" type="button" disabled={pending} onClick={() => void run(signOut)}>로그아웃</button>
       </div>
       {round && (
@@ -109,40 +141,52 @@ function PredictionBoard() {
             <span>서버 1대1</span>
             <strong>{accepting ? `마감까지 ${secondsLeft}초` : round.status === "open" ? "결과 계산 중" : "경기 종료"}</strong>
           </div>
-          <div className="prediction-fighters">
-            {round.participants.map((id, index) => (
-              <button className="prediction-fighter" type="button" key={id}
-                aria-pressed={board.pickedCharacterId === id}
-                disabled={pending || !accepting || board.pickedCharacterId !== null}
-                onClick={() => void run(() => submitPick({ roundId: round._id, characterId: id }))}>
-                <span className="prediction-dot" style={{ backgroundColor: characters.get(id)?.color }} />
-                <strong>{displayName(id)}</strong>
-                {round.result && <span>남은 HP {round.result.remainingHp[index]}</span>}
-                {board.pickedCharacterId === id && <span>내 선택</span>}
-              </button>
-            ))}
-          </div>
-          {accepting && (board.pickedCharacterId
-            ? <p>선택을 저장했어요. 마감 후 결과가 표시됩니다.</p>
-            : <p>승자 한 명을 선택하세요. 적중하면 +{board.reward} P.</p>)}
-          {round.status === "cancelled" && <p>경기를 마치지 못했어요. 새 경기를 열 수 있어요.</p>}
-          {round.result && (
+          <form className="prediction-wager" onSubmit={confirmPick}>
+            <div className="prediction-fighters">
+              {round.participants.map((id, index) => (
+                <button className="prediction-fighter" type="button" key={id}
+                  aria-pressed={(board.pick?.characterId ?? activeDraft?.characterId) === id}
+                  disabled={pending || !canPick}
+                  onClick={() => setDraft({ ...activeDraft, roundId: round._id, characterId: id })}>
+                  <span className="prediction-dot" style={{ backgroundColor: characters.get(id)?.color }} />
+                  <strong>{displayName(id)}</strong>
+                  {round.result && <span>남은 HP {round.result.remainingHp[index]}</span>}
+                  {board.pick?.characterId === id && <span>내 선택</span>}
+                </button>
+              ))}
+            </div>
+            {canPick && (
+              <>
+                <label className="prediction-stake">
+                  걸 포인트
+                  <input name="stake" type="number" inputMode="numeric" min={1} max={board.points} step={1}
+                    required value={stakeInput} disabled={pending}
+                    onChange={(event) => setDraft({ ...activeDraft, roundId: round._id, stake: event.target.value })} />
+                </label>
+                {validStake && <p className="prediction-return">적중 시 +{formatPoints(stake)} · 실패 시 −{formatPoints(stake)}</p>}
+                <button className="prediction-primary" type="submit" disabled={pending || !validStake || !activeDraft?.characterId}>
+                  {pending ? "저장 중…" : validStake ? `${formatPoints(stake)} 걸기` : "포인트 걸기"}
+                </button>
+              </>
+            )}
+          </form>
+          {round.status === "open" && board.pick && (
+            <p>{board.pick.stake === null ? "승자 선택을 저장했어요." : `${formatPoints(board.pick.stake)}를 걸었어요.`}</p>
+          )}
+          {accepting && !board.pick && board.points === 0 && <p>포인트가 있어야 걸 수 있어요.</p>}
+          {round.status !== "open" && (
             <p className="prediction-result" role="status">
-              {round.result.winnerId ? `${displayName(round.result.winnerId)} 승리` : "무승부"}
-              {won && (board.earnedPoints > 0 ? ` · +${board.earnedPoints} P` : " · 포인트 정산 중")}
-              {board.pickedCharacterId && round.result.winnerId && !won && " · 예측 실패"}
+              {resultText(round.status, round.result?.winnerId ?? null, board.pick)}
             </p>
           )}
         </section>
       )}
       {board.previous && (
-        <p className="prediction-previous">지난 예측 · {displayName(board.previous.pickedCharacterId)} 선택
-          {" · "}{board.previous.winnerId ? `${displayName(board.previous.winnerId)} 승리` : "무승부"}
-          {board.previous.earnedPoints > 0 && ` · +${board.previous.earnedPoints} P`}
+        <p className="prediction-previous">지난 예측 · {resultText(board.previous.status, board.previous.winnerId, board.previous.pick)}
         </p>
       )}
       {message && <p className="prediction-error" role="alert">{message}</p>}
-      {round?.status !== "open" && (
+      {round?.status !== "open" && round?.payoutsComplete !== false && (
         <button className="prediction-primary" type="button" disabled={pending} onClick={() => void run(openRound)}>
           {pending ? "처리 중…" : "새 경기 열기"}
         </button>

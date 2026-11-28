@@ -9,6 +9,7 @@ export default defineSchema({
     participants: v.array(v.string()),
     closesAt: v.number(),
     status: v.union(v.literal("open"), v.literal("settled"), v.literal("cancelled")),
+    payoutsComplete: v.optional(v.boolean()),
     result: v.optional(v.object({
       winnerId: v.union(v.string(), v.null()),
       remainingHp: v.array(v.number()),
@@ -19,15 +20,17 @@ export default defineSchema({
     roundId: v.id("predictionRounds"),
     userId: v.id("users"),
     characterId: v.string(),
+    stake: v.optional(v.number()),
     awarded: v.boolean(),
   })
     .index("by_roundId_and_userId", ["roundId", "userId"])
     .index("by_userId", ["userId"])
-    .index("by_roundId_and_characterId_and_awarded", ["roundId", "characterId", "awarded"]),
+    .index("by_roundId_and_awarded", ["roundId", "awarded"]),
 
   predictionScores: defineTable({
     userId: v.id("users"),
     points: v.number(),
+    startingPointsGranted: v.optional(v.boolean()),
   }).index("by_userId", ["userId"]),
 
   patchNotes: defineTable({
