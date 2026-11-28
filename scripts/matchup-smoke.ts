@@ -117,6 +117,18 @@ bowling.arena['performBasicAttack'](bowling.attacker, bowling.target);
 bowling.attacker.onUpdate?.(bowling.attacker, 1, bowling.dispatch);
 assert.ok(Math.abs(bowling.target.maxHp - bowling.target.hp - 11.9) < 1e-8);
 
+const landing = makeDuel(config('gaeun'), config('jiho'));
+landing.attacker.x = 320;
+landing.target.x = 400;
+const nearby = createCharacterState(config('myeongseok'), 2, 3, arenaSize.width, arenaSize.height);
+nearby.x = 420;
+nearby.y = landing.target.y + 15;
+landing.dispatch.characters.push(nearby);
+landing.arena['triggerSkill'](landing.attacker);
+landing.attacker.onUpdate?.(landing.attacker, 1.2, landing.dispatch);
+assert.equal(landing.target.maxHp - landing.target.hp, 21);
+assert.equal(nearby.maxHp - nearby.hp, 18);
+
 const allies = makeDuel(config('yoji'), config('su'));
 allies.attacker.teamId = allies.target.teamId = 1;
 assert.equal(allies.dispatch.dealDamage(allies.attacker, allies.target, 20, { kind: 'melee' }), false);

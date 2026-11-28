@@ -173,7 +173,7 @@ See [전체 캐릭터 상성표](MATCHUPS.md) for offensive damage types and eac
 - **File**: `src/characters/gaeun/normal.ts`
 - **Role**: Speedster
 - **Region Map**:
-  - `CONSTANTS`: Leap duration, height, landing damage, and bonus damage for the chosen target.
+  - `CONSTANTS`: Leap duration, height, and landing damage.
   - `HELPERS`: Keep the landing point inside the arena and clear the leap state.
   - `SKILL_TRIGGER`: Lock onto the nearest enemy and take off.
   - `UPDATE`: Follow the chosen enemy through the leap and deal landing damage.
