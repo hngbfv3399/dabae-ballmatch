@@ -31,16 +31,16 @@
               <h2>어떤 전투를 시작할까?</h2>
             </div>
             <div class="mode-shortcuts">
-              <button id="open-predictions-btn" class="stats-shortcut" type="button">승부 예측</button>
               <button id="open-stats-btn" class="stats-shortcut" type="button">📊 전적 · 티어</button>
             </div>
           </div>
-          <div class="mode-tabs mode-command-tabs" role="tablist" aria-label="게임 모드">
-            <button class="mode-tab active" data-mode="solo" type="button"><span>⚔️</span><strong>개인전</strong><small>2–6명 · 최후의 1인</small></button>
-            <button class="mode-tab" data-mode="team" type="button"><span>🔴🔵</span><strong>팀전</strong><small>3 vs 3 · 목표 전투</small></button>
+          <div class="mode-tabs mode-command-tabs" role="group" aria-label="게임 모드">
+            <button class="mode-tab active" data-mode="solo" type="button" aria-pressed="true" aria-controls="lobby-match-setup"><span>⚔️</span><strong>개인전</strong><small>2–6명 · 최후의 1인</small></button>
+            <button class="mode-tab" data-mode="team" type="button" aria-pressed="false" aria-controls="lobby-match-setup"><span>🔴🔵</span><strong>팀전</strong><small>3 vs 3 · 목표 전투</small></button>
+            <button class="mode-tab" data-mode="prediction" type="button" aria-pressed="false" aria-controls="prediction-panel"><span>🎯</span><strong>승부 예측</strong><small>1대1 · 실시간 관전</small></button>
           </div>
           <p id="mode-desc" class="mode-command-description">⚔️ 개인전: 최후의 1인이 승리하는 배틀로얄 방식입니다. 최소 2명을 선택하세요.</p>
-          <div class="mode-settings-row">
+          <div id="lobby-mode-settings" class="mode-settings-row">
             <div id="team-game-type-setting" class="hidden compact-setting">
               <label for="team-game-type">팀전 규칙</label>
               <select id="team-game-type">
@@ -77,7 +77,7 @@
           </div>
         </section>
 
-        <main class="lobby-main">
+        <main id="lobby-match-setup" class="lobby-main">
           <div class="character-selection roster-panel">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.2rem;">
               <div><span class="eyebrow">ROSTER · 02</span><h2 style="margin: 0.25rem 0 0; font-family: 'Orbit', sans-serif; font-weight: 800;">참가자 선택</h2></div>
@@ -140,6 +140,10 @@
             </details>
           </aside>
         </main>
+
+        <section id="prediction-panel" class="prediction-panel hidden" aria-label="1대1 승부 예측">
+          <div id="prediction-root">불러오는 중…</div>
+        </section>
       </section>
 
       <!-- 게임 화면 -->
@@ -193,15 +197,6 @@
           </aside>
         </main>
       </section>
-
-      <!-- 승리자 모달 -->
-      <dialog id="prediction-dialog" class="prediction-dialog" aria-labelledby="prediction-title">
-        <header class="prediction-header">
-          <h2 id="prediction-title">승부 예측</h2>
-          <form method="dialog"><button class="prediction-secondary" type="submit" autofocus>닫기</button></form>
-        </header>
-        <div id="prediction-root">불러오는 중…</div>
-      </dialog>
 
       <div id="winner-modal" class="modal-overlay hidden">
         <div class="modal-content card">

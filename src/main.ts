@@ -15,25 +15,29 @@ import {
 import { GameLounge } from "./maingame/gameLounge";
 import { getCharacterStatusEffects } from "./maingame/statusEffects";
 import { initPatchNotesSubscription, convexClient } from "./convexClient";
+import { api } from "../convex/_generated/api";
 
-const predictionDialog = document.querySelector<HTMLDialogElement>("#prediction-dialog");
+const predictionPanel = document.getElementById("prediction-panel") as HTMLElement;
 const predictionRoot = document.getElementById("prediction-root");
-let predictionMounted = false;
-document.getElementById("open-predictions-btn")?.addEventListener("click", async () => {
-  if (!predictionDialog || !predictionRoot || predictionDialog.open) return;
-  predictionDialog.showModal();
-  if (predictionMounted) return;
+let renderPredictions: ((active: boolean) => void) | undefined;
+
+async function setPredictionsMode(active: boolean) {
+  predictionPanel.classList.toggle("hidden", !active);
+  document.getElementById("lobby-match-setup")?.classList.toggle("hidden", active);
+  document.getElementById("lobby-mode-settings")?.classList.toggle("hidden", active);
+  if (renderPredictions) {
+    renderPredictions(active);
+    return;
+  }
+  if (!active || !predictionRoot) return;
   try {
     const { mountPredictions } = await import("./predictions");
-    if (!predictionMounted) {
-      mountPredictions(predictionRoot);
-      predictionMounted = true;
-    }
+    renderPredictions ??= mountPredictions(predictionRoot);
+    renderPredictions(!predictionPanel.classList.contains("hidden"));
   } catch {
-    predictionRoot.textContent = "승부 예측을 불러오지 못했어요. 닫고 다시 열어 주세요.";
+    predictionRoot.textContent = "승부 예측을 불러오지 못했어요. 승부 예측을 다시 선택해 주세요.";
   }
-});
-import { api } from "../convex/_generated/api";
+}
 
 // DOM Elements
 const lobbyView = document.getElementById("lobby-view") as HTMLElement;
@@ -1692,34 +1696,30 @@ function openCharacterDetail(charId: string) {
 
 // Initialize Game Mode Tab Selection
 function initModeSelection() {
-  const modeTabs = document.querySelectorAll(".mode-tab");
+  const modeTabs = document.querySelectorAll<HTMLButtonElement>(".mode-tab");
   const modeDesc = document.getElementById("mode-desc");
 
   const modeDescriptions: Record<string, string> = {
     solo: "⚔️ 개인전: 최후의 1인이 승리하는 배틀로얄 방식입니다. (최소 2명 선택 필요)",
     team: "🔴🔵 팀전: 레드팀과 블루팀으로 나뉘어 전면전을 펼칩니다. 아군 킬(Friendly Fire)은 면역입니다.",
+    prediction: "경기 전에 승자를 고르고 포인트를 걸면, 1대1 경기를 관전한 뒤 결과에 따라 정산됩니다.",
   };
 
   modeTabs.forEach((tab) => {
     tab.addEventListener("click", () => {
-      // 액티브 탭 클래스 토글
-      modeTabs.forEach((t) => {
-        t.classList.remove("active");
-        (t as HTMLElement).style.background = "transparent";
-        (t as HTMLElement).style.color = "#888";
+      const selectedMode = tab.dataset.mode;
+      if (selectedMode !== "solo" && selectedMode !== "team" && selectedMode !== "prediction") return;
+      modeTabs.forEach((candidate) => {
+        candidate.classList.toggle("active", candidate === tab);
+        candidate.setAttribute("aria-pressed", String(candidate === tab));
       });
-      tab.classList.add("active");
-      (tab as HTMLElement).style.background = "rgba(255, 255, 255, 0.1)";
-      (tab as HTMLElement).style.color = "#fff";
 
-      const selectedMode = tab.getAttribute("data-mode") as GameMode;
+      if (modeDesc) modeDesc.textContent = modeDescriptions[selectedMode];
+      void setPredictionsMode(selectedMode === "prediction");
+      if (selectedMode === "prediction" || selectedMode === currentMode) return;
       currentMode = selectedMode;
       updateTeamGameTypeVisibility();
       updateStatsModeControls(selectedMode);
-
-      if (modeDesc) {
-        modeDesc.textContent = modeDescriptions[selectedMode] || "";
-      }
 
       // 모드 변경 시 선택 정보 초기화
       selectedIds.clear();

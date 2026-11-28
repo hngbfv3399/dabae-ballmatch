@@ -2,18 +2,26 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { authTables } from "@convex-dev/auth/server";
 
+const predictionResult = v.object({
+  winnerId: v.union(v.string(), v.null()),
+  remainingHp: v.array(v.number()),
+});
+
 export default defineSchema({
   ...authTables,
 
   predictionRounds: defineTable({
     participants: v.array(v.string()),
     closesAt: v.number(),
-    status: v.union(v.literal("open"), v.literal("settled"), v.literal("cancelled")),
+    status: v.union(v.literal("open"), v.literal("preparing"), v.literal("live"), v.literal("settled"), v.literal("cancelled")),
     payoutsComplete: v.optional(v.boolean()),
-    result: v.optional(v.object({
-      winnerId: v.union(v.string(), v.null()),
-      remainingHp: v.array(v.number()),
+    result: v.optional(predictionResult),
+    playback: v.optional(v.object({
+      storageId: v.id("_storage"),
+      startsAt: v.number(),
+      endsAt: v.number(),
     })),
+    pendingResult: v.optional(predictionResult),
   }),
 
   predictionPicks: defineTable({

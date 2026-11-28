@@ -7,6 +7,7 @@ import type { FunctionReturnType } from "convex/server";
 import { createRoot } from "react-dom/client";
 import { api } from "../convex/_generated/api";
 import { availableCharacters } from "./characterManager";
+import { PredictionArena } from "./PredictionArena";
 
 const characters = new Map(availableCharacters.map((character) => [character.id, character]));
 const DEFAULT_STAKE = 10;
@@ -95,6 +96,7 @@ function PredictionBoard() {
 
   useEffect(() => {
     if (round?.status !== "open") return;
+    setNow(Date.now());
     const timer = window.setInterval(() => setNow(Date.now()), 250);
     return () => window.clearInterval(timer);
   }, [round?._id, round?.status]);
@@ -116,6 +118,7 @@ function PredictionBoard() {
 
   const secondsLeft = round ? Math.max(0, Math.ceil((round.closesAt - now) / 1000)) : 0;
   const accepting = round?.status === "open" && secondsLeft > 0;
+  const finished = round?.status === "settled" || round?.status === "cancelled";
   const activeDraft = draft?.roundId === round?._id ? draft : undefined;
   const stakeInput = activeDraft?.stake ?? String(Math.min(DEFAULT_STAKE, board.points));
   const stake = Number(stakeInput);
@@ -138,8 +141,9 @@ function PredictionBoard() {
       {round && (
         <section className="prediction-match" aria-label="이번 경기">
           <div className="prediction-match-label">
-            <span>서버 1대1</span>
-            <strong>{accepting ? `마감까지 ${secondsLeft}초` : round.status === "open" ? "결과 계산 중" : "경기 종료"}</strong>
+            <h2>{accepting ? "어느 쪽이 이길까요?" : "1대1 경기"}</h2>
+            <strong role="status">{accepting ? `예측 마감까지 ${secondsLeft}초`
+              : round.status === "live" ? "실시간 관전" : finished ? "경기 종료" : "전투 준비 중"}</strong>
           </div>
           <form className="prediction-wager" onSubmit={confirmPick}>
             <div className="prediction-fighters">
@@ -170,11 +174,12 @@ function PredictionBoard() {
               </>
             )}
           </form>
-          {round.status === "open" && board.pick && (
+          {!finished && board.pick && (
             <p>{board.pick.stake === null ? "승자 선택을 저장했어요." : `${formatPoints(board.pick.stake)}를 걸었어요.`}</p>
           )}
           {accepting && !board.pick && board.points === 0 && <p>포인트가 있어야 걸 수 있어요.</p>}
-          {round.status !== "open" && (
+          {round.playback && <PredictionArena key={round._id} roundId={round._id} startsAt={round.playback.startsAt} />}
+          {finished && (
             <p className="prediction-result" role="status">
               {resultText(round.status, round.result?.winnerId ?? null, board.pick)}
             </p>
@@ -186,7 +191,7 @@ function PredictionBoard() {
         </p>
       )}
       {message && <p className="prediction-error" role="alert">{message}</p>}
-      {round?.status !== "open" && round?.payoutsComplete !== false && (
+      {(!round || finished) && round?.payoutsComplete !== false && (
         <button className="prediction-primary" type="button" disabled={pending} onClick={() => void run(openRound)}>
           {pending ? "처리 중…" : "새 경기 열기"}
         </button>
@@ -203,5 +208,6 @@ function Predictions() {
 
 export function mountPredictions(container: HTMLElement) {
   const client = new ConvexReactClient(import.meta.env.VITE_CONVEX_URL);
-  createRoot(container).render(<ConvexAuthProvider client={client}><Predictions /></ConvexAuthProvider>);
+  const root = createRoot(container);
+  return (active: boolean) => root.render(<ConvexAuthProvider client={client}>{active && <Predictions />}</ConvexAuthProvider>);
 }

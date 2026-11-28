@@ -1,14 +1,14 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
-import { availableCharacters, createCharacterState } from "../src/characterManager";
-import { GameLounge } from "../src/maingame/gameLounge";
-import { defaultArena } from "../src/maps";
+import { availableCharacters } from "../src/characterManager";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 
 const PREDICTION_WINDOW_MS = 30_000;
+const PLAYBACK_LEAD_MS = 1_500;
+const PLAYBACK_TIMEOUT_MS = 30_000;
 const STARTING_POINTS = 100;
 const LEGACY_CORRECT_PREDICTION_POINTS = 10;
 const AWARD_BATCH_SIZE = 64;
@@ -53,8 +53,12 @@ function summarizePick(round: Doc<"predictionRounds">, pick: Doc<"predictionPick
   return {
     characterId: pick.characterId,
     stake: pick.stake ?? null,
-    netPoints: round.status === "open" || (!pick.awarded && credit > 0) ? null : credit - (pick.stake ?? 0),
+    netPoints: isActive(round) || (!pick.awarded && credit > 0) ? null : credit - (pick.stake ?? 0),
   };
+}
+
+function isActive(round: Doc<"predictionRounds">) {
+  return round.status === "open" || round.status === "preparing" || round.status === "live";
 }
 
 export const getBoard = query({
@@ -71,7 +75,15 @@ export const getBoard = query({
     const previousRound = lastPick && lastPick.roundId !== round?._id
       ? await ctx.db.get("predictionRounds", lastPick.roundId) : null;
     return {
-      round,
+      round: round ? {
+        _id: round._id,
+        participants: round.participants,
+        status: round.status,
+        closesAt: round.closesAt,
+        payoutsComplete: round.payoutsComplete,
+        result: round.result,
+        playback: round.playback ? { startsAt: round.playback.startsAt, endsAt: round.playback.endsAt } : null,
+      } : null,
       pick: round && pick ? summarizePick(round, pick) : null,
       points: availablePoints(score),
       previous: previousRound && lastPick ? {
@@ -83,12 +95,26 @@ export const getBoard = query({
   },
 });
 
+export const getPlayback = query({
+  args: { roundId: v.id("predictionRounds") },
+  handler: async (ctx, { roundId }) => {
+    if (!await getAuthUserId(ctx)) return null;
+    const round = await ctx.db.get("predictionRounds", roundId);
+    if (!round?.playback || (round.status !== "live" && round.status !== "settled")) return null;
+    return ctx.storage.getUrl(round.playback.storageId);
+  },
+});
+
 export const openRound = mutation({
   args: {},
   handler: async (ctx) => {
     await requireUser(ctx);
     const latest = await ctx.db.query("predictionRounds").order("desc").first();
-    if (latest?.status === "open" || latest?.payoutsComplete === false) return latest._id;
+    if (latest && (isActive(latest) || latest.payoutsComplete === false)) return latest._id;
+    if (latest?.playback) {
+      await ctx.storage.delete(latest.playback.storageId);
+      await ctx.db.patch("predictionRounds", latest._id, { playback: undefined });
+    }
 
     const leftIndex = Math.floor(Math.random() * availableCharacters.length);
     const rightOffset = 1 + Math.floor(Math.random() * (availableCharacters.length - 1));
@@ -120,7 +146,7 @@ export const submitPick = mutation({
     if (!round || round.status !== "open" || Date.now() >= round.closesAt) {
       throw new ConvexError("예측 시간이 끝났어요.");
     }
-    if (!round.participants.includes(characterId)) {
+    if (round.participants.length !== 2 || !round.participants.includes(characterId)) {
       throw new ConvexError("이번 경기에 참가하는 캐릭터를 골라 주세요.");
     }
     const score = await findScore(ctx, userId);
@@ -137,32 +163,63 @@ export const settleRound = internalMutation({
   handler: async (ctx, { roundId }) => {
     const round = await ctx.db.get("predictionRounds", roundId);
     if (!round || round.status !== "open" || Date.now() < round.closesAt) return;
-    const [leftId, rightId] = round.participants;
-    const left = availableCharacters.find((character) => character.id === leftId);
-    const right = availableCharacters.find((character) => character.id === rightId);
-    let result: Doc<"predictionRounds">["result"];
-    if (left && right) {
-      try {
-        const { width, height } = defaultArena;
-        const match = new GameLounge({ width, height }, () => {}, () => {}, () => {});
-        const duel = match.runHeadlessDuel([
-          createCharacterState(left, 0, 2, width, height),
-          createCharacterState(right, 1, 2, width, height),
-        ]);
-        const remainingHp = [leftId, rightId].map((id) => {
-          const hp = duel.characters.find((character) => character.id === id)?.hp ?? 0;
-          if (!Number.isFinite(hp)) throw new Error("Invalid HP in prediction duel");
-          return Math.max(0, Math.round(hp));
-        });
-        result = { winnerId: duel.winnerId, remainingHp };
-      } catch (error) {
-        console.error("Prediction duel failed", error);
-      }
-    }
+    await ctx.db.patch("predictionRounds", roundId, { status: "preparing" });
+    await ctx.scheduler.runAfter(0, internal.predictionPlayback.record, { roundId, participants: round.participants });
+    await ctx.scheduler.runAfter(PLAYBACK_TIMEOUT_MS, internal.predictions.cancelPreparation, { roundId });
+  },
+});
 
-    await ctx.db.patch("predictionRounds", roundId, result
-      ? { status: "settled", result, payoutsComplete: false }
-      : { status: "cancelled", payoutsComplete: false });
+export const startPlayback = internalMutation({
+  args: {
+    roundId: v.id("predictionRounds"),
+    storageId: v.id("_storage"),
+    durationMs: v.number(),
+    winnerId: v.union(v.string(), v.null()),
+    remainingHp: v.array(v.number()),
+  },
+  handler: async (ctx, { roundId, storageId, durationMs, winnerId, remainingHp }) => {
+    const round = await ctx.db.get("predictionRounds", roundId);
+    if (round?.status !== "preparing") return false;
+    const startsAt = Date.now() + PLAYBACK_LEAD_MS;
+    const endsAt = startsAt + durationMs;
+    await ctx.db.patch("predictionRounds", roundId, {
+      status: "live",
+      playback: { storageId, startsAt, endsAt },
+      pendingResult: { winnerId, remainingHp },
+    });
+    await ctx.scheduler.runAt(endsAt, internal.predictions.finishPlayback, { roundId });
+    return true;
+  },
+});
+
+export const cancelPreparation = internalMutation({
+  args: { roundId: v.id("predictionRounds"), abandonedStorageId: v.optional(v.id("_storage")) },
+  handler: async (ctx, { roundId, abandonedStorageId }) => {
+    const round = await ctx.db.get("predictionRounds", roundId);
+    if (abandonedStorageId && abandonedStorageId !== round?.playback?.storageId) {
+      await ctx.storage.delete(abandonedStorageId);
+    }
+    if (round?.status !== "preparing") return;
+    await ctx.db.patch("predictionRounds", roundId, { status: "cancelled", payoutsComplete: false });
+    await ctx.scheduler.runAfter(0, internal.predictions.awardPoints, { roundId });
+  },
+});
+
+export const finishPlayback = internalMutation({
+  args: { roundId: v.id("predictionRounds") },
+  handler: async (ctx, { roundId }) => {
+    const round = await ctx.db.get("predictionRounds", roundId);
+    if (round?.status !== "live" || !round.playback || !round.pendingResult) return;
+    if (Date.now() < round.playback.endsAt) {
+      await ctx.scheduler.runAt(round.playback.endsAt, internal.predictions.finishPlayback, { roundId });
+      return;
+    }
+    await ctx.db.patch("predictionRounds", roundId, {
+      status: "settled",
+      result: round.pendingResult,
+      pendingResult: undefined,
+      payoutsComplete: false,
+    });
     await ctx.scheduler.runAfter(0, internal.predictions.awardPoints, { roundId });
   },
 });
@@ -171,7 +228,7 @@ export const awardPoints = internalMutation({
   args: { roundId: v.id("predictionRounds") },
   handler: async (ctx, { roundId }) => {
     const round = await ctx.db.get("predictionRounds", roundId);
-    if (!round || round.status === "open" || round.payoutsComplete) return;
+    if (!round || isActive(round) || round.payoutsComplete) return;
     const picks = await ctx.db.query("predictionPicks")
       .withIndex("by_roundId_and_awarded", (q) => q.eq("roundId", roundId).eq("awarded", false))
       .take(AWARD_BATCH_SIZE);

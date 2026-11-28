@@ -70,6 +70,8 @@ export interface CharacterConfig {
   onPreRender?: (char: CharacterState, canvasCtx: CanvasRenderingContext2D) => void;
   // Called after all characters are drawn, for fullscreen overlays (e.g., screen darkening, subtitles).
   onRenderOverlay?: (char: CharacterState, canvasCtx: CanvasRenderingContext2D, canvasWidth: number, canvasHeight: number) => void;
+  onPlaybackEffects?: (char: CharacterState, element: HTMLElement | undefined, layer: HTMLElement,
+    arena: { width: number; height: number }) => HTMLElement | null;
   getStatusEffects?: (char: CharacterState) => CharacterStatusEffect[];
 
   // === Targeting Hook ===

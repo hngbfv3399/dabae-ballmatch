@@ -717,7 +717,7 @@ body {
   .tier-card-badge, .mode-card-badge { transform: scale(0.82); transform-origin: top right; }
   .lobby-controls { gap: 0.65rem; }
   .control-step, .game-settings { padding: 0.85rem; }
-  .mode-tabs { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.35rem !important; }
+  .mode-tabs { display: grid !important; gap: 0.35rem !important; }
   .mode-tab { min-height: 42px; font-size: 0.78rem !important; }
   .setting-item select, .btn { min-height: 42px; }
   .manual-start-card { position: sticky; bottom: 0.45rem; z-index: 20; padding: 0.85rem; box-shadow: 0 -8px 24px rgba(5,5,14,0.65); }
@@ -1918,7 +1918,7 @@ body {
 .mode-deck-heading h2 { margin-top: 0.25rem; font-size: clamp(1.15rem, 2.4vw, 1.55rem); }
 .stats-shortcut { border: 1px solid rgba(255,215,0,0.45); background: transparent; color: var(--neon-yellow); padding: 0.55rem 0.75rem; border-radius: 6px; cursor: pointer; font-weight: 800; }
 
-.mode-command-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
+.mode-command-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.55rem; }
 .mode-command-tabs .mode-tab {
   min-height: 94px;
   display: grid;
@@ -1996,7 +1996,6 @@ body {
 .optional-modes { margin-top: 0.7rem; border-top: 1px solid rgba(255,255,255,0.1); border-bottom: 1px solid rgba(255,255,255,0.1); border-radius: 0; background: transparent; }
 
 @media (max-width: 900px) {
-  .mode-command-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lobby-main { grid-template-columns: 1fr; }
   .lobby-controls { position: static; display: grid; grid-template-columns: minmax(0, 1fr); }
   .launch-dock { position: sticky; bottom: 0.5rem; z-index: 15; }
@@ -2004,8 +2003,8 @@ body {
 
 @media (max-width: 620px) {
   .mode-command-deck { margin-inline: -0.4rem; padding: 1rem 0.75rem; }
-  .mode-command-tabs .mode-tab { min-height: 78px; padding: 0.65rem; }
-  .mode-command-tabs .mode-tab > span { font-size: 1.05rem; }
+  .mode-command-tabs .mode-tab { min-height: 78px; grid-template-columns: 1fr; grid-template-rows: auto; gap: 0.15rem; padding: 0.5rem; }
+  .mode-command-tabs .mode-tab > span { font-size: 1.05rem; grid-row: auto; }
   .mode-command-tabs .mode-tab strong { font-size: 0.75rem; }
   .mode-command-tabs .mode-tab small { font-size: 0.58rem; }
   .compact-setting { width: 100%; justify-content: space-between; }

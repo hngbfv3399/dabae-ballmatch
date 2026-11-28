@@ -11,6 +11,7 @@
 import type * as auth from "../auth.js";
 import type * as http from "../http.js";
 import type * as patchNotes from "../patchNotes.js";
+import type * as predictionPlayback from "../predictionPlayback.js";
 import type * as predictions from "../predictions.js";
 import type * as stats from "../stats.js";
 
@@ -24,6 +25,7 @@ declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   http: typeof http;
   patchNotes: typeof patchNotes;
+  predictionPlayback: typeof predictionPlayback;
   predictions: typeof predictions;
   stats: typeof stats;
 }>;

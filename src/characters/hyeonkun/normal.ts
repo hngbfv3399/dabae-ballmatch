@@ -1,4 +1,4 @@
-import type { CharacterBehaviorContext, CharacterConfig, CharacterState } from '../character.interface';
+import type { CharacterConfig, CharacterState } from '../character.interface';
 import { firstProjectileTarget, isEnemy, nearestEnemy } from '../targeting';
 
 // #region TYPES
@@ -41,20 +41,24 @@ const SMOKE_PUFFS = 8;
 // #endregion CONSTANTS
 
 // #region HELPERS
-function createSmokeElement(x: number, y: number, ctx: CharacterBehaviorContext) {
-  if (!ctx.arenaEffects) return null;
-
+function createSmokeElement(layer: HTMLElement, width: number, height: number) {
   const element = document.createElement('div');
   element.className = 'hyeonkun-smoke';
-  element.style.left = `${100 * x / ctx.arenaWidth}%`;
-  element.style.top = `${100 * y / ctx.arenaHeight}%`;
-  element.style.width = `${200 * SKILL_CONSTANTS.SMOKE_RADIUS / ctx.arenaWidth}%`;
-  element.style.height = `${200 * SKILL_CONSTANTS.SMOKE_RADIUS / ctx.arenaHeight}%`;
+  element.style.width = `${200 * SKILL_CONSTANTS.SMOKE_RADIUS / width}%`;
+  element.style.height = `${200 * SKILL_CONSTANTS.SMOKE_RADIUS / height}%`;
   for (let index = 0; index < SMOKE_PUFFS; index++) {
     element.append(document.createElement('span'));
   }
-  ctx.arenaEffects.append(element);
+  layer.append(element);
   return element;
+}
+
+function updateSmokeElement(element: HTMLElement, smoke: SmokeScreen, secondsLeft: number, width: number, height: number) {
+  const progress = 1 - secondsLeft / SKILL_CONSTANTS.SMOKE_SECONDS;
+  element.style.left = `${100 * smoke.x / width}%`;
+  element.style.top = `${100 * smoke.y / height}%`;
+  element.style.setProperty('--smoke-progress', progress.toFixed(3));
+  element.style.setProperty('--smoke-opacity', Math.min(1, progress * 14, (1 - progress) * 6).toFixed(3));
 }
 
 function clearSmoke(char: HyeonkunState) {
@@ -91,7 +95,8 @@ export const hyeonkunConfig: CharacterConfig = {
 
     const { x, y } = target;
     char.skillDurationLeft = SKILL_CONSTANTS.SMOKE_SECONDS;
-    char.smokeScreen = { x, y, element: createSmokeElement(x, y, ctx) };
+    const element = ctx.arenaEffects ? createSmokeElement(ctx.arenaEffects, ctx.arenaWidth, ctx.arenaHeight) : null;
+    char.smokeScreen = { x, y, element };
   },
   // #endregion SKILL_TRIGGER
 
@@ -125,9 +130,7 @@ export const hyeonkunConfig: CharacterConfig = {
       return;
     }
 
-    const progress = 1 - char.skillDurationLeft / SKILL_CONSTANTS.SMOKE_SECONDS;
-    smoke.element?.style.setProperty('--smoke-progress', progress.toFixed(3));
-    smoke.element?.style.setProperty('--smoke-opacity', Math.min(1, progress * 14, (1 - progress) * 6).toFixed(3));
+    if (smoke.element) updateSmokeElement(smoke.element, smoke, char.skillDurationLeft, ctx.arenaWidth, ctx.arenaHeight);
   },
   getMovementMultiplier(source: HyeonkunState, target) {
     const smoke = source.smokeScreen;
@@ -160,6 +163,15 @@ export const hyeonkunConfig: CharacterConfig = {
   // #endregion DEATH
 
   // #region RENDER
+  onPlaybackEffects(char: HyeonkunState, previous, layer, { width, height }) {
+    if (!char.smokeScreen) {
+      previous?.remove();
+      return null;
+    }
+    const element = previous ?? createSmokeElement(layer, width, height);
+    updateSmokeElement(element, char.smokeScreen, char.skillDurationLeft, width, height);
+    return element;
+  },
   onRenderBackground(char: HyeonkunState, ctx) {
     const smoke = char.smokeScreen;
     if (!smoke) return;

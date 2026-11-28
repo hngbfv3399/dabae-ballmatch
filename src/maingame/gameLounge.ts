@@ -1,30 +1,14 @@
 import type {
+  CharacterConfig,
   CharacterState,
   CharacterBehaviorContext,
 } from "../characters/character.interface";
+import { DUEL_FRAME_RATE, encodeDuelFrame } from "./duelPlayback";
+import type { DuelFrame, FloatingText, Particle } from "./duelPlayback";
 import { checkWallCollision, resolveCollision, limitMinSpeed } from "./physics";
 import { finalizeMatchResults } from "./matchResults";
 import { getCharacterStatusEffects } from "./statusEffects";
 import type { TeamGameType } from "../maps";
-
-interface Particle {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  color: string;
-  size: number;
-  life: number;
-  maxLife: number;
-}
-
-interface FloatingText {
-  x: number;
-  y: number;
-  text: string;
-  color: string;
-  life: number; // 0 ~ 1
-}
 
 interface RelicGem {
   x: number;
@@ -39,6 +23,8 @@ export class GameLounge {
   private characters: CharacterState[] = [];
   private particles: Particle[] = [];
   private floatingTexts: FloatingText[] = [];
+  private recordingDuel = false;
+  private playbackEffects = new Map<string, HTMLElement>();
 
   private isRunning: boolean = false;
   private isPrepared: boolean = false;
@@ -492,13 +478,7 @@ export class GameLounge {
       }
 
       // 이미지 프리로딩 개시
-      if (!this.headless && char.image && !this.preloadedImages.has(char.image)) {
-        const img = new Image();
-        img.src = char.image;
-        img.onload = () => {
-          this.preloadedImages.set(char.image!, img);
-        };
-      }
+      this.preloadImage(char.image);
     });
 
     // 캐릭터마다 랜덤 초기 방향 결정 (3초 대기 후 이 각도로 날아감)
@@ -516,20 +496,69 @@ export class GameLounge {
     if (!this.headless) this.animationFrameId = requestAnimationFrame(this.loop.bind(this));
   }
 
-  public runHeadlessDuel(characters: [CharacterState, CharacterState]) {
-    if (!this.headless) throw new Error("A headless duel does not use a canvas");
-    this.init(characters);
-    const framesPerSecond = 60;
-    const maxFrames = (this.roundTimer + this.prepTimer + 1) * framesPerSecond;
-    for (let frame = 0; frame < maxFrames; frame++) {
-      this.update(1 / framesPerSecond);
-      if (this.isGameOver) {
-        this.stop();
-        return { winnerId: this.winnerCharacter?.id ?? null, characters: this.characters };
+  private preloadImage(src?: string) {
+    if (this.headless || !src || this.preloadedImages.has(src)) return;
+    const image = new Image();
+    image.src = src;
+    this.preloadedImages.set(src, image);
+  }
+
+  public recordDuel(characters: [CharacterState, CharacterState]) {
+    if (!this.headless) throw new Error("Recording a duel uses a headless arena");
+    this.recordingDuel = true;
+    try {
+      this.init(characters);
+      const simulationRate = 2 * DUEL_FRAME_RATE;
+      const maxSteps = (this.roundTimer + this.prepTimer + 10) * simulationRate;
+      const frames: string[] = [];
+      const initialAngles = [...this.initialAngles];
+      for (let step = 0; step <= maxSteps; step++) {
+        if (step % 2 === 0 || !this.isRunning) {
+          frames.push(encodeDuelFrame({
+            characters: this.characters,
+            particles: this.particles,
+            floatingTexts: this.floatingTexts,
+            initialAngles,
+            prepSeconds: Math.max(0, this.prepTimer),
+            roundTimer: this.roundTimer,
+            isGameOver: this.isGameOver,
+          }));
+        }
+        if (!this.isRunning) {
+          return { frames, winnerId: this.winnerCharacter?.id ?? null, characters: this.characters };
+        }
+        this.update(this.simulationSpeed / simulationRate);
+      }
+      throw new Error("Duel did not finish before the simulation limit");
+    } finally {
+      this.recordingDuel = false;
+      this.stop();
+    }
+  }
+
+  public renderDuelFrame(frame: DuelFrame, configs: Map<string, CharacterConfig>) {
+    this.characters = frame.characters;
+    this.particles = frame.particles;
+    this.floatingTexts = frame.floatingTexts;
+    this.initialAngles = new Map(frame.initialAngles);
+    this.isPrepared = frame.prepSeconds <= 0;
+    this.roundTimer = frame.roundTimer;
+    this.isGameOver = frame.isGameOver;
+    for (const char of this.characters) {
+      const config = configs.get(char.id);
+      char.onPreRender = config?.onPreRender;
+      char.onRenderBackground = config?.onRenderBackground;
+      char.onRenderExtra = config?.onRenderExtra;
+      char.onRenderOverlay = config?.onRenderOverlay;
+      char.getStatusEffects = config?.getStatusEffects;
+      this.preloadImage(char.image);
+      if (this.arenaEffects && config?.onPlaybackEffects) {
+        const effect = config.onPlaybackEffects(char, this.playbackEffects.get(char.id), this.arenaEffects, this.canvas);
+        if (effect) this.playbackEffects.set(char.id, effect);
+        else this.playbackEffects.delete(char.id);
       }
     }
-    this.stop();
-    throw new Error("Duel did not finish before the simulation limit");
+    this.render();
   }
 
   /**
@@ -538,6 +567,7 @@ export class GameLounge {
   public stop() {
     this.isRunning = false;
     this.arenaEffects?.replaceChildren();
+    this.playbackEffects.clear();
     if (this.animationFrameId) {
       cancelAnimationFrame(this.animationFrameId);
       this.animationFrameId = null;
@@ -775,7 +805,7 @@ export class GameLounge {
             "MVP 여부": c.isMvp ? "🎖️ MVP" : "",
           }))
           .sort((a, b) => parseInt(a.순위) - parseInt(b.순위));
-        console.table(stats);
+        if (!this.headless) console.table(stats);
         this.log(`=========================================\n`);
 
         this.onGameEnd(this.winnerCharacter, this.characters);
@@ -1047,7 +1077,7 @@ export class GameLounge {
   }
 
   private renderBasicAttackImpact(attacker: CharacterState, target: CharacterState) {
-    if (this.headless) return;
+    if (this.headless && !this.recordingDuel) return;
     const midX = (attacker.x + target.x) / 2;
     const midY = (attacker.y + target.y) / 2;
     this.createExplosion(midX, midY, attacker.color, 6);
@@ -1285,7 +1315,7 @@ export class GameLounge {
     size: number = 4,
     life: number = 20,
   ) {
-    if (this.headless) return;
+    if (this.headless && !this.recordingDuel) return;
     this.particles.push({
       x,
       y,
@@ -1304,7 +1334,7 @@ export class GameLounge {
     color: string,
     count: number = 10,
   ) {
-    if (this.headless) return;
+    if (this.headless && !this.recordingDuel) return;
     for (let i = 0; i < count; i++) {
       const angle = Math.random() * Math.PI * 2;
       const speed = 1.0 + Math.random() * 4;
@@ -1486,7 +1516,7 @@ export class GameLounge {
           const imgObj = char.image
             ? this.preloadedImages.get(char.image)
             : null;
-          if (imgObj) {
+          if (imgObj?.naturalWidth) {
             this.ctx.save();
             this.ctx.beginPath();
             this.ctx.arc(0, 0, radius, 0, Math.PI * 2);
@@ -1561,7 +1591,7 @@ export class GameLounge {
 
       // 원형 내부 이미지 또는 텍스트 렌더링
       const imgObj = char.image ? this.preloadedImages.get(char.image) : null;
-      if (imgObj) {
+      if (imgObj?.naturalWidth) {
         this.ctx.clip(); // 둥근 구체 내부로 마스킹 클리핑
         this.ctx.drawImage(
           imgObj,
