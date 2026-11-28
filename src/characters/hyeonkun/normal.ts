@@ -1,13 +1,12 @@
 import type { CharacterConfig, CharacterState } from '../character.interface';
-import { firstProjectileTarget, isEnemy, nearestEnemy } from '../targeting';
+import { isEnemy, nearestEnemy } from '../targeting';
 
 // #region TYPES
 interface Ashtray {
   x: number;
   y: number;
-  directionX: number;
-  directionY: number;
-  distanceLeft: number;
+  targetId: string;
+  timeLeft: number;
   spin: number;
 }
 
@@ -31,6 +30,9 @@ const SKILL_CONSTANTS = {
   ATTACK_RANGE: 230,
   ASHTRAY_SPEED: 480,
   ASHTRAY_RADIUS: 9,
+  ASHTRAY_FLIGHT_SECONDS: 1.5,
+  CRIT_CHANCE: 0.15,
+  CRIT_MULTIPLIER: 1.5,
   CHARGE_SECONDS: 7,
   SMOKE_SECONDS: 3,
   SMOKE_RADIUS: 112,
@@ -81,8 +83,8 @@ export const hyeonkunConfig: CharacterConfig = {
   baseAttackRange: SKILL_CONSTANTS.ATTACK_RANGE,
   skillChargeRate: 100 / SKILL_CONSTANTS.CHARGE_SECONDS,
   skillName: '연막',
-  skillDescription: `가까운 적 위치에 ${SKILL_CONSTANTS.SMOKE_SECONDS}초 동안 연막을 깔아, 안에 있는 적의 이동속도를 ${Math.round((1 - SKILL_CONSTANTS.SMOKE_SPEED_MULTIPLIER) * 100)}% 줄입니다. 기본 공격은 날아가는 재떨이입니다.`,
-  detailedDescription: '재떨이를 멀리 던져 첫 적중 대상에게 피해를 주고, 연막으로 적의 이동을 방해합니다.',
+  skillDescription: `가까운 적 위치에 ${SKILL_CONSTANTS.SMOKE_SECONDS}초 동안 연막을 깔아, 안에 있는 적의 이동속도를 ${Math.round((1 - SKILL_CONSTANTS.SMOKE_SPEED_MULTIPLIER) * 100)}% 줄입니다.`,
+  detailedDescription: `기본 공격으로 사거리 안의 적을 추적하는 재떨이를 던집니다. 적중 시 ${SKILL_CONSTANTS.CRIT_CHANCE * 100}% 확률로 ${SKILL_CONSTANTS.CRIT_MULTIPLIER}배의 치명타 피해를 줍니다.`,
   // #endregion CONFIG
 
   // #region SKILL_TRIGGER
@@ -104,20 +106,29 @@ export const hyeonkunConfig: CharacterConfig = {
   onUpdate(char: HyeonkunState, dt, ctx) {
     const ashtrays = char.ashtrays?.filter((ashtray) => {
       if (char.isDead) return false;
-      const distance = Math.min(ashtray.distanceLeft, SKILL_CONSTANTS.ASHTRAY_SPEED * dt);
-      const target = firstProjectileTarget(char, ashtray, SKILL_CONSTANTS.ASHTRAY_RADIUS, distance, ctx.characters);
-      if (target) {
+      const target = ctx.characters.find((candidate) => candidate.id === ashtray.targetId);
+      if (!target || !isEnemy(char, target) || target.isTargetable?.(target) === false) return false;
+
+      const dx = target.x - ashtray.x;
+      const dy = target.y - ashtray.y;
+      const distance = Math.hypot(dx, dy);
+      const step = SKILL_CONSTANTS.ASHTRAY_SPEED * Math.min(dt, ashtray.timeLeft);
+      if (!target.airborneHeight && distance <= step + SKILL_CONSTANTS.ASHTRAY_RADIUS + target.radius) {
+        const critical = Math.random() < SKILL_CONSTANTS.CRIT_CHANCE;
+        const damage = critical ? Math.round(char.attackPower * SKILL_CONSTANTS.CRIT_MULTIPLIER) : char.attackPower;
         ctx.createExplosion(target.x, target.y, '#becdce', 8);
-        ctx.dealDamage(char, target, char.attackPower, '재떨이 투척');
+        ctx.dealDamage(char, target, damage, critical ? '✦ 재떨이 치명타' : '재떨이 투척');
         return false;
       }
 
-      ashtray.x += ashtray.directionX * distance;
-      ashtray.y += ashtray.directionY * distance;
-      ashtray.distanceLeft -= distance;
+      if (distance > 0) {
+        const fraction = Math.min(1, step / distance);
+        ashtray.x += dx * fraction;
+        ashtray.y += dy * fraction;
+      }
+      ashtray.timeLeft -= dt;
       ashtray.spin += dt * 10;
-      return ashtray.distanceLeft > 0 && ashtray.x >= 0 && ashtray.y >= 0 &&
-        ashtray.x <= ctx.arenaWidth && ashtray.y <= ctx.arenaHeight;
+      return ashtray.timeLeft > 0;
     });
     if (char.isDead) return;
     char.ashtrays = ashtrays;
@@ -147,9 +158,8 @@ export const hyeonkunConfig: CharacterConfig = {
     char.ashtrays.push({
       x: char.x,
       y: char.y,
-      directionX: Math.cos(angle),
-      directionY: Math.sin(angle),
-      distanceLeft: SKILL_CONSTANTS.ATTACK_RANGE,
+      targetId: target.id,
+      timeLeft: SKILL_CONSTANTS.ASHTRAY_FLIGHT_SECONDS,
       spin: angle,
     });
   },

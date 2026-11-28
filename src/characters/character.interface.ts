@@ -48,6 +48,7 @@ export interface CharacterConfig {
   onAfterPhysics?: (char: CharacterState) => void;
   onCollisionWithTarget?: (char: CharacterState, opponent: CharacterState, ctx: CharacterBehaviorContext) => void;
   canBasicAttack?: (char: CharacterState) => boolean;
+  getBasicAttackRange?: (char: CharacterState) => number;
   replaceBasicAttack?: (char: CharacterState, opponent: CharacterState, ctx: CharacterBehaviorContext) => void;
   onBasicAttack?: (char: CharacterState, opponent: CharacterState, ctx: CharacterBehaviorContext, didDamage: boolean) => void;
   getMovementMultiplier?: (source: CharacterState, target: CharacterState) => number;

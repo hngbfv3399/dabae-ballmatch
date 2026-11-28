@@ -460,6 +460,7 @@ export class GameLounge {
         char.onAfterPhysics = orig.onAfterPhysics;
         char.onCollisionWithTarget = orig.onCollisionWithTarget;
         char.canBasicAttack = orig.canBasicAttack;
+        char.getBasicAttackRange = orig.getBasicAttackRange;
         char.replaceBasicAttack = orig.replaceBasicAttack;
         char.onBasicAttack = orig.onBasicAttack;
         char.getMovementMultiplier = orig.getMovementMultiplier;
@@ -978,7 +979,7 @@ export class GameLounge {
         if (
           closestEnemy &&
           minDist <=
-            char.baseAttackRange + (closestEnemy as CharacterState).radius
+            (char.getBasicAttackRange?.(char) ?? char.baseAttackRange) + (closestEnemy as CharacterState).radius
         ) {
           this.performBasicAttack(char, closestEnemy);
         }

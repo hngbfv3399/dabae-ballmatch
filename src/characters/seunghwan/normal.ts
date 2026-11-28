@@ -6,8 +6,13 @@ interface Cage {
   x: number;
   y: number;
   radius: number;
-  axisX: number;
-  axisY: number;
+  casterX: number;
+  casterY: number;
+  pullStartX: number;
+  pullStartY: number;
+  targetX: number;
+  targetY: number;
+  pullTimeLeft: number;
   target: CharacterState;
   hits: number;
   vx: number;
@@ -28,7 +33,8 @@ const SKILL_CONSTANTS = {
   ATTACK_POWER: 14,
   ATTACK_RANGE: 48,
   CHARGE_SECONDS: 8,
-  REACH: 45,
+  REACH: 120,
+  PULL_SECONDS: 0.18,
   DURATION: 3,
   HIT_INTERVAL: 0.5,
   DAMAGE_PER_HIT: 7,
@@ -47,14 +53,30 @@ function findGrabTarget(char: CharacterState, characters: CharacterState[]) {
 }
 
 function buildCage(char: CharacterState, target: CharacterState, ctx: CharacterBehaviorContext): Cage {
-  const radius = char.radius + target.radius + SKILL_CONSTANTS.FIGHTER_GAP / 2 + SKILL_CONSTANTS.CAGE_PADDING;
-  const angle = Math.atan2(target.y - char.y, target.x - char.x);
+  const spacing = char.radius + target.radius + SKILL_CONSTANTS.FIGHTER_GAP;
+  function targetPosition(angle: number) {
+    return {
+      x: Math.max(target.radius, Math.min(ctx.arenaWidth - target.radius, char.x + Math.cos(angle) * spacing)),
+      y: Math.max(target.radius, Math.min(ctx.arenaHeight - target.radius, char.y + Math.sin(angle) * spacing)),
+    };
+  }
+  let landing = targetPosition(Math.atan2(target.y - char.y, target.x - char.x));
+  if (Math.hypot(landing.x - char.x, landing.y - char.y) + SKILL_CONSTANTS.TIMER_PRECISION < spacing) {
+    landing = targetPosition(Math.atan2(ctx.arenaHeight / 2 - char.y, ctx.arenaWidth / 2 - char.x));
+  }
+
   return {
-    x: Math.max(radius, Math.min(ctx.arenaWidth - radius, (char.x + target.x) / 2)),
-    y: Math.max(radius, Math.min(ctx.arenaHeight - radius, (char.y + target.y) / 2)),
-    radius,
-    axisX: Math.cos(angle),
-    axisY: Math.sin(angle),
+    x: (char.x + landing.x) / 2,
+    y: (char.y + landing.y) / 2,
+    radius: Math.hypot(landing.x - char.x, landing.y - char.y) / 2
+      + Math.max(char.radius, target.radius) + SKILL_CONSTANTS.CAGE_PADDING,
+    casterX: char.x,
+    casterY: char.y,
+    pullStartX: target.x,
+    pullStartY: target.y,
+    targetX: landing.x,
+    targetY: landing.y,
+    pullTimeLeft: SKILL_CONSTANTS.PULL_SECONDS,
     target,
     hits: 0,
     vx: char.vx,
@@ -65,12 +87,12 @@ function buildCage(char: CharacterState, target: CharacterState, ctx: CharacterB
 }
 
 function holdFighters(char: CharacterState, cage: Cage) {
-  const halfGap = SKILL_CONSTANTS.FIGHTER_GAP / 2;
   const { target } = cage;
-  char.x = cage.x - cage.axisX * (target.radius + halfGap);
-  char.y = cage.y - cage.axisY * (target.radius + halfGap);
-  target.x = cage.x + cage.axisX * (char.radius + halfGap);
-  target.y = cage.y + cage.axisY * (char.radius + halfGap);
+  const progress = 1 - cage.pullTimeLeft / SKILL_CONSTANTS.PULL_SECONDS;
+  char.x = cage.casterX;
+  char.y = cage.casterY;
+  target.x = cage.pullStartX + (cage.targetX - cage.pullStartX) * progress;
+  target.y = cage.pullStartY + (cage.targetY - cage.pullStartY) * progress;
   char.vx = char.vy = target.vx = target.vy = 0;
 }
 
@@ -107,8 +129,8 @@ export const seunghwanConfig: CharacterConfig = {
   baseAttackRange: SKILL_CONSTANTS.ATTACK_RANGE,
   skillChargeRate: 100 / SKILL_CONSTANTS.CHARGE_SECONDS,
   skillName: '영역전개 · 철장 난타',
-  skillDescription: `가까운 적 한 명을 작은 철장에 가두고 ${SKILL_CONSTANTS.DURATION}초 동안 ${SKILL_CONSTANTS.HIT_INTERVAL}초마다 ${SKILL_CONSTANTS.DAMAGE_PER_HIT} 피해를 줍니다.`,
-  detailedDescription: '승환과 대상은 철장 안에 고정됩니다. 승환이 기절하거나 혼란에 빠지면 철장이 열립니다.',
+  skillDescription: `가장자리가 ${SKILL_CONSTANTS.REACH}px 이내인 적 중 가장 가까운 한 명을 승환 쪽으로 끌어당깁니다. 철장에 가둔 뒤 ${SKILL_CONSTANTS.DURATION}초 동안 ${SKILL_CONSTANTS.HIT_INTERVAL}초마다 ${SKILL_CONSTANTS.DAMAGE_PER_HIT} 피해를 줍니다.`,
+  detailedDescription: '승환이 제자리에 철장을 펼치고 적을 안으로 끌어옵니다. 승환이 기절하거나 혼란에 빠지면 철장이 열립니다.',
   // #endregion CONFIG
 
   // #region SKILL_TRIGGER
@@ -139,10 +161,12 @@ export const seunghwanConfig: CharacterConfig = {
       return;
     }
 
+    const pullDt = Math.min(dt, cage.pullTimeLeft);
+    cage.pullTimeLeft -= pullDt;
     holdFighters(char, cage);
-    const activeDt = Math.min(dt, char.skillDurationLeft);
+    const activeDt = Math.min(dt - pullDt, char.skillDurationLeft);
     char.skillDurationLeft = Math.max(0, char.skillDurationLeft - activeDt);
-    char.totalCcDuration = (char.totalCcDuration ?? 0) + activeDt;
+    char.totalCcDuration = (char.totalCcDuration ?? 0) + pullDt + activeDt;
     const elapsed = SKILL_CONSTANTS.DURATION - char.skillDurationLeft;
     const dueHits = Math.floor((elapsed + SKILL_CONSTANTS.TIMER_PRECISION) / SKILL_CONSTANTS.HIT_INTERVAL);
     while (cage.hits < dueHits && !char.isDead && !cage.target.isDead) {
@@ -216,6 +240,17 @@ export const seunghwanConfig: CharacterConfig = {
     const labelY = Math.min(ctx.canvas.height - 14, y + radius + 12);
     const progress = char.skillDurationLeft / SKILL_CONSTANTS.DURATION;
     ctx.save();
+
+    if (char.cage.pullTimeLeft > 0) {
+      ctx.beginPath();
+      ctx.moveTo(char.x, char.y);
+      ctx.lineTo(char.cage.target.x, char.cage.target.y);
+      ctx.strokeStyle = CAGE_COLOR;
+      ctx.lineWidth = 3;
+      ctx.setLineDash([6, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
 
     for (let index = 0; index < CAGE_SIDES; index++) {
       const angle = (index + 0.5) * Math.PI * 2 / CAGE_SIDES;

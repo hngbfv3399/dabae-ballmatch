@@ -14,7 +14,7 @@ This document maps character-specific file paths and `#region` maps to allow AI 
 - **File**: `src/characters/chanhwi/normal.ts`
 - **Role**: Nuker | **Tier**: S
 - **Region Map**:
-  - `CONSTANTS`: Timing durations (17.4s), quotes, scale multiplier, blast ranges.
+  - `CONSTANTS`: Max HP, timing durations (17.4s), quotes, scale multiplier, blast ranges.
   - `CONFIG`: Config fields (tier, role, color).
   - `SKILL_TRIGGER`: Initial teleport setup.
   - `UPDATE`: Slide -> Cast -> Blast phase ticks.
@@ -136,8 +136,8 @@ This document maps character-specific file paths and `#region` maps to allow AI 
   - `CONSTANTS`: Scissor stack duration, attack interval reduction, and residue tuning.
   - `SKILL_TRIGGER`: Throw toxic material at the nearest enemy.
   - `UPDATE`: Move bottles, create residues on impact, and resolve effects.
-  - `BASIC_ATTACK`: Build scissor stacks on damage and shorten the next attack interval.
-  - `RENDER`: Draw the scissor swing and residue zones.
+  - `BASIC_ATTACK`: Hit enemies whose circles touch the forward fan and roll one critical per swing. Build a stack if any damage lands.
+  - `RENDER`: Draw the fan-shaped scissor swing and residue zones.
 
 ## 12. Jiwoo (jiwoo)
 - **File**: `src/characters/jiwoo/normal.ts`
@@ -175,16 +175,17 @@ This document maps character-specific file paths and `#region` maps to allow AI 
   - `HELPERS`: Keep the landing point inside the arena and clear the leap state.
   - `SKILL_TRIGGER`: Lock onto the nearest enemy and take off.
   - `UPDATE`: Follow the chosen enemy through the leap and deal landing damage.
+  - `DAMAGE`: Block damage through the landing hit.
   - `RENDER`: Draw the ground shadow, landing marker, and airborne status.
 
 ## 15. Yunji (yunji)
 - **File**: `src/characters/yunji/normal.ts`
 - **Role**: Nuker
 - **Region Map**:
-  - `CONSTANTS`: Immunity duration, contact interval, and damage per mark.
-  - `UPDATE`: Apply accumulated damage and end immunity.
+  - `CONSTANTS`: Immunity duration, contact interval, damage per mark, and speed and damage per stack.
+  - `UPDATE`: Apply accumulated damage, expire immunity, and calculate the movement bonus.
   - `COLLISION`: Add marks to contacted enemies.
-  - `DAMAGE`: Block damage while the skill is active.
+  - `DAMAGE`: Block damage and boost basic attack damage while the skill is active.
   - `RENDER`: Draw the crescent ring and each target's mark count.
 
 ## 16. Seunghwan (seunghwan)
@@ -192,9 +193,9 @@ This document maps character-specific file paths and `#region` maps to allow AI 
 - **Role**: Disabler
 - **Region Map**:
   - `CONSTANTS`: Grab reach, cage clearance, duration, and hit cadence.
-  - `HELPERS`: Fit the cage to the arena and place both fighters inside.
-  - `SKILL_TRIGGER`: Wait for a nearby enemy and open the cage.
-  - `UPDATE`: Deliver timed hits, hold cage positions after collisions, and release the target.
+  - `HELPERS`: Anchor the cage at the caster and calculate the target's pull path.
+  - `SKILL_TRIGGER`: Open the cage and grab the nearest enemy in range.
+  - `UPDATE`: Pull the target in, deliver timed hits, and release the target.
   - `DEATH`: Release the target when the caster dies.
   - `RENDER`: Draw the octagonal cage, its corner posts, and the combo timer.
 
@@ -202,9 +203,9 @@ This document maps character-specific file paths and `#region` maps to allow AI 
 - **File**: `src/characters/hyeonkun/normal.ts`
 - **Role**: Specialist
 - **Region Map**:
-  - `CONSTANTS`: Ashtray range (230px), speed, and smoke radius, duration, and slow.
+  - `CONSTANTS`: Ashtray range (230px), speed, lifetime, and critical hit and smoke tuning.
   - `HELPERS`: Create and clear the CSS smoke layer.
   - `SKILL_TRIGGER`: Place smoke around an enemy.
-  - `UPDATE`: Advance ashtrays and the smoke effect.
-  - `BASIC_ATTACK`: Launch an ashtray.
+  - `UPDATE`: Track locked targets, resolve ashtray hits and criticals, and update smoke.
+  - `BASIC_ATTACK`: Launch an ashtray that tracks the selected target.
   - `RENDER`: Draw the ashtray and smoke boundary.

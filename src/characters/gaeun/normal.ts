@@ -60,7 +60,7 @@ export const gaeunConfig: CharacterConfig = {
   baseAttackRange: SKILL_CONSTANTS.ATTACK_RANGE,
   skillChargeRate: 100 / SKILL_CONSTANTS.CHARGE_SECONDS,
   skillName: '바람 타기',
-  skillDescription: `가장 가까운 적을 향해 ${SKILL_CONSTANTS.FLIGHT_SECONDS}초 동안 도약한 뒤, 착지 지점 주변의 적에게 ${SKILL_CONSTANTS.LANDING_DAMAGE} 피해를 줍니다. 조준한 적에게 적중하면 ${SKILL_CONSTANTS.TARGET_BONUS_DAMAGE}의 고정 피해를 추가로 줍니다.`,
+  skillDescription: `가장 가까운 적을 향해 ${SKILL_CONSTANTS.FLIGHT_SECONDS}초 동안 도약한 뒤, 착지 지점 주변의 적에게 ${SKILL_CONSTANTS.LANDING_DAMAGE} 피해를 줍니다. 조준한 적에게는 ${SKILL_CONSTANTS.TARGET_BONUS_DAMAGE}의 추가 피해를 줍니다. 착지 공격이 끝날 때까지 피해를 받지 않습니다.`,
   detailedDescription: '도약 중 다른 공 위를 지나가며 처음 조준한 적을 따라갑니다. 바닥의 원으로 착지 지점을 확인할 수 있습니다.',
   // #endregion CONFIG
 
@@ -122,7 +122,6 @@ export const gaeunConfig: CharacterConfig = {
       return;
     }
 
-    clearLeap(char);
     char.vx = leap.directionX * leap.speed;
     char.vy = leap.directionY * leap.speed;
     ctx.createExplosion(char.x, char.y, '#e9e3ff', 24);
@@ -132,8 +131,15 @@ export const gaeunConfig: CharacterConfig = {
         ctx.dealDamage(char, enemy, SKILL_CONSTANTS.LANDING_DAMAGE + bonusDamage, '🍃 도약 강타');
       }
     }
+    clearLeap(char);
   },
   // #endregion UPDATE
+
+  // #region DAMAGE
+  onTakeDamage(char: GaeunState, _attacker, damage) {
+    return { finalDamage: damage, blocked: char.leap !== undefined };
+  },
+  // #endregion DAMAGE
 
   // #region DEATH
   onDeath: clearLeap,
@@ -169,7 +175,7 @@ export const gaeunConfig: CharacterConfig = {
   },
   getStatusEffects(char) {
     return char.airborneHeight ? [{
-      icon: '🪽', label: '도약', color: char.color,
+      icon: '🪽', label: '도약 · 무적', color: char.color,
       timeLeft: char.skillDurationLeft, duration: SKILL_CONSTANTS.FLIGHT_SECONDS,
     }] : [];
   },

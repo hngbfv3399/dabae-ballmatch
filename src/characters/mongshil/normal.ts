@@ -1,4 +1,5 @@
 import type { CharacterBehaviorContext, CharacterConfig, CharacterState } from '../character.interface';
+import { isEnemy } from '../targeting';
 
 // ═══════════════════════════════════════════
 // #region TYPES
@@ -18,13 +19,21 @@ interface ToxicBottle {
   hasLanded: boolean;
 }
 
+interface ScissorSwing {
+  x: number;
+  y: number;
+  angle: number;
+  radius: number;
+  critical: boolean;
+  timeLeft: number;
+}
+
 interface MongshilState extends CharacterState {
   magicResidues?: MagicResidue[];
   toxicBottles?: ToxicBottle[];
   cuttingStacks?: number;
   cuttingTimeLeft?: number;
-  snipAngle?: number;
-  snipTimeLeft?: number;
+  snip?: ScissorSwing;
 }
 // #endregion TYPES
 
@@ -33,10 +42,15 @@ interface MongshilState extends CharacterState {
 // ═══════════════════════════════════════════
 const SKILL_CONSTANTS = {
   COOLDOWN: 6,
+  BASE_RADIUS: 35,
+  ATTACK_RANGE: 50,
   MAX_CUTTING_STACKS: 4,
   CUTTING_STACK_SECONDS: 4,
   ATTACK_INTERVAL_REDUCTION_PER_STACK: 0.1,
   SNIP_EFFECT_SECONDS: 0.22,
+  SNIP_HALF_ANGLE: Math.PI / 4,
+  CRIT_CHANCE: 0.10,
+  CRIT_MULTIPLIER: 1.5,
   RESIDUE_COUNT: 3,
   RESIDUE_LIFETIME: 5,
   RESIDUE_RADIUS: 82,
@@ -54,6 +68,27 @@ const SKILL_CONSTANTS = {
 function isAlly(first: CharacterState, second: CharacterState): boolean {
   return first.teamId !== undefined && second.teamId !== undefined && first.teamId === second.teamId;
 }
+
+function snipRange(char: CharacterState): number {
+  return char.baseAttackRange + char.radius - SKILL_CONSTANTS.BASE_RADIUS;
+}
+
+function touchesSnip(swing: ScissorSwing, target: CharacterState): boolean {
+  const dx = target.x - swing.x;
+  const dy = target.y - swing.y;
+  if (Math.hypot(dx, dy) > swing.radius + target.radius) return false;
+
+  const relativeAngle = Math.atan2(dy, dx) - swing.angle;
+  const offset = Math.atan2(Math.sin(relativeAngle), Math.cos(relativeAngle));
+  if (Math.abs(offset) <= SKILL_CONSTANTS.SNIP_HALF_ANGLE) return true;
+
+  // The target's edge can still touch either side of the fan when its center lies outside.
+  const edge = swing.angle + Math.sign(offset) * SKILL_CONSTANTS.SNIP_HALF_ANGLE;
+  const edgeX = Math.cos(edge);
+  const edgeY = Math.sin(edge);
+  const projection = Math.max(0, Math.min(swing.radius, dx * edgeX + dy * edgeY));
+  return Math.hypot(dx - projection * edgeX, dy - projection * edgeY) <= target.radius;
+}
 // #endregion HELPERS
 
 // ═══════════════════════════════════════════
@@ -62,17 +97,18 @@ function isAlly(first: CharacterState, second: CharacterState): boolean {
 export const mongshilConfig: CharacterConfig = {
   id: 'mongshil',
   name: '몽실',
+  radius: SKILL_CONSTANTS.BASE_RADIUS,
   maxHp: 145,
   speed: 1.35,
   attackPower: 13,
-  baseAttackRange: 50,
+  baseAttackRange: SKILL_CONSTANTS.ATTACK_RANGE,
   skillName: '독성 잔향',
   skillDescription: `${SKILL_CONSTANTS.COOLDOWN}초마다 가장 가까운 적의 위치로 독성 물질을 투척합니다. 착탄 지점에는 ${SKILL_CONSTANTS.RESIDUE_LIFETIME}초간 독성 잔상 ${SKILL_CONSTANTS.RESIDUE_COUNT}개가 남습니다. 적은 잔상당 ${SKILL_CONSTANTS.RESIDUE_ENEMY_DAMAGE} 피해를 받고, 아군은 ${SKILL_CONSTANTS.RESIDUE_ALLY_HEAL} 회복합니다. 가위질 기본 공격 적중 시 ${SKILL_CONSTANTS.CUTTING_STACK_SECONDS}초 동안 최대 ${SKILL_CONSTANTS.MAX_CUTTING_STACKS}중첩이 쌓이며, 중첩당 기본 공격 간격이 ${SKILL_CONSTANTS.ATTACK_INTERVAL_REDUCTION_PER_STACK * 100}% 짧아집니다.`,
   color: '#FEE500',
   skillChargeRate: 100 / SKILL_CONSTANTS.COOLDOWN,
   tier: 'B',
   role: 'Specialist',
-  detailedDescription: '몽실은 가위질에 연달아 성공할수록 공격이 빨라지고, 독성 잔상으로 전장의 길목을 장악합니다. 팀전에서는 아군의 이동 경로에 회복 잔상을 남길 수 있습니다.',
+  detailedDescription: `전방 ${SKILL_CONSTANTS.SNIP_HALF_ANGLE * 360 / Math.PI}도 부채꼴에 닿은 적을 가위로 베며, ${SKILL_CONSTANTS.CRIT_CHANCE * 100}% 확률로 ${SKILL_CONSTANTS.CRIT_MULTIPLIER}배의 치명타 피해를 줍니다. 팀전에서는 독성 잔상으로 아군을 회복시킬 수 있습니다.`,
 // #endregion CONFIG
 
   // ═══════════════════════════════════════════
@@ -127,7 +163,10 @@ export const mongshilConfig: CharacterConfig = {
 
     ms.cuttingTimeLeft = Math.max(0, (ms.cuttingTimeLeft ?? 0) - dt);
     if (ms.cuttingTimeLeft <= 0) ms.cuttingStacks = 0;
-    ms.snipTimeLeft = Math.max(0, (ms.snipTimeLeft ?? 0) - dt);
+    if (ms.snip) {
+      ms.snip.timeLeft -= dt;
+      if (ms.snip.timeLeft <= 0) ms.snip = undefined;
+    }
 
     ms.magicResidues.forEach((residue) => {
       residue.timeLeft -= dt;
@@ -150,10 +189,25 @@ export const mongshilConfig: CharacterConfig = {
   // ═══════════════════════════════════════════
   // #region BASIC_ATTACK
   // ═══════════════════════════════════════════
-  onBasicAttack(char: MongshilState, target, _ctx, didDamage) {
-    char.snipAngle = Math.atan2(target.y - char.y, target.x - char.x);
-    char.snipTimeLeft = SKILL_CONSTANTS.SNIP_EFFECT_SECONDS;
-    if (!didDamage) return;
+  getBasicAttackRange: snipRange,
+  replaceBasicAttack(char: MongshilState, target, ctx) {
+    const critical = Math.random() < SKILL_CONSTANTS.CRIT_CHANCE;
+    const snip = {
+      x: char.x, y: char.y,
+      angle: Math.atan2(target.y - char.y, target.x - char.x),
+      radius: snipRange(char), critical, timeLeft: SKILL_CONSTANTS.SNIP_EFFECT_SECONDS,
+    };
+    char.snip = snip;
+    const damage = critical ? Math.round(char.attackPower * SKILL_CONSTANTS.CRIT_MULTIPLIER) : char.attackPower;
+    const hitLabel = critical ? '✂️ 가위질 치명타' : '✂️ 가위질';
+    const targets = ctx.characters.filter((enemy) => isEnemy(char, enemy) && !enemy.airborneHeight &&
+      enemy.isTargetable?.(enemy) !== false && touchesSnip(snip, enemy));
+    let didDamage = false;
+    for (const enemy of targets) {
+      if (char.isDead) break;
+      if (ctx.dealDamage(char, enemy, damage, hitLabel)) didDamage = true;
+    }
+    if (!didDamage || char.isDead) return;
 
     char.cuttingStacks = Math.min(SKILL_CONSTANTS.MAX_CUTTING_STACKS, (char.cuttingStacks ?? 0) + 1);
     char.cuttingTimeLeft = SKILL_CONSTANTS.CUTTING_STACK_SECONDS;
@@ -165,7 +219,7 @@ export const mongshilConfig: CharacterConfig = {
   onDeath(char: MongshilState) {
     char.cuttingStacks = 0;
     char.cuttingTimeLeft = 0;
-    char.snipTimeLeft = 0;
+    char.snip = undefined;
   },
   // #endregion DEATH
 
@@ -175,20 +229,28 @@ export const mongshilConfig: CharacterConfig = {
   onRenderExtra(char: MongshilState, canvasCtx: CanvasRenderingContext2D) {
     const residues = char.magicResidues ?? [];
     const bottles = char.toxicBottles ?? [];
-    if (char.snipTimeLeft) {
-      const progress = 1 - char.snipTimeLeft / SKILL_CONSTANTS.SNIP_EFFECT_SECONDS;
+    if (char.snip) {
+      const { x, y, radius, angle, timeLeft, critical } = char.snip;
+      const progress = 1 - timeLeft / SKILL_CONSTANTS.SNIP_EFFECT_SECONDS;
       const opening = (1 - progress) * 0.55;
       canvasCtx.save();
-      canvasCtx.translate(char.x, char.y);
-      canvasCtx.rotate(char.snipAngle ?? 0);
+      canvasCtx.translate(x, y);
+      canvasCtx.rotate(angle);
       canvasCtx.globalAlpha = 1 - progress;
-      canvasCtx.strokeStyle = '#fff3a0';
+      canvasCtx.beginPath();
+      canvasCtx.moveTo(0, 0);
+      canvasCtx.arc(0, 0, radius, -SKILL_CONSTANTS.SNIP_HALF_ANGLE, SKILL_CONSTANTS.SNIP_HALF_ANGLE);
+      canvasCtx.closePath();
+      canvasCtx.fillStyle = critical ? 'rgba(255, 154, 88, 0.42)' : 'rgba(255, 231, 102, 0.25)';
+      canvasCtx.fill();
+      canvasCtx.strokeStyle = critical ? '#ffb467' : '#fff3a0';
+      canvasCtx.stroke();
       canvasCtx.lineWidth = 3;
       canvasCtx.lineCap = 'round';
       for (const side of [-1, 1]) {
         canvasCtx.beginPath();
         canvasCtx.moveTo(char.radius * 0.48, 0);
-        canvasCtx.quadraticCurveTo(char.radius * 0.9, side * 8, char.radius + char.baseAttackRange * 0.7, side * opening * char.radius);
+        canvasCtx.quadraticCurveTo(radius * 0.6, side * 8, radius * 0.95, side * opening * char.radius);
         canvasCtx.stroke();
       }
       canvasCtx.restore();

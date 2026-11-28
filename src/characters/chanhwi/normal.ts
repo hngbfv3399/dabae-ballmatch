@@ -4,6 +4,7 @@ import type { CharacterConfig, CharacterState, CharacterBehaviorContext } from '
 // #region CONSTANTS
 // ═══════════════════════════════════════════
 const SKILL_CONSTANTS = {
+  MAX_HP: 65,
   TOTAL_DURATION: 17.4,       // 2.0s slide + 15.0s casting + 0.4s blast
   SLIDE_DURATION: 2.0,        // teleport slide to center
   CASTING_DURATION: 15.0,     // casting phase with quotes
@@ -50,7 +51,7 @@ function isEnemy(first: CharacterState, second: CharacterState): boolean {
 export const chanhwiConfig: CharacterConfig = {
   id: 'chanhwi',
   name: '찬휘',
-  maxHp: 70,
+  maxHp: SKILL_CONSTANTS.MAX_HP,
   speed: 1.6,
   attackPower: 25,
   baseAttackRange: 45,
