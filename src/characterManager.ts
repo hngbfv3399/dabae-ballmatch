@@ -60,9 +60,10 @@ export function createCharacterState(
 
   const x = centerX + Math.cos(angle) * spawnRadius;
   const y = centerY + Math.sin(angle) * spawnRadius;
+  const { damageSources: _damageSources, ...combatConfig } = config;
 
   return {
-    ...config,
+    ...combatConfig,
     x,
     y,
     vx: 0,

@@ -1,3 +1,4 @@
+import type { DamageSource } from '../damageMatchups';
 import type { CharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
 
 // ═══════════════════════════════════════════
@@ -20,6 +21,10 @@ interface JujuState extends CharacterState {
 // ═══════════════════════════════════════════
 // #region CONSTANTS
 // ═══════════════════════════════════════════
+const DAMAGE_SOURCES = {
+  collapse: { label: '블랙홀 붕괴', kind: 'area' },
+} as const satisfies Record<string, DamageSource>;
+
 const SKILL_CONSTANTS = {
   DAMAGE_TAKEN_PERCENT: { melee: 105, projectile: 100, precision: 110, impact: 95, area: 90, disruption: 90, attrition: 110 },
   BLACK_HOLE_DURATION: 3.0,
@@ -64,6 +69,7 @@ function findSafestEscapePoint(target: CharacterState, enemies: CharacterState[]
 // ═══════════════════════════════════════════
 export const jujuConfig: CharacterConfig = {
   id: 'juju',
+  damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '주주',
   maxHp: 135,
@@ -180,7 +186,7 @@ export const jujuConfig: CharacterConfig = {
             const dist = Math.hypot(dx, dy);
 
             if (dist <= SKILL_CONSTANTS.BLACK_HOLE_RADIUS) {
-              ctx.dealDamage(js, enemy, SKILL_CONSTANTS.BLACK_HOLE_COLLAPSE_DAMAGE, { kind: 'area', text: '💥 SINGULARITY!' });
+              ctx.dealDamage(js, enemy, SKILL_CONSTANTS.BLACK_HOLE_COLLAPSE_DAMAGE, { kind: DAMAGE_SOURCES.collapse.kind, text: '💥 SINGULARITY!' });
               
               // Knockback outwards (speed 28.5)
               const angle = Math.atan2(dy, dx);

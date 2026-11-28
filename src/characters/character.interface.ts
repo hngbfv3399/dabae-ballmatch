@@ -1,4 +1,4 @@
-import type { DamageEvent, DamageTakenPercent } from './damageMatchups';
+import type { DamageEvent, DamageSource, DamageTakenPercent } from './damageMatchups';
 
 export type CrowdControlType = 'stun' | 'confusion' | 'charm';
 
@@ -34,6 +34,7 @@ export interface CharacterConfig {
   maxHp: number;
   speed: number;          // 기본 속도 배율
   attackPower: number;    // 기본 공격력
+  damageSources?: readonly DamageSource[];
   damageTakenPercent?: DamageTakenPercent;
   baseAttackRange: number;// 기본 공격 사거리 (px)
   skillName: string;

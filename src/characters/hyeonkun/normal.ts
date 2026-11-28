@@ -1,3 +1,4 @@
+import type { DamageSource } from '../damageMatchups';
 import type { CharacterConfig, CharacterState } from '../character.interface';
 import { isEnemy, nearestEnemy } from '../targeting';
 
@@ -23,6 +24,11 @@ interface HyeonkunState extends CharacterState {
 // #endregion TYPES
 
 // #region CONSTANTS
+const DAMAGE_SOURCES = {
+  basicAshtray: { label: '기본 공격 · 재떨이 투척', kind: 'projectile' },
+  smoke: { label: '연막', kind: 'none' },
+} as const satisfies Record<string, DamageSource>;
+
 const SKILL_CONSTANTS = {
   DAMAGE_TAKEN_PERCENT: { melee: 110, projectile: 90, precision: 90, impact: 110, area: 105, disruption: 95, attrition: 100 },
   MAX_HP: 135,
@@ -75,6 +81,7 @@ function clearSmoke(char: HyeonkunState) {
 export const hyeonkunConfig: CharacterConfig = {
   // #region CONFIG
   id: 'hyeonkun',
+  damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '현쿤',
   color: '#78cbbb',
@@ -119,7 +126,7 @@ export const hyeonkunConfig: CharacterConfig = {
         const critical = Math.random() < SKILL_CONSTANTS.CRIT_CHANCE;
         const damage = critical ? Math.round(char.attackPower * SKILL_CONSTANTS.CRIT_MULTIPLIER) : char.attackPower;
         ctx.createExplosion(target.x, target.y, '#becdce', 8);
-        ctx.dealDamage(char, target, damage, { kind: 'projectile', text: critical ? '✦ 재떨이 치명타' : '재떨이 투척' });
+        ctx.dealDamage(char, target, damage, { kind: DAMAGE_SOURCES.basicAshtray.kind, text: critical ? '✦ 재떨이 치명타' : '재떨이 투척' });
         return false;
       }
 

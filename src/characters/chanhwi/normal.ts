@@ -1,8 +1,13 @@
+import type { DamageSource } from '../damageMatchups';
 import type { CharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
 
 // ═══════════════════════════════════════════
 // #region CONSTANTS
 // ═══════════════════════════════════════════
+const DAMAGE_SOURCES = {
+  repulsion: { label: '신라천정', kind: 'fixedHp' },
+} as const satisfies Record<string, DamageSource>;
+
 const SKILL_CONSTANTS = {
   DAMAGE_TAKEN_PERCENT: { melee: 95, projectile: 95, precision: 110, impact: 90, area: 90, disruption: 110, attrition: 115 },
   MAX_HP: 65,
@@ -52,6 +57,7 @@ function isEnemy(first: CharacterState, second: CharacterState): boolean {
 // ═══════════════════════════════════════════
 export const chanhwiConfig: CharacterConfig = {
   id: 'chanhwi',
+  damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '찬휘',
   maxHp: SKILL_CONSTANTS.MAX_HP,
@@ -166,7 +172,7 @@ export const chanhwiConfig: CharacterConfig = {
 
             const targetHp = Math.round(enemy.maxHp * hpRatio);
             const damage = Math.max(1, enemy.hp - targetHp);
-            ctx.dealDamage(char, enemy, damage, { kind: 'fixedHp', text: `💥 신라천정(${Math.round(hpRatio * 100)}%)` });
+            ctx.dealDamage(char, enemy, damage, { kind: DAMAGE_SOURCES.repulsion.kind, text: `💥 신라천정(${Math.round(hpRatio * 100)}%)` });
             ctx.applyStun(char, enemy, SKILL_CONSTANTS.STUN_DURATION);
 
             const effectText = `거리: ${Math.round(dist)}px, HP ${Math.round(hpRatio * 100)}%만 남김, ${SKILL_CONSTANTS.STUN_DURATION}초 기절 (넉백 없음)`;

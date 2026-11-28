@@ -1,3 +1,4 @@
+import type { DamageSource } from '../damageMatchups';
 import type { CharacterBehaviorContext, CharacterConfig, CharacterState } from '../character.interface';
 
 // ═══════════════════════════════════════════
@@ -10,6 +11,10 @@ interface JunseokState extends CharacterState { operationData?: number; blockPoi
 // ═══════════════════════════════════════════
 // #region CONSTANTS
 // ═══════════════════════════════════════════
+const DAMAGE_SOURCES = {
+  blockade: { label: '차단·포위 폭발', kind: 'area' },
+} as const satisfies Record<string, DamageSource>;
+
 const SKILL_CONSTANTS = {
   DAMAGE_TAKEN_PERCENT: { melee: 110, projectile: 95, precision: 100, impact: 110, area: 90, disruption: 90, attrition: 105 },
   MAX_HP: 125,
@@ -52,6 +57,7 @@ function nearestEnemy(char: CharacterState, ctx: CharacterBehaviorContext) {
 // #region CONFIG
 // ═══════════════════════════════════════════
 export const junseokConfig: CharacterConfig = {
+  damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   id: 'junseok', name: '준석', maxHp: SKILL_CONSTANTS.MAX_HP, speed: SKILL_CONSTANTS.SPEED,
   attackPower: SKILL_CONSTANTS.ATTACK_POWER, baseAttackRange: SKILL_CONSTANTS.ATTACK_RANGE,
@@ -103,7 +109,7 @@ export const junseokConfig: CharacterConfig = {
       if (point.timeLeft > 0) return;
       ctx.characters.forEach((target) => {
         if (target.isDead || target.id === char.id || !isEnemy(char, target) || Math.hypot(target.x - point.x, target.y - point.y) > point.radius + target.radius) return;
-        ctx.dealDamage(char, target, point.damage, { kind: 'area', text: point.enhanced ? '🎯 포위 폭발' : '📍 차단 폭발' });
+        ctx.dealDamage(char, target, point.damage, { kind: DAMAGE_SOURCES.blockade.kind, text: point.enhanced ? '🎯 포위 폭발' : '📍 차단 폭발' });
         const angle = Math.atan2(target.y - point.y, target.x - point.x);
         const force = point.enhanced ? SKILL_CONSTANTS.ENHANCED_KNOCKBACK : SKILL_CONSTANTS.BASE_KNOCKBACK;
         target.vx += Math.cos(angle) * force;

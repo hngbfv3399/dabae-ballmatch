@@ -1,3 +1,4 @@
+import type { DamageSource } from '../damageMatchups';
 import type { CharacterBehaviorContext, CharacterConfig, CharacterState } from '../character.interface';
 import { isEnemy, nearestEnemy } from '../targeting';
 
@@ -18,6 +19,10 @@ interface GaeunState extends CharacterState {
 // #endregion TYPES
 
 // #region CONSTANTS
+const DAMAGE_SOURCES = {
+  landing: { label: '바람 타기 · 착지 강타', kind: 'impact' },
+} as const satisfies Record<string, DamageSource>;
+
 const SKILL_CONSTANTS = {
   DAMAGE_TAKEN_PERCENT: { melee: 95, projectile: 85, precision: 95, impact: 100, area: 105, disruption: 115, attrition: 105 },
   MAX_HP: 130,
@@ -51,6 +56,7 @@ function clearLeap(char: GaeunState) {
 export const gaeunConfig: CharacterConfig = {
   // #region CONFIG
   id: 'gaeun',
+  damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '가은',
   color: '#c7a7fa',
@@ -128,7 +134,7 @@ export const gaeunConfig: CharacterConfig = {
     ctx.createExplosion(char.x, char.y, '#e9e3ff', 24);
     for (const enemy of ctx.characters) {
       if (isEnemy(char, enemy) && Math.hypot(enemy.x - char.x, enemy.y - char.y) <= SKILL_CONSTANTS.LANDING_RADIUS + enemy.radius) {
-        ctx.dealDamage(char, enemy, SKILL_CONSTANTS.LANDING_DAMAGE, { kind: 'impact', text: '🍃 도약 강타' });
+        ctx.dealDamage(char, enemy, SKILL_CONSTANTS.LANDING_DAMAGE, { kind: DAMAGE_SOURCES.landing.kind, text: '🍃 도약 강타' });
       }
     }
     clearLeap(char);

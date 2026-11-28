@@ -1,3 +1,4 @@
+import type { DamageSource } from '../damageMatchups';
 import type { CharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
 
 // #region TYPES
@@ -8,6 +9,11 @@ interface EunsuState extends CharacterState {
 
 // ═══════════════════════════════════════════
 // #region CONSTANTS
+const DAMAGE_SOURCES = {
+  doubleHit: { label: '접촉 2연타', kind: 'melee' },
+  cloneBasic: { label: '도플갱어 · 분신 평타', kind: 'melee' },
+} as const satisfies Record<string, DamageSource>;
+
 const SKILL_CONSTANTS = {
   DAMAGE_TAKEN_PERCENT: { melee: 90, projectile: 110, precision: 95, impact: 105, area: 115, disruption: 100, attrition: 105 },
 };
@@ -17,6 +23,7 @@ const SKILL_CONSTANTS = {
 // ═══════════════════════════════════════════
 export const eunsuConfig: CharacterConfig = {
   id: 'eunsu',
+  damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '은수',
   maxHp: 130,
@@ -120,8 +127,8 @@ export const eunsuConfig: CharacterConfig = {
     if (Math.random() < 0.25) {
       ctx.applyStun(char, opponent, 0.8);
 
-      ctx.dealDamage(char, opponent, 6, { kind: 'melee', text: '🥊 팡!' });
-      ctx.dealDamage(char, opponent, 6, { kind: 'melee', text: '🥊 팡!' });
+      ctx.dealDamage(char, opponent, 6, { kind: DAMAGE_SOURCES.doubleHit.kind, text: '🥊 팡!' });
+      ctx.dealDamage(char, opponent, 6, { kind: DAMAGE_SOURCES.doubleHit.kind, text: '🥊 팡!' });
 
       ctx.addFloatingText(opponent.x, opponent.y - 50, '🥊 팡! 팡! (기절)', '#ff007f', 1.6);
       ctx.createExplosion((char.x + opponent.x) / 2, (char.y + opponent.y) / 2, '#ff007f', 15);

@@ -6,7 +6,12 @@ import {
   createCharacterState,
 } from "./characterManager";
 import type { CharacterState } from "./characters/character.interface";
-import { getDamageTakenPercent, MATCHUP_DAMAGE_LABELS } from "./characters/damageMatchups";
+import {
+  DAMAGE_SOURCE_LABELS,
+  DEFAULT_BASIC_DAMAGE_KIND,
+  getDamageTakenPercent,
+  MATCHUP_DAMAGE_LABELS,
+} from "./characters/damageMatchups";
 import type { MatchupDamageKind } from "./characters/damageMatchups";
 import {
   defaultArena,
@@ -1664,6 +1669,26 @@ function openCharacterDetail(charId: string) {
   // 상세 설명 주입
   const descEl = document.getElementById("detail-char-desc");
   if (descEl) descEl.textContent = char.detailedDescription;
+
+  const damageSourcesEl = document.getElementById("detail-damage-sources");
+  if (damageSourcesEl) {
+    const damageSources = [...(char.damageSources ?? [])];
+    if (!char.replaceBasicAttack) {
+      damageSources.unshift({
+        label: "기본 공격",
+        kind: char.attackPower > 0 ? DEFAULT_BASIC_DAMAGE_KIND : "none",
+      });
+    }
+    const entries = document.createDocumentFragment();
+    for (const source of damageSources) {
+      const attack = document.createElement("dt");
+      attack.textContent = source.label;
+      const damageType = document.createElement("dd");
+      damageType.textContent = DAMAGE_SOURCE_LABELS[source.kind];
+      entries.append(attack, damageType);
+    }
+    damageSourcesEl.replaceChildren(entries);
+  }
 
   const damageKinds = Object.keys(MATCHUP_DAMAGE_LABELS) as MatchupDamageKind[];
   const resistances: string[] = [];

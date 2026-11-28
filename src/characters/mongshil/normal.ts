@@ -1,3 +1,4 @@
+import type { DamageSource } from '../damageMatchups';
 import type { CharacterBehaviorContext, CharacterConfig, CharacterState } from '../character.interface';
 import { isEnemy } from '../targeting';
 
@@ -40,6 +41,11 @@ interface MongshilState extends CharacterState {
 // ═══════════════════════════════════════════
 // #region CONSTANTS
 // ═══════════════════════════════════════════
+const DAMAGE_SOURCES = {
+  basicSnip: { label: '기본 공격 · 가위질', kind: 'melee' },
+  toxicResidue: { label: '독성 잔향', kind: 'attrition' },
+} as const satisfies Record<string, DamageSource>;
+
 const SKILL_CONSTANTS = {
   DAMAGE_TAKEN_PERCENT: { melee: 95, projectile: 105, precision: 110, impact: 105, area: 105, disruption: 100, attrition: 85 },
   COOLDOWN: 6,
@@ -97,6 +103,7 @@ function touchesSnip(swing: ScissorSwing, target: CharacterState): boolean {
 // ═══════════════════════════════════════════
 export const mongshilConfig: CharacterConfig = {
   id: 'mongshil',
+  damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '몽실',
   radius: SKILL_CONSTANTS.BASE_RADIUS,
@@ -180,7 +187,7 @@ export const mongshilConfig: CharacterConfig = {
           target.hp = Math.min(target.maxHp, target.hp + SKILL_CONSTANTS.RESIDUE_ALLY_HEAL);
           ctx.addFloatingText(target.x, target.y - 35, `+${SKILL_CONSTANTS.RESIDUE_ALLY_HEAL} 독성 케어`, '#39ff14', 1);
         } else {
-          ctx.dealDamage(char, target, SKILL_CONSTANTS.RESIDUE_ENEMY_DAMAGE, { kind: 'attrition', text: '🧪 독성 잔향' });
+          ctx.dealDamage(char, target, SKILL_CONSTANTS.RESIDUE_ENEMY_DAMAGE, { kind: DAMAGE_SOURCES.toxicResidue.kind, text: '🧪 독성 잔향' });
         }
       });
     });
@@ -207,7 +214,7 @@ export const mongshilConfig: CharacterConfig = {
     let didDamage = false;
     for (const enemy of targets) {
       if (char.isDead) break;
-      if (ctx.dealDamage(char, enemy, damage, { kind: 'melee', text: hitLabel })) didDamage = true;
+      if (ctx.dealDamage(char, enemy, damage, { kind: DAMAGE_SOURCES.basicSnip.kind, text: hitLabel })) didDamage = true;
     }
     if (!didDamage || char.isDead) return;
 

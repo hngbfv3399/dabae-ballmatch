@@ -1,3 +1,4 @@
+import type { DamageSource } from '../damageMatchups';
 import type { CharacterBehaviorContext, CharacterConfig, CharacterState } from '../character.interface';
 
 // ═══════════════════════════════════════════
@@ -13,6 +14,11 @@ interface JiwooState extends CharacterState {
 // ═══════════════════════════════════════════
 // #region CONSTANTS
 // ═══════════════════════════════════════════
+const DAMAGE_SOURCES = {
+  fracture: { label: '현실 균열', kind: 'disruption' },
+  vanity: { label: '허식 · 반사', kind: 'reflection' },
+} as const satisfies Record<string, DamageSource>;
+
 const SKILL_CONSTANTS = {
   DAMAGE_TAKEN_PERCENT: { melee: 105, projectile: 95, precision: 95, impact: 110, area: 105, disruption: 90, attrition: 110 },
   COOLDOWN: 8,
@@ -39,6 +45,7 @@ function clearDebuffs(char: CharacterState): void {
 // #region CONFIG
 // ═══════════════════════════════════════════
 export const jiwooConfig: CharacterConfig = {
+  damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   id: 'jiwoo', name: '지우', maxHp: 130, speed: 1.4, attackPower: 12, baseAttackRange: 48,
   skillName: '허식 (Vanity)',
@@ -105,7 +112,7 @@ export const jiwooConfig: CharacterConfig = {
 
     delete marks[target.id];
     target.statusIndicators = (target.statusIndicators ?? []).filter((effect) => !effect.label.startsWith('균열 '));
-    ctx.dealDamage(char, target, SKILL_CONSTANTS.REALITY_FRACTURE_DAMAGE, { kind: 'disruption', text: '◈ 현실 균열' });
+    ctx.dealDamage(char, target, SKILL_CONSTANTS.REALITY_FRACTURE_DAMAGE, { kind: DAMAGE_SOURCES.fracture.kind, text: '◈ 현실 균열' });
     ctx.applyConfusion(char, target, SKILL_CONSTANTS.REALITY_FRACTURE_CONFUSION_DURATION, 0.2);
     ctx.createExplosion(target.x, target.y, char.color, 18);
     ctx.addFloatingText(target.x, target.y - 55, '◈ 현실 균열!', char.color, 1.1);
@@ -117,7 +124,7 @@ export const jiwooConfig: CharacterConfig = {
   // ═══════════════════════════════════════════
   onTakeDamage(target: CharacterState, attacker: CharacterState, damage: number, ctx: CharacterBehaviorContext) {
     if (target.skillActive) {
-      ctx.dealDamage(target, attacker, damage * SKILL_CONSTANTS.REFLECT_DAMAGE_RATIO, { kind: 'reflection', text: '🪞 허식 반사' });
+      ctx.dealDamage(target, attacker, damage * SKILL_CONSTANTS.REFLECT_DAMAGE_RATIO, { kind: DAMAGE_SOURCES.vanity.kind, text: '🪞 허식 반사' });
       ctx.addFloatingText(attacker.x, attacker.y - 50, `🪞 ${Math.round(damage)} 반사!`, target.color, 1);
       return { finalDamage: damage, blocked: true };
     }

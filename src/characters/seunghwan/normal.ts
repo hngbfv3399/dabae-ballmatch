@@ -1,3 +1,4 @@
+import type { DamageSource } from '../damageMatchups';
 import type { CharacterBehaviorContext, CharacterConfig, CharacterState } from '../character.interface';
 import { nearestEnemy } from '../targeting';
 
@@ -27,6 +28,10 @@ interface SeunghwanState extends CharacterState {
 // #endregion TYPES
 
 // #region CONSTANTS
+const DAMAGE_SOURCES = {
+  cage: { label: '철장 난타', kind: 'impact' },
+} as const satisfies Record<string, DamageSource>;
+
 const SKILL_CONSTANTS = {
   DAMAGE_TAKEN_PERCENT: { melee: 90, projectile: 105, precision: 110, impact: 95, area: 105, disruption: 105, attrition: 110 },
   MAX_HP: 155,
@@ -121,6 +126,7 @@ function release(char: SeunghwanState) {
 export const seunghwanConfig: CharacterConfig = {
   // #region CONFIG
   id: 'seunghwan',
+  damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '승환',
   color: '#fb955f',
@@ -174,7 +180,7 @@ export const seunghwanConfig: CharacterConfig = {
     while (cage.hits < dueHits && !char.isDead && !cage.target.isDead) {
       cage.hits += 1;
       ctx.createExplosion(cage.target.x, cage.target.y, CAGE_COLOR, 12);
-      ctx.dealDamage(char, cage.target, SKILL_CONSTANTS.DAMAGE_PER_HIT, { kind: 'impact', text: '🥊 철장 난타' });
+      ctx.dealDamage(char, cage.target, SKILL_CONSTANTS.DAMAGE_PER_HIT, { kind: DAMAGE_SOURCES.cage.kind, text: '🥊 철장 난타' });
     }
 
     if (cage.target.isDead || char.skillDurationLeft <= SKILL_CONSTANTS.TIMER_PRECISION) release(char);

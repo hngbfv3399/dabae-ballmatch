@@ -1,3 +1,4 @@
+import type { DamageSource } from '../damageMatchups';
 import type { CharacterConfig, CharacterState } from '../character.interface';
 import { isEnemy } from '../targeting';
 
@@ -15,6 +16,10 @@ interface YunjiState extends CharacterState {
 // #endregion TYPES
 
 // #region CONSTANTS
+const DAMAGE_SOURCES = {
+  marks: { label: '초승달 참수 · 검흔 폭발', kind: 'melee' },
+} as const satisfies Record<string, DamageSource>;
+
 const SKILL_CONSTANTS = {
   DAMAGE_TAKEN_PERCENT: { melee: 90, projectile: 105, precision: 105, impact: 95, area: 100, disruption: 115, attrition: 105 },
   MAX_HP: 135,
@@ -35,6 +40,7 @@ const SKILL_CONSTANTS = {
 export const yunjiConfig: CharacterConfig = {
   // #region CONFIG
   id: 'yunji',
+  damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '윤지',
   color: '#f58f9c',
@@ -71,7 +77,7 @@ export const yunjiConfig: CharacterConfig = {
     for (const mark of marks?.values() ?? []) {
       if (!isEnemy(char, mark.target)) continue;
       ctx.createExplosion(mark.target.x, mark.target.y, char.color, 18);
-      ctx.dealDamage(char, mark.target, mark.stacks * SKILL_CONSTANTS.DAMAGE_PER_STACK, { kind: 'melee', text: '🌙 검흔 폭발' });
+      ctx.dealDamage(char, mark.target, mark.stacks * SKILL_CONSTANTS.DAMAGE_PER_STACK, { kind: DAMAGE_SOURCES.marks.kind, text: '🌙 검흔 폭발' });
     }
   },
   getMovementMultiplier(source: YunjiState, target) {

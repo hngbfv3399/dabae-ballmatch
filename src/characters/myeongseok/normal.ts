@@ -1,3 +1,4 @@
+import type { DamageSource } from '../damageMatchups';
 import type { CharacterConfig, CharacterState } from '../character.interface';
 import { firstProjectileTarget } from '../targeting';
 
@@ -35,6 +36,11 @@ interface BasicBowlingBall {
 // ═══════════════════════════════════════════
 // #region CONSTANTS
 // ═══════════════════════════════════════════
+const DAMAGE_SOURCES = {
+  basicBall: { label: '기본 공격 · 볼링공', kind: 'projectile' },
+  strike: { label: '퍼펙트 스트라이크', kind: 'projectile' },
+} as const satisfies Record<string, DamageSource>;
+
 const SKILL_CONSTANTS = {
   DAMAGE_TAKEN_PERCENT: { melee: 90, projectile: 90, precision: 105, impact: 90, area: 105, disruption: 115, attrition: 110 },
   COOLDOWN: 5,
@@ -54,6 +60,7 @@ const SKILL_CONSTANTS = {
 // ═══════════════════════════════════════════
 export const myeongseokConfig: CharacterConfig = {
   id: 'myeongseok',
+  damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '명석',
   maxHp: 145,
@@ -126,7 +133,7 @@ export const myeongseokConfig: CharacterConfig = {
       const distance = Math.min(ball.remainingDistance, SKILL_CONSTANTS.BASIC_BALL_SPEED * dt);
       const target = firstProjectileTarget(char, ball, ball.radius, distance, ctx.characters);
       if (target) {
-        ctx.dealDamage(char, target, ball.damage, { kind: 'projectile', text: '🎳 볼링공' });
+        ctx.dealDamage(char, target, ball.damage, { kind: DAMAGE_SOURCES.basicBall.kind, text: '🎳 볼링공' });
         ctx.createExplosion(target.x, target.y, char.color, 8);
         return false;
       }
@@ -215,7 +222,7 @@ export const myeongseokConfig: CharacterConfig = {
           }
 
           // Damage application & knockback
-          ctx.dealDamage(char, enemy, ball.damage, { kind: 'projectile', text: '🎳 STRIKE!' });
+          ctx.dealDamage(char, enemy, ball.damage, { kind: DAMAGE_SOURCES.strike.kind, text: '🎳 STRIKE!' });
           
           enemy.vx += nx * 4.5;
           enemy.vy += ny * 4.5;

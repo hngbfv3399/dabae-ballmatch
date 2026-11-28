@@ -3,7 +3,7 @@ import type {
   CharacterState,
   CharacterBehaviorContext,
 } from "../characters/character.interface";
-import { getDamageTakenPercent } from "../characters/damageMatchups";
+import { DEFAULT_BASIC_DAMAGE_KIND, getDamageTakenPercent } from "../characters/damageMatchups";
 import type { DamageEvent } from "../characters/damageMatchups";
 import { DUEL_FRAME_RATE, encodeDuelFrame } from "./duelPlayback";
 import type { DuelFrame, FloatingText, Particle } from "./duelPlayback";
@@ -1111,7 +1111,7 @@ export class GameLounge {
     attacker: CharacterState,
     target: CharacterState,
     amount: number,
-    { kind, text: customText }: DamageEvent = { kind: "melee" },
+    { kind, text: customText }: DamageEvent = { kind: DEFAULT_BASIC_DAMAGE_KIND },
   ) {
     if (target.isDead) return false;
 

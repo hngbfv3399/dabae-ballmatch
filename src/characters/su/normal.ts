@@ -1,3 +1,4 @@
+import type { DamageSource } from '../damageMatchups';
 import type { CharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
 
 // ═══════════════════════════════════════════
@@ -17,6 +18,11 @@ interface LaserTrail {
 // ═══════════════════════════════════════════
 // #region CONSTANTS
 // ═══════════════════════════════════════════
+const DAMAGE_SOURCES = {
+  bodyShot: { label: '정밀 저격 · 다리 및 몸통', kind: 'precision' },
+  headshot: { label: '정밀 저격 · 헤드샷', kind: 'fixedHp' },
+} as const satisfies Record<string, DamageSource>;
+
 const SKILL_CONSTANTS = {
   DAMAGE_TAKEN_PERCENT: { melee: 115, projectile: 90, precision: 95, impact: 110, area: 110, disruption: 105, attrition: 100 },
   COOLDOWN: 6,
@@ -86,6 +92,7 @@ function playHeadshotSound() {
 // ═══════════════════════════════════════════
 export const suConfig: CharacterConfig = {
   id: 'su',
+  damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '수',
   maxHp: 140,
@@ -153,7 +160,7 @@ export const suConfig: CharacterConfig = {
       } else {
         ctx.logMessage?.(`🔫 [저격 시전] 수 ➡️ ${target.name} | 판정: ${hitPartText} (피해량: ${damage})`, 'skill');
       }
-      ctx.dealDamage(char, target, damage, { kind: isHeadshot ? 'fixedHp' : 'precision', text: hitPartText });
+      ctx.dealDamage(char, target, damage, { kind: isHeadshot ? DAMAGE_SOURCES.headshot.kind : DAMAGE_SOURCES.bodyShot.kind, text: hitPartText });
 
       // Laser trail
       const activeTrails = (char as any).activeTrails || [];

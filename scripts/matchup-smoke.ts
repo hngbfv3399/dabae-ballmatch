@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { availableCharacters, createCharacterState } from '../src/characterManager.ts';
 import type { CharacterConfig } from '../src/characters/character.interface.ts';
-import { getDamageTakenPercent, MATCHUP_DAMAGE_LABELS } from '../src/characters/damageMatchups.ts';
+import { DAMAGE_SOURCE_LABELS, getDamageTakenPercent, MATCHUP_DAMAGE_LABELS } from '../src/characters/damageMatchups.ts';
 import type { MatchupDamageKind } from '../src/characters/damageMatchups.ts';
 import { encodeDuelFrame, restoreDuelReferences } from '../src/maingame/duelPlayback.ts';
 import type { DuelFrame } from '../src/maingame/duelPlayback.ts';
@@ -28,6 +28,9 @@ function config(id: string) {
 }
 
 for (const defender of availableCharacters) {
+  assert.ok(defender.damageSources?.length, `${defender.name} damage source display`);
+  assert.ok(defender.damageSources.every(({ label, kind }) => label && DAMAGE_SOURCE_LABELS[kind]), defender.name);
+  assert.equal(createCharacterState(defender, 0, 2, arenaSize.width, arenaSize.height).damageSources, undefined);
   const percentages = kinds.map((kind) => defender.damageTakenPercent?.[kind]);
   assert.ok(percentages.every((percent) => typeof percent === 'number' && percent >= 85 && percent <= 115), defender.name);
   assert.ok(matchupGuide.includes(`| ${defender.name} | ${percentages.map((percent) => `${percent}%`).join(' | ')} |`));

@@ -2031,3 +2031,34 @@ body {
 .stats-reset-btn:hover:not(:disabled) { background: rgba(197, 27, 61, 0.85); }
 .stats-reset-btn:disabled { cursor: wait; opacity: 0.68; }
 @media (max-width: 620px) { .stats-reset-zone { align-items: stretch; flex-direction: column; } .stats-reset-btn { width: 100%; } }
+
+.detail-damage-heading {
+  margin: 0 0 0.45rem;
+  font-size: 1rem;
+}
+
+.detail-damage-sources {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.4rem 0.8rem;
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.025);
+  font-size: 0.85rem;
+}
+
+.detail-damage-sources dt {
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.detail-damage-sources dd {
+  margin: 0;
+  color: #a8ddff;
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+}

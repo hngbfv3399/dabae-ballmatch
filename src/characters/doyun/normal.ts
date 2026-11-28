@@ -1,8 +1,13 @@
+import type { DamageSource } from '../damageMatchups';
 import type { CharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
 
 // ═══════════════════════════════════════════
 // #region CONSTANTS
 // ═══════════════════════════════════════════
+const DAMAGE_SOURCES = {
+  slam: { label: '불꽃 덩크슛 슬램', kind: 'impact' },
+} as const satisfies Record<string, DamageSource>;
+
 const SKILL_CONSTANTS = {
   DAMAGE_TAKEN_PERCENT: { melee: 90, projectile: 95, precision: 110, impact: 90, area: 100, disruption: 110, attrition: 110 },
   COOLDOWN: 5,
@@ -19,6 +24,7 @@ const SKILL_CONSTANTS = {
 // ═══════════════════════════════════════════
 export const doyunConfig: CharacterConfig = {
   id: 'doyun',
+  damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '도윤',
   maxHp: 150,
@@ -244,7 +250,7 @@ function executeDunkSlam(char: CharacterState, target: CharacterState | undefine
     const dist = Math.hypot(enemy.x - slamX, enemy.y - slamY);
     if (dist <= SKILL_CONSTANTS.SPLASH_RADIUS) {
       const damage = Math.round(char.attackPower * SKILL_CONSTANTS.DMG_MULTIPLIER) + SKILL_CONSTANTS.DMG_BASE;
-      ctx.dealDamage(char, enemy, damage, { kind: 'impact', text: 'DUNK SLAM!' });
+      ctx.dealDamage(char, enemy, damage, { kind: DAMAGE_SOURCES.slam.kind, text: 'DUNK SLAM!' });
       hitEnemy = true;
 
       // Strong knockback

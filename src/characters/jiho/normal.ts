@@ -1,8 +1,16 @@
+import type { DamageSource } from '../damageMatchups';
 import type { CharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
 
 // ═══════════════════════════════════════════
 // #region CONSTANTS
 // ═══════════════════════════════════════════
+const DAMAGE_SOURCES = {
+  crash: { label: '런타임 에러 · 본타', kind: 'disruption' },
+  crashSplash: { label: '런타임 에러 · 주변 피해', kind: 'area' },
+  compile: { label: '컴파일 성공 · 폭발', kind: 'area' },
+  failure: { label: '컴파일 실패', kind: 'self' },
+} as const satisfies Record<string, DamageSource>;
+
 const SKILL_CONSTANTS = {
   DAMAGE_TAKEN_PERCENT: { melee: 110, projectile: 100, precision: 105, impact: 105, area: 100, disruption: 90, attrition: 95 },
   COOLDOWN: 5,
@@ -32,6 +40,7 @@ const SKILL_CONSTANTS = {
 // ═══════════════════════════════════════════
 export const jihoConfig: CharacterConfig = {
   id: 'jiho',
+  damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '지호',
   maxHp: 160,
@@ -69,7 +78,7 @@ export const jihoConfig: CharacterConfig = {
       if (Math.random() < SKILL_CONSTANTS.CRASH_CHANCE) {
         console.log(`💥 [디버프 격발] 지호 -> ${opponent.name} | [런타임 에러] 연쇄 충돌 발생!`);
         ctx.logMessage?.(`💥 [런타임 에러 격발] 지호 ➡️ ${opponent.name} | 연쇄 런타임 에러 (${SKILL_CONSTANTS.CRASH_DMG} 피해, ${SKILL_CONSTANTS.CRASH_STUN_DURATION}초 기절)`, 'damage');
-        ctx.dealDamage(char, opponent, SKILL_CONSTANTS.CRASH_DMG, { kind: 'disruption', text: '💻 CRASH & STUN!' });
+        ctx.dealDamage(char, opponent, SKILL_CONSTANTS.CRASH_DMG, { kind: DAMAGE_SOURCES.crash.kind, text: '💻 CRASH & STUN!' });
         ctx.applyStun(char, opponent, SKILL_CONSTANTS.CRASH_STUN_DURATION);
         ctx.createExplosion(opponent.x, opponent.y, '#ff3366', 15);
 
@@ -78,7 +87,7 @@ export const jihoConfig: CharacterConfig = {
           if (enemy.isDead || enemy.id === char.id || enemy.id === opponent.id) return;
           const dist = Math.hypot(enemy.x - opponent.x, enemy.y - opponent.y);
           if (dist <= SKILL_CONSTANTS.CRASH_SPLASH_RADIUS) {
-            ctx.dealDamage(char, enemy, SKILL_CONSTANTS.CRASH_SPLASH_DMG, { kind: 'area', text: '⚡ AOE ERROR!' });
+            ctx.dealDamage(char, enemy, SKILL_CONSTANTS.CRASH_SPLASH_DMG, { kind: DAMAGE_SOURCES.crashSplash.kind, text: '⚡ AOE ERROR!' });
             ctx.createExplosion(enemy.x, enemy.y, '#ff3366', 6);
             
             // Knockback
@@ -168,7 +177,7 @@ export const jihoConfig: CharacterConfig = {
             if (enemy.isDead || enemy.id === char.id) return;
             const dist = Math.hypot(enemy.x - char.x, enemy.y - char.y);
             if (dist <= SKILL_CONSTANTS.COMPILE_SUCCESS_SPLASH_RADIUS) {
-              ctx.dealDamage(char, enemy, SKILL_CONSTANTS.COMPILE_SUCCESS_SPLASH_DMG, { kind: 'area', text: '💻 SYSTEM BLAST!' });
+              ctx.dealDamage(char, enemy, SKILL_CONSTANTS.COMPILE_SUCCESS_SPLASH_DMG, { kind: DAMAGE_SOURCES.compile.kind, text: '💻 SYSTEM BLAST!' });
               ctx.createExplosion(enemy.x, enemy.y, '#00ffcc', 8);
               
               // Knockback
@@ -219,7 +228,7 @@ export const jihoConfig: CharacterConfig = {
           char.vy = 0;
 
           const selfDamage = Math.round(char.attackPower * SKILL_CONSTANTS.COMPILE_FAIL_SELF_DMG_MULTIPLIER);
-          ctx.dealDamage(char, char, selfDamage, { kind: 'self', text: 'RUNTIME ERROR!' });
+          ctx.dealDamage(char, char, selfDamage, { kind: DAMAGE_SOURCES.failure.kind, text: 'RUNTIME ERROR!' });
         }
       }
       return;

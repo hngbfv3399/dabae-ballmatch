@@ -1,3 +1,4 @@
+import type { DamageSource } from '../damageMatchups';
 import type { CharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
 
 // ═══════════════════════════════════════════
@@ -11,6 +12,10 @@ interface SeyeonState extends CharacterState {
 
 // ═══════════════════════════════════════════
 // #region CONSTANTS
+const DAMAGE_SOURCES = {
+  dance: { label: '유혹의 댄스 · 지속 피해', kind: 'attrition' },
+} as const satisfies Record<string, DamageSource>;
+
 const SKILL_CONSTANTS = {
   DAMAGE_TAKEN_PERCENT: { melee: 100, projectile: 110, precision: 110, impact: 105, area: 105, disruption: 85, attrition: 90 },
 };
@@ -20,6 +25,7 @@ const SKILL_CONSTANTS = {
 // ═══════════════════════════════════════════
 export const seyeonConfig: CharacterConfig = {
   id: 'seyeon',
+  damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '세연',
   maxHp: 130,
@@ -108,7 +114,7 @@ export const seyeonConfig: CharacterConfig = {
 
           // C. DOT Damage (8 damage tick -> amplifies to 12 via onTakeDamage)
           if (dealTick) {
-            ctx.dealDamage(char, enemy, 8, { kind: 'attrition', text: '💖 LOVE TICK' });
+            ctx.dealDamage(char, enemy, 8, { kind: DAMAGE_SOURCES.dance.kind, text: '💖 LOVE TICK' });
             ctx.createExplosion(enemy.x, enemy.y, '#ff66b2', 4);
           }
 

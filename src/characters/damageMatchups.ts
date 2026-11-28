@@ -12,6 +12,22 @@ export type MatchupDamageKind = keyof typeof MATCHUP_DAMAGE_LABELS;
 export type DamageKind = MatchupDamageKind | 'fixedHp' | 'reflection' | 'self' | 'gossip';
 export type DamageTakenPercent = Partial<Record<MatchupDamageKind, number>>;
 
+export const DEFAULT_BASIC_DAMAGE_KIND = 'melee';
+
+export interface DamageSource {
+  label: string;
+  kind: DamageKind | 'none';
+}
+
+export const DAMAGE_SOURCE_LABELS = {
+  ...MATCHUP_DAMAGE_LABELS,
+  fixedHp: '체력 비례',
+  reflection: '피해 반사',
+  self: '자해',
+  gossip: '순수도 비례',
+  none: '피해 없음',
+} satisfies Record<DamageSource['kind'], string>;
+
 export interface DamageEvent {
   kind: DamageKind;
   text?: string;

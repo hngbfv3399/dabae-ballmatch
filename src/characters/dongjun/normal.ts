@@ -1,3 +1,4 @@
+import type { DamageSource } from '../damageMatchups';
 import type { CharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
 
 // ═══════════════════════════════════════════
@@ -14,6 +15,10 @@ interface DongjunState extends CharacterState {
 // #region CONSTANTS
 // ═══════════════════════════════════════════
 const RANK_NAMES = ['훈련병', '이병', '일병', '상병', '병장', '전역'];
+
+const DAMAGE_SOURCES = {
+  discharge: { label: '전역 축하포', kind: 'area' },
+} as const satisfies Record<string, DamageSource>;
 
 const SKILL_CONSTANTS = {
   DAMAGE_TAKEN_PERCENT: { melee: 95, projectile: 100, precision: 105, impact: 105, area: 90, disruption: 95, attrition: 105 },
@@ -35,6 +40,7 @@ const SKILL_CONSTANTS = {
 // ═══════════════════════════════════════════
 export const dongjunConfig: CharacterConfig = {
   id: 'dongjun',
+  damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '동준',
   maxHp: 150, // Fixed max HP
@@ -219,7 +225,7 @@ function promoteDongjun(char: DongjunState, ctx: CharacterBehaviorContext) {
       if (!other.isDead && other.id !== char.id) {
         const dist = Math.hypot(other.x - char.x, other.y - char.y);
         if (dist <= SKILL_CONSTANTS.DISCHARGE_AOE_RADIUS) {
-          ctx.dealDamage(char, other, SKILL_CONSTANTS.DISCHARGE_AOE_DMG, { kind: 'area', text: '🎖️ 전역 축하포' });
+          ctx.dealDamage(char, other, SKILL_CONSTANTS.DISCHARGE_AOE_DMG, { kind: DAMAGE_SOURCES.discharge.kind, text: '🎖️ 전역 축하포' });
           ctx.createExplosion(other.x, other.y, '#ffea00', 12);
           
           const angle = Math.atan2(other.y - char.y, other.x - char.x);

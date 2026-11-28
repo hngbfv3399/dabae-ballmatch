@@ -1,3 +1,4 @@
+import type { DamageSource } from '../damageMatchups';
 import { limitMinSpeed } from '../../maingame/physics';
 import type { CharacterBehaviorContext, CharacterConfig, CharacterState } from '../character.interface';
 import { isEnemy } from '../targeting';
@@ -21,6 +22,10 @@ interface YojiState extends CharacterState {
 // #endregion TYPES
 
 // #region CONSTANTS
+const DAMAGE_SOURCES = {
+  gossip: { label: '개쓰레기발언 · 내상', kind: 'gossip' },
+} as const satisfies Record<string, DamageSource>;
+
 const SKILL_CONSTANTS = {
   DAMAGE_TAKEN_PERCENT: { melee: 95, projectile: 110, precision: 110, impact: 110, area: 105, disruption: 90, attrition: 95 },
   MAX_HP: 145,
@@ -117,6 +122,7 @@ function sendAway(char: CharacterState, target: CharacterState, ctx: CharacterBe
 export const yojiConfig: CharacterConfig = {
   // #region CONFIG
   id: 'yoji',
+  damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '요지',
   color: GOSSIP_COLOR,
@@ -156,7 +162,7 @@ export const yojiConfig: CharacterConfig = {
     while (hold.ticks < dueTicks && !char.isDead && !target.isDead) {
       hold.ticks++;
       const tickTime = hold.ticks * SKILL_CONSTANTS.TICK_SECONDS;
-      if (hold.damagePerTick > 0 && ctx.dealDamage(char, target, hold.damagePerTick, { kind: 'gossip', text: '내상' })) {
+      if (hold.damagePerTick > 0 && ctx.dealDamage(char, target, hold.damagePerTick, { kind: DAMAGE_SOURCES.gossip.kind, text: '내상' })) {
         ctx.createExplosion(target.x, target.y, GOSSIP_COLOR, 9);
       }
       if (char.isDead || target.isDead) {

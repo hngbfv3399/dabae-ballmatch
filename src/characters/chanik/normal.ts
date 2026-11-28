@@ -1,3 +1,4 @@
+import type { DamageSource } from '../damageMatchups';
 import type { CharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
 
 // ═══════════════════════════════════════════
@@ -25,6 +26,10 @@ interface ArtilleryStrike {
 // ═══════════════════════════════════════════
 // #region CONSTANTS — balance tuning values
 // ═══════════════════════════════════════════
+const DAMAGE_SOURCES = {
+  bombardment: { label: '포격 지원 요청', kind: 'area' },
+} as const satisfies Record<string, DamageSource>;
+
 const SKILL_CONSTANTS = {
   DAMAGE_TAKEN_PERCENT: { melee: 110, projectile: 100, precision: 110, impact: 105, area: 90, disruption: 110, attrition: 95 },
   WARNING_DURATION: 1.5,
@@ -37,6 +42,7 @@ const SKILL_CONSTANTS = {
 // ═══════════════════════════════════════════
 export const chanikConfig: CharacterConfig = {
   id: 'chanik',
+  damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '찬익',
   maxHp: 170,
@@ -177,7 +183,7 @@ export const chanikConfig: CharacterConfig = {
           if (enemy.isDead || enemy.id === char.id) return;
           const dist = Math.hypot(enemy.x - proj.targetX, enemy.y - proj.targetY);
           if (dist <= targetRadius) {
-            ctx.dealDamage(char, enemy, 10, { kind: 'area', text: '💥 BOMBARD!' });
+            ctx.dealDamage(char, enemy, 10, { kind: DAMAGE_SOURCES.bombardment.kind, text: '💥 BOMBARD!' });
             
             // Strong explosion knockback
             const kAngle = Math.atan2(enemy.y - proj.targetY, enemy.x - proj.targetX);
