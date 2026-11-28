@@ -4,6 +4,7 @@ import type { CharacterConfig, CharacterState, CharacterBehaviorContext } from '
 // #region CONSTANTS
 // ═══════════════════════════════════════════
 const SKILL_CONSTANTS = {
+  DAMAGE_TAKEN_PERCENT: { melee: 90, projectile: 95, precision: 110, impact: 90, area: 100, disruption: 110, attrition: 110 },
   COOLDOWN: 5,
   SPLASH_RADIUS: 100,
   DMG_MULTIPLIER: 2.2,
@@ -18,6 +19,7 @@ const SKILL_CONSTANTS = {
 // ═══════════════════════════════════════════
 export const doyunConfig: CharacterConfig = {
   id: 'doyun',
+  damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '도윤',
   maxHp: 150,
   speed: 1.2,
@@ -242,7 +244,7 @@ function executeDunkSlam(char: CharacterState, target: CharacterState | undefine
     const dist = Math.hypot(enemy.x - slamX, enemy.y - slamY);
     if (dist <= SKILL_CONSTANTS.SPLASH_RADIUS) {
       const damage = Math.round(char.attackPower * SKILL_CONSTANTS.DMG_MULTIPLIER) + SKILL_CONSTANTS.DMG_BASE;
-      ctx.dealDamage(char, enemy, damage, 'DUNK SLAM!');
+      ctx.dealDamage(char, enemy, damage, { kind: 'impact', text: 'DUNK SLAM!' });
       hitEnemy = true;
 
       // Strong knockback

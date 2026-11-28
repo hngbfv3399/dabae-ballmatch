@@ -6,6 +6,8 @@ import {
   createCharacterState,
 } from "./characterManager";
 import type { CharacterState } from "./characters/character.interface";
+import { getDamageTakenPercent, MATCHUP_DAMAGE_LABELS } from "./characters/damageMatchups";
+import type { MatchupDamageKind } from "./characters/damageMatchups";
 import {
   defaultArena,
   getArenaForMatch,
@@ -1662,6 +1664,20 @@ function openCharacterDetail(charId: string) {
   // 상세 설명 주입
   const descEl = document.getElementById("detail-char-desc");
   if (descEl) descEl.textContent = char.detailedDescription;
+
+  const damageKinds = Object.keys(MATCHUP_DAMAGE_LABELS) as MatchupDamageKind[];
+  const resistances: string[] = [];
+  const weaknesses: string[] = [];
+  for (const kind of damageKinds) {
+    const percent = getDamageTakenPercent(char.damageTakenPercent, kind);
+    const label = `${MATCHUP_DAMAGE_LABELS[kind]} ${percent}%`;
+    if (percent < 100) resistances.push(label);
+    if (percent > 100) weaknesses.push(label);
+  }
+  const resistanceEl = document.getElementById("detail-matchup-resistances");
+  if (resistanceEl) resistanceEl.textContent = `저항 · ${resistances.join(" · ")}`;
+  const weaknessEl = document.getElementById("detail-matchup-weaknesses");
+  if (weaknessEl) weaknessEl.textContent = `약점 · ${weaknesses.join(" · ")}`;
 
   // 스탯 게이지 채우기
   const hpPercent = Math.min(100, (char.maxHp / 200) * 100);

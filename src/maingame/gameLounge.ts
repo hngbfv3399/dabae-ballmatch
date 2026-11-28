@@ -3,6 +3,8 @@ import type {
   CharacterState,
   CharacterBehaviorContext,
 } from "../characters/character.interface";
+import { getDamageTakenPercent } from "../characters/damageMatchups";
+import type { DamageEvent } from "../characters/damageMatchups";
 import { DUEL_FRAME_RATE, encodeDuelFrame } from "./duelPlayback";
 import type { DuelFrame, FloatingText, Particle } from "./duelPlayback";
 import { checkWallCollision, resolveCollision, limitMinSpeed } from "./physics";
@@ -146,9 +148,9 @@ export class GameLounge {
         attacker: CharacterState,
         target: CharacterState,
         amount: number,
-        customText?: string,
+        event: DamageEvent,
       ) => {
-        return this.dealDamage(attacker, target, amount, customText);
+        return this.dealDamage(attacker, target, amount, event);
       },
       applyStun: (source, target, duration, isReflected = false) => {
         if (!isReflected && target.onReceiveCrowdControl?.(target, source, 'stun', duration, this.getBehaviorContext())) return false;
@@ -201,6 +203,7 @@ export class GameLounge {
       },
       arenaWidth: this.canvas.width,
       arenaHeight: this.canvas.height,
+      isGameOver: this.isGameOver,
       arenaEffects: this.arenaEffects,
       logMessage: (msg: string, type: string) => {
         this.onLogMessage?.(msg, type);
@@ -1001,7 +1004,7 @@ export class GameLounge {
 
           // 충돌 시 양측 스킬 게이지 충전 보너스 (+5)
           if (
-            !c1.skillActive &&
+            !c1.skillActive && c1.skillChargeFromCombat !== false &&
             (!c1.isStunned || c1.canUseSkillWhileCc) &&
             !c1.isTyping && !c1.restrainedBy
           ) {
@@ -1012,7 +1015,7 @@ export class GameLounge {
             c1.skillGauge = Math.min(100, c1.skillGauge + 5 * mult);
           }
           if (
-            !c2.skillActive &&
+            !c2.skillActive && c2.skillChargeFromCombat !== false &&
             (!c2.isStunned || c2.canUseSkillWhileCc) &&
             !c2.isTyping && !c2.restrainedBy
           ) {
@@ -1072,7 +1075,7 @@ export class GameLounge {
       this.renderBasicAttackImpact(attacker, target);
     }
 
-    if (!attacker.skillActive) {
+    if (!attacker.skillActive && attacker.skillChargeFromCombat !== false) {
       attacker.skillGauge = Math.min(100, attacker.skillGauge + 10);
     }
   }
@@ -1108,7 +1111,7 @@ export class GameLounge {
     attacker: CharacterState,
     target: CharacterState,
     amount: number,
-    customText?: string,
+    { kind, text: customText }: DamageEvent = { kind: "melee" },
   ) {
     if (target.isDead) return false;
 
@@ -1149,6 +1152,10 @@ export class GameLounge {
       );
     }
 
+    // Apply the defender's matchup once, before shields and damage reactions.
+    const matchupPercent = attacker === target ? 100 : getDamageTakenPercent(target.damageTakenPercent, kind);
+    if (matchupPercent !== 100) finalDamage = Math.round(finalDamage * matchupPercent) / 100;
+
     // 2. Invoke the incoming damage protection and passive hook.
     if (target.onTakeDamage) {
       const result = target.onTakeDamage(
@@ -1174,7 +1181,7 @@ export class GameLounge {
     if (dmgAttacker && dmgAttacker.totalDamageDealt !== undefined) {
       dmgAttacker.totalDamageDealt += statDamage;
     }
-    if (customText === '🪞 허식 반사') {
+    if (kind === "reflection") {
       attacker.reflectedDamage = (attacker.reflectedDamage ?? 0) + statDamage;
     }
     if (target && target.totalDamageTaken !== undefined) {
@@ -1182,6 +1189,9 @@ export class GameLounge {
     }
 
     target.hp -= finalDamage;
+    const shownDamage = Number(finalDamage.toFixed(2));
+    const shownHp = Number(target.hp.toFixed(2));
+    const matchupText = matchupPercent === 100 ? "" : ` · 상성 ${matchupPercent}%`;
 
     // 상세 전투 로그 콘솔 출력
     if (customText) {
@@ -1194,14 +1204,14 @@ export class GameLounge {
       );
     }
     this.onLogMessage?.(
-      `⚔️ [${customText || "기본공격"}] ${attacker.name} ➡️ ${target.name} | ${finalDamage} 피해 (HP: ${target.hp}/${target.maxHp})`,
+      `⚔️ [${customText || "기본공격"}] ${attacker.name} ➡️ ${target.name} | ${shownDamage} 피해${matchupText} (HP: ${shownHp}/${target.maxHp})`,
       "damage",
     );
 
     this.floatingTexts.push({
       x: target.x + (Math.random() - 0.5) * 20,
       y: target.y - 20,
-      text: customText ? `${customText} -${finalDamage}` : `-${finalDamage}`,
+      text: customText ? `${customText} -${shownDamage}` : `-${shownDamage}`,
       color: customText ? "#ffcc00" : "#ff3366",
       life: 1.0,
     });
@@ -1211,7 +1221,7 @@ export class GameLounge {
     target.vy += Math.sin(angle) * 1.5;
     limitMinSpeed(target);
 
-    if (target.hp <= 0) {
+    if (target.hp <= 1e-8) {
       target.hp = 0;
       target.isDead = true;
       target.restrainedBy = undefined;

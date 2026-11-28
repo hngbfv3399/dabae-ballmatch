@@ -14,6 +14,7 @@ interface JiwooState extends CharacterState {
 // #region CONSTANTS
 // ═══════════════════════════════════════════
 const SKILL_CONSTANTS = {
+  DAMAGE_TAKEN_PERCENT: { melee: 105, projectile: 95, precision: 95, impact: 110, area: 105, disruption: 90, attrition: 110 },
   COOLDOWN: 8,
   VANITY_DURATION: 6,
   REFLECT_DAMAGE_RATIO: 1,
@@ -38,6 +39,7 @@ function clearDebuffs(char: CharacterState): void {
 // #region CONFIG
 // ═══════════════════════════════════════════
 export const jiwooConfig: CharacterConfig = {
+  damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   id: 'jiwoo', name: '지우', maxHp: 130, speed: 1.4, attackPower: 12, baseAttackRange: 48,
   skillName: '허식 (Vanity)',
   skillDescription: `패시브: 같은 적에게 기본 공격을 ${SKILL_CONSTANTS.REALITY_FRACTURE_MAX_STACKS}회 적중하면 현실 균열을 일으켜 ${SKILL_CONSTANTS.REALITY_FRACTURE_DAMAGE} 피해와 ${SKILL_CONSTANTS.REALITY_FRACTURE_CONFUSION_DURATION}초 혼란을 줍니다. 누적은 ${SKILL_CONSTANTS.REALITY_FRACTURE_DURATION}초 뒤 사라집니다. 액티브: ${SKILL_CONSTANTS.VANITY_DURATION}초간 지우의 허상이 남습니다. 적은 허상을 정상적으로 공격하지만 지우는 피해를 전부 무시하며, 허상이 받은 피해의 ${SKILL_CONSTANTS.REFLECT_DAMAGE_RATIO * 100}%를 공격자에게 즉시 되돌립니다.`,
@@ -103,7 +105,7 @@ export const jiwooConfig: CharacterConfig = {
 
     delete marks[target.id];
     target.statusIndicators = (target.statusIndicators ?? []).filter((effect) => !effect.label.startsWith('균열 '));
-    ctx.dealDamage(char, target, SKILL_CONSTANTS.REALITY_FRACTURE_DAMAGE, '◈ 현실 균열');
+    ctx.dealDamage(char, target, SKILL_CONSTANTS.REALITY_FRACTURE_DAMAGE, { kind: 'disruption', text: '◈ 현실 균열' });
     ctx.applyConfusion(char, target, SKILL_CONSTANTS.REALITY_FRACTURE_CONFUSION_DURATION, 0.2);
     ctx.createExplosion(target.x, target.y, char.color, 18);
     ctx.addFloatingText(target.x, target.y - 55, '◈ 현실 균열!', char.color, 1.1);
@@ -115,7 +117,7 @@ export const jiwooConfig: CharacterConfig = {
   // ═══════════════════════════════════════════
   onTakeDamage(target: CharacterState, attacker: CharacterState, damage: number, ctx: CharacterBehaviorContext) {
     if (target.skillActive) {
-      ctx.dealDamage(target, attacker, damage * SKILL_CONSTANTS.REFLECT_DAMAGE_RATIO, '🪞 허식 반사');
+      ctx.dealDamage(target, attacker, damage * SKILL_CONSTANTS.REFLECT_DAMAGE_RATIO, { kind: 'reflection', text: '🪞 허식 반사' });
       ctx.addFloatingText(attacker.x, attacker.y - 50, `🪞 ${Math.round(damage)} 반사!`, target.color, 1);
       return { finalDamage: damage, blocked: true };
     }

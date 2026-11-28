@@ -21,6 +21,7 @@ interface JujuState extends CharacterState {
 // #region CONSTANTS
 // ═══════════════════════════════════════════
 const SKILL_CONSTANTS = {
+  DAMAGE_TAKEN_PERCENT: { melee: 105, projectile: 100, precision: 110, impact: 95, area: 90, disruption: 90, attrition: 110 },
   BLACK_HOLE_DURATION: 3.0,
   BLACK_HOLE_RADIUS: 250,
   BLACK_HOLE_PULL_SPEED: 4.8,
@@ -63,6 +64,7 @@ function findSafestEscapePoint(target: CharacterState, enemies: CharacterState[]
 // ═══════════════════════════════════════════
 export const jujuConfig: CharacterConfig = {
   id: 'juju',
+  damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '주주',
   maxHp: 135,
   speed: 1.25,
@@ -178,7 +180,7 @@ export const jujuConfig: CharacterConfig = {
             const dist = Math.hypot(dx, dy);
 
             if (dist <= SKILL_CONSTANTS.BLACK_HOLE_RADIUS) {
-              ctx.dealDamage(js, enemy, SKILL_CONSTANTS.BLACK_HOLE_COLLAPSE_DAMAGE, '💥 SINGULARITY!');
+              ctx.dealDamage(js, enemy, SKILL_CONSTANTS.BLACK_HOLE_COLLAPSE_DAMAGE, { kind: 'area', text: '💥 SINGULARITY!' });
               
               // Knockback outwards (speed 28.5)
               const angle = Math.atan2(dy, dx);

@@ -1,3 +1,5 @@
+import type { DamageEvent, DamageTakenPercent } from './damageMatchups';
+
 export type CrowdControlType = 'stun' | 'confusion' | 'charm';
 
 export interface CharacterStatusEffect {
@@ -12,13 +14,14 @@ export interface CharacterBehaviorContext {
   characters: CharacterState[];
   createParticle: (x: number, y: number, color: string, size?: number, life?: number) => void;
   createExplosion: (x: number, y: number, color: string, count?: number) => void;
-  dealDamage: (attacker: CharacterState, target: CharacterState, amount: number, customText?: string) => boolean;
+  dealDamage: (attacker: CharacterState, target: CharacterState, amount: number, event: DamageEvent) => boolean;
   applyStun: (source: CharacterState, target: CharacterState, duration: number, isReflected?: boolean) => boolean;
   applyConfusion: (source: CharacterState, target: CharacterState, duration: number, rerollInterval: number, isReflected?: boolean) => boolean;
   applyCharm: (source: CharacterState, target: CharacterState, duration: number, isReflected?: boolean) => boolean;
   addFloatingText: (x: number, y: number, text: string, color: string, life?: number) => void;
   arenaWidth: number;
   arenaHeight: number;
+  isGameOver: boolean;
   arenaEffects: HTMLElement | null;
   logMessage?: (msg: string, type: string) => void;
 }
@@ -31,11 +34,13 @@ export interface CharacterConfig {
   maxHp: number;
   speed: number;          // 기본 속도 배율
   attackPower: number;    // 기본 공격력
+  damageTakenPercent?: DamageTakenPercent;
   baseAttackRange: number;// 기본 공격 사거리 (px)
   skillName: string;
   skillDescription: string;
   color: string;          // 렌더링 시 캐릭터 대표 색상
   skillChargeRate: number;// 초당 오르는 스킬 게이지 (기본 증가량)
+  skillChargeFromCombat?: boolean; // false면 기본 공격·충돌의 보너스 충전 제외
   canUseSkillWhileCc?: boolean; // 기절·혼란 중에도 스킬 게이지 충전 및 발동 허용
   tier?: 'S' | 'A' | 'B' | 'C' | 'D' | 'E' | 'F'; // 캐릭터 밸런스 등급
   role: 'Nuker' | 'Sniper' | 'Speedster' | 'Guardian' | 'Juggernaut' | 'Disabler' | 'Summoner' | 'Specialist' | 'Supporter'; // 캐릭터 역할군

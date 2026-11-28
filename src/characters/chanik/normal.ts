@@ -26,6 +26,7 @@ interface ArtilleryStrike {
 // #region CONSTANTS — balance tuning values
 // ═══════════════════════════════════════════
 const SKILL_CONSTANTS = {
+  DAMAGE_TAKEN_PERCENT: { melee: 110, projectile: 100, precision: 110, impact: 105, area: 90, disruption: 110, attrition: 95 },
   WARNING_DURATION: 1.5,
   BOMBARDMENT_DURATION: 4.8,
 };
@@ -36,6 +37,7 @@ const SKILL_CONSTANTS = {
 // ═══════════════════════════════════════════
 export const chanikConfig: CharacterConfig = {
   id: 'chanik',
+  damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '찬익',
   maxHp: 170,
   speed: 1.3,
@@ -175,7 +177,7 @@ export const chanikConfig: CharacterConfig = {
           if (enemy.isDead || enemy.id === char.id) return;
           const dist = Math.hypot(enemy.x - proj.targetX, enemy.y - proj.targetY);
           if (dist <= targetRadius) {
-            ctx.dealDamage(char, enemy, 10, '💥 BOMBARD!');
+            ctx.dealDamage(char, enemy, 10, { kind: 'area', text: '💥 BOMBARD!' });
             
             // Strong explosion knockback
             const kAngle = Math.atan2(enemy.y - proj.targetY, enemy.x - proj.targetX);

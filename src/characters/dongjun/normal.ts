@@ -16,6 +16,7 @@ interface DongjunState extends CharacterState {
 const RANK_NAMES = ['훈련병', '이병', '일병', '상병', '병장', '전역'];
 
 const SKILL_CONSTANTS = {
+  DAMAGE_TAKEN_PERCENT: { melee: 95, projectile: 100, precision: 105, impact: 105, area: 90, disruption: 95, attrition: 105 },
   PROMOTION_COOLDOWN: 5,        // Auto promotion roll every 5s
   DISCHARGE_CHANCE: 0.03,       // 3% chance to get discharged
   DISCHARGE_BUFF_DURATION: 8.0, // Discharged buff lasts 8 seconds
@@ -34,6 +35,7 @@ const SKILL_CONSTANTS = {
 // ═══════════════════════════════════════════
 export const dongjunConfig: CharacterConfig = {
   id: 'dongjun',
+  damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '동준',
   maxHp: 150, // Fixed max HP
   speed: 1.0, // Recruit base speed
@@ -217,7 +219,7 @@ function promoteDongjun(char: DongjunState, ctx: CharacterBehaviorContext) {
       if (!other.isDead && other.id !== char.id) {
         const dist = Math.hypot(other.x - char.x, other.y - char.y);
         if (dist <= SKILL_CONSTANTS.DISCHARGE_AOE_RADIUS) {
-          ctx.dealDamage(char, other, SKILL_CONSTANTS.DISCHARGE_AOE_DMG, '🎖️ 전역 축하포');
+          ctx.dealDamage(char, other, SKILL_CONSTANTS.DISCHARGE_AOE_DMG, { kind: 'area', text: '🎖️ 전역 축하포' });
           ctx.createExplosion(other.x, other.y, '#ffea00', 12);
           
           const angle = Math.atan2(other.y - char.y, other.x - char.x);

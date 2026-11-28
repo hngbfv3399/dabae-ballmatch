@@ -18,6 +18,7 @@ interface LaserTrail {
 // #region CONSTANTS
 // ═══════════════════════════════════════════
 const SKILL_CONSTANTS = {
+  DAMAGE_TAKEN_PERCENT: { melee: 115, projectile: 90, precision: 95, impact: 110, area: 110, disruption: 105, attrition: 100 },
   COOLDOWN: 6,
   INVISIBILITY_DURATION: 1.5,
   LEG_CHANCE: 0.30,        // 30% leg shot
@@ -85,6 +86,7 @@ function playHeadshotSound() {
 // ═══════════════════════════════════════════
 export const suConfig: CharacterConfig = {
   id: 'su',
+  damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '수',
   maxHp: 140,
   speed: 1.5,
@@ -125,6 +127,7 @@ export const suConfig: CharacterConfig = {
 
       // Body part roll: leg(30%), body(60%), head(10%)
       const roll = Math.random();
+      const isHeadshot = roll >= SKILL_CONSTANTS.LEG_CHANCE + SKILL_CONSTANTS.BODY_CHANCE;
       let damage = 0;
       let hitPartText = '';
       let particleColor = '#ff2d55';
@@ -132,7 +135,7 @@ export const suConfig: CharacterConfig = {
       if (roll < SKILL_CONSTANTS.LEG_CHANCE) {
         damage = SKILL_CONSTANTS.LEG_DMG;
         hitPartText = '🦵 다리 저격!';
-      } else if (roll < SKILL_CONSTANTS.LEG_CHANCE + SKILL_CONSTANTS.BODY_CHANCE) {
+      } else if (!isHeadshot) {
         damage = SKILL_CONSTANTS.BODY_DMG;
         hitPartText = '👕 바디 저격!';
       } else {
@@ -150,7 +153,7 @@ export const suConfig: CharacterConfig = {
       } else {
         ctx.logMessage?.(`🔫 [저격 시전] 수 ➡️ ${target.name} | 판정: ${hitPartText} (피해량: ${damage})`, 'skill');
       }
-      ctx.dealDamage(char, target, damage, hitPartText);
+      ctx.dealDamage(char, target, damage, { kind: isHeadshot ? 'fixedHp' : 'precision', text: hitPartText });
 
       // Laser trail
       const activeTrails = (char as any).activeTrails || [];

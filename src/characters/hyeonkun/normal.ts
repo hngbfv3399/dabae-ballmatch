@@ -24,6 +24,7 @@ interface HyeonkunState extends CharacterState {
 
 // #region CONSTANTS
 const SKILL_CONSTANTS = {
+  DAMAGE_TAKEN_PERCENT: { melee: 110, projectile: 90, precision: 90, impact: 110, area: 105, disruption: 95, attrition: 100 },
   MAX_HP: 135,
   SPEED: 1.25,
   ATTACK_POWER: 12,
@@ -74,6 +75,7 @@ function clearSmoke(char: HyeonkunState) {
 export const hyeonkunConfig: CharacterConfig = {
   // #region CONFIG
   id: 'hyeonkun',
+  damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '현쿤',
   color: '#78cbbb',
   role: 'Specialist',
@@ -117,7 +119,7 @@ export const hyeonkunConfig: CharacterConfig = {
         const critical = Math.random() < SKILL_CONSTANTS.CRIT_CHANCE;
         const damage = critical ? Math.round(char.attackPower * SKILL_CONSTANTS.CRIT_MULTIPLIER) : char.attackPower;
         ctx.createExplosion(target.x, target.y, '#becdce', 8);
-        ctx.dealDamage(char, target, damage, critical ? '✦ 재떨이 치명타' : '재떨이 투척');
+        ctx.dealDamage(char, target, damage, { kind: 'projectile', text: critical ? '✦ 재떨이 치명타' : '재떨이 투척' });
         return false;
       }
 

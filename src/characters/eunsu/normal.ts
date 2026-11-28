@@ -7,10 +7,17 @@ interface EunsuState extends CharacterState {
 // #endregion TYPES
 
 // ═══════════════════════════════════════════
+// #region CONSTANTS
+const SKILL_CONSTANTS = {
+  DAMAGE_TAKEN_PERCENT: { melee: 90, projectile: 110, precision: 95, impact: 105, area: 115, disruption: 100, attrition: 105 },
+};
+// #endregion CONSTANTS
+
 // #region CONFIG — character stats & metadata
 // ═══════════════════════════════════════════
 export const eunsuConfig: CharacterConfig = {
   id: 'eunsu',
+  damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '은수',
   maxHp: 130,
   speed: 1.3,
@@ -48,6 +55,7 @@ export const eunsuConfig: CharacterConfig = {
     
     const cloneState: CharacterState = {
       id: cloneId,
+      damageTakenPercent: char.damageTakenPercent,
       name: '은수 분신',
       maxHp: 60,
       hp: 60,
@@ -112,8 +120,8 @@ export const eunsuConfig: CharacterConfig = {
     if (Math.random() < 0.25) {
       ctx.applyStun(char, opponent, 0.8);
 
-      ctx.dealDamage(char, opponent, 6, '🥊 팡!');
-      ctx.dealDamage(char, opponent, 6, '🥊 팡!');
+      ctx.dealDamage(char, opponent, 6, { kind: 'melee', text: '🥊 팡!' });
+      ctx.dealDamage(char, opponent, 6, { kind: 'melee', text: '🥊 팡!' });
 
       ctx.addFloatingText(opponent.x, opponent.y - 50, '🥊 팡! 팡! (기절)', '#ff007f', 1.6);
       ctx.createExplosion((char.x + opponent.x) / 2, (char.y + opponent.y) / 2, '#ff007f', 15);

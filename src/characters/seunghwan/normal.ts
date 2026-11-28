@@ -28,6 +28,7 @@ interface SeunghwanState extends CharacterState {
 
 // #region CONSTANTS
 const SKILL_CONSTANTS = {
+  DAMAGE_TAKEN_PERCENT: { melee: 90, projectile: 105, precision: 110, impact: 95, area: 105, disruption: 105, attrition: 110 },
   MAX_HP: 155,
   SPEED: 1.22,
   ATTACK_POWER: 14,
@@ -120,6 +121,7 @@ function release(char: SeunghwanState) {
 export const seunghwanConfig: CharacterConfig = {
   // #region CONFIG
   id: 'seunghwan',
+  damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '승환',
   color: '#fb955f',
   role: 'Disabler',
@@ -172,7 +174,7 @@ export const seunghwanConfig: CharacterConfig = {
     while (cage.hits < dueHits && !char.isDead && !cage.target.isDead) {
       cage.hits += 1;
       ctx.createExplosion(cage.target.x, cage.target.y, CAGE_COLOR, 12);
-      ctx.dealDamage(char, cage.target, SKILL_CONSTANTS.DAMAGE_PER_HIT, '🥊 철장 난타');
+      ctx.dealDamage(char, cage.target, SKILL_CONSTANTS.DAMAGE_PER_HIT, { kind: 'impact', text: '🥊 철장 난타' });
     }
 
     if (cage.target.isDead || char.skillDurationLeft <= SKILL_CONSTANTS.TIMER_PRECISION) release(char);

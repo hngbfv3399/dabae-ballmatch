@@ -19,6 +19,7 @@ interface GaeunState extends CharacterState {
 
 // #region CONSTANTS
 const SKILL_CONSTANTS = {
+  DAMAGE_TAKEN_PERCENT: { melee: 95, projectile: 85, precision: 95, impact: 100, area: 105, disruption: 115, attrition: 105 },
   MAX_HP: 130,
   SPEED: 1.45,
   ATTACK_POWER: 13,
@@ -51,6 +52,7 @@ function clearLeap(char: GaeunState) {
 export const gaeunConfig: CharacterConfig = {
   // #region CONFIG
   id: 'gaeun',
+  damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '가은',
   color: '#c7a7fa',
   role: 'Speedster',
@@ -128,7 +130,7 @@ export const gaeunConfig: CharacterConfig = {
     for (const enemy of ctx.characters) {
       if (isEnemy(char, enemy) && Math.hypot(enemy.x - char.x, enemy.y - char.y) <= SKILL_CONSTANTS.LANDING_RADIUS + enemy.radius) {
         const bonusDamage = enemy === leap.target ? SKILL_CONSTANTS.TARGET_BONUS_DAMAGE : 0;
-        ctx.dealDamage(char, enemy, SKILL_CONSTANTS.LANDING_DAMAGE + bonusDamage, '🍃 도약 강타');
+        ctx.dealDamage(char, enemy, SKILL_CONSTANTS.LANDING_DAMAGE + bonusDamage, { kind: 'impact', text: '🍃 도약 강타' });
       }
     }
     clearLeap(char);

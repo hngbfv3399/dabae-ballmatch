@@ -16,6 +16,7 @@ interface YunjiState extends CharacterState {
 
 // #region CONSTANTS
 const SKILL_CONSTANTS = {
+  DAMAGE_TAKEN_PERCENT: { melee: 90, projectile: 105, precision: 105, impact: 95, area: 100, disruption: 115, attrition: 105 },
   MAX_HP: 135,
   SPEED: 1.45,
   ATTACK_POWER: 14,
@@ -34,6 +35,7 @@ const SKILL_CONSTANTS = {
 export const yunjiConfig: CharacterConfig = {
   // #region CONFIG
   id: 'yunji',
+  damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '윤지',
   color: '#f58f9c',
   role: 'Nuker',
@@ -69,7 +71,7 @@ export const yunjiConfig: CharacterConfig = {
     for (const mark of marks?.values() ?? []) {
       if (!isEnemy(char, mark.target)) continue;
       ctx.createExplosion(mark.target.x, mark.target.y, char.color, 18);
-      ctx.dealDamage(char, mark.target, mark.stacks * SKILL_CONSTANTS.DAMAGE_PER_STACK, '🌙 검흔 폭발');
+      ctx.dealDamage(char, mark.target, mark.stacks * SKILL_CONSTANTS.DAMAGE_PER_STACK, { kind: 'melee', text: '🌙 검흔 폭발' });
     }
   },
   getMovementMultiplier(source: YunjiState, target) {

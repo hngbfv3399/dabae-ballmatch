@@ -10,10 +10,17 @@ interface SeyeonState extends CharacterState {
 // #endregion TYPES
 
 // ═══════════════════════════════════════════
+// #region CONSTANTS
+const SKILL_CONSTANTS = {
+  DAMAGE_TAKEN_PERCENT: { melee: 100, projectile: 110, precision: 110, impact: 105, area: 105, disruption: 85, attrition: 90 },
+};
+// #endregion CONSTANTS
+
 // #region CONFIG — character stats & metadata
 // ═══════════════════════════════════════════
 export const seyeonConfig: CharacterConfig = {
   id: 'seyeon',
+  damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '세연',
   maxHp: 130,
   speed: 1.3,
@@ -101,7 +108,7 @@ export const seyeonConfig: CharacterConfig = {
 
           // C. DOT Damage (8 damage tick -> amplifies to 12 via onTakeDamage)
           if (dealTick) {
-            ctx.dealDamage(char, enemy, 8, '💖 LOVE TICK');
+            ctx.dealDamage(char, enemy, 8, { kind: 'attrition', text: '💖 LOVE TICK' });
             ctx.createExplosion(enemy.x, enemy.y, '#ff66b2', 4);
           }
 

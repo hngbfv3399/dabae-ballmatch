@@ -2,6 +2,8 @@
 
 This document maps character-specific file paths and `#region` maps to allow AI agents to read only the required line ranges, reducing token usage significantly.
 
+See [전체 캐릭터 상성표](MATCHUPS.md) for offensive damage types and each fighter's damage taken percentages.
+
 ## How to use this Map
 1. Do NOT read the entire character file.
 2. Check the character's map table below.
@@ -209,3 +211,18 @@ This document maps character-specific file paths and `#region` maps to allow AI 
   - `UPDATE`: Track locked targets, resolve ashtray hits and criticals, and update smoke.
   - `BASIC_ATTACK`: Launch an ashtray that tracks the selected target.
   - `RENDER`: Draw the ashtray and smoke boundary.
+
+## 18. Yoji (yoji)
+- **File**: `src/characters/yoji/normal.ts`
+- **Role**: Disabler
+- **Matchups**: [요지 상성표](YOJI_MATCHUPS.md)
+- **Region Map**:
+  - `TYPES`: Captured fighter, scheduled damage, and speech bubble state.
+  - `CONSTANTS`: Cooldown, capture chance, damage interval, and purity by fighter.
+  - `HELPERS`: Compute matchup damage and pin, release, or repel a fighter.
+  - `CONFIG`: Baseline stats and skill descriptions.
+  - `SKILL_TRIGGER`: Hold the full charge for the next eligible contact.
+  - `UPDATE`: Apply each damage tick and roll to extend the hold until it expires or the target escapes.
+  - `COLLISION`: Roll once to capture or repel, then start cooldown again.
+  - `DEATH`: Release the captured fighter.
+  - `RENDER`: Draw the whisper and the shrinking capture ring.

@@ -16,6 +16,7 @@ import { gaeunConfig } from './characters/gaeun/normal';
 import { yunjiConfig } from './characters/yunji/normal';
 import { seunghwanConfig } from './characters/seunghwan/normal';
 import { hyeonkunConfig } from './characters/hyeonkun/normal';
+import { yojiConfig } from './characters/yoji/normal';
 
 // 이용 가능한 캐릭터 목록
 export const availableCharacters: CharacterConfig[] = [
@@ -36,6 +37,7 @@ export const availableCharacters: CharacterConfig[] = [
   yunjiConfig,
   seunghwanConfig,
   hyeonkunConfig,
+  yojiConfig,
 ];
 
 /**

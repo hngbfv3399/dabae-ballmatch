@@ -1,12 +1,13 @@
 {
   "name": "dambae-ballgame",
   "private": true,
-  "version": "2.7.2",
+  "version": "2.8.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
     "test:balance": "vite build --ssr scripts/balance-smoke.ts --outDir /private/tmp/dambae-ballgame-balance-test --emptyOutDir && node /private/tmp/dambae-ballgame-balance-test/balance-smoke.js",
+    "test:matchups": "vite build --ssr scripts/matchup-smoke.ts --outDir /private/tmp/dambae-ballgame-matchup-test --emptyOutDir && node /private/tmp/dambae-ballgame-matchup-test/matchup-smoke.js",
     "preview": "vite preview"
   },
   "devDependencies": {
