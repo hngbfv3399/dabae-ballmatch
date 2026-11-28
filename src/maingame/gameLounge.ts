@@ -32,8 +32,9 @@ interface RelicGem {
 }
 
 export class GameLounge {
-  private canvas: HTMLCanvasElement;
-  private ctx: CanvasRenderingContext2D;
+  private canvas: Pick<HTMLCanvasElement, "width" | "height">;
+  private ctx!: CanvasRenderingContext2D;
+  private readonly headless: boolean;
   private readonly arenaEffects: HTMLElement | null;
   private characters: CharacterState[] = [];
   private particles: Particle[] = [];
@@ -96,7 +97,7 @@ export class GameLounge {
   private onLogMessage?: (msg: string, type: string) => void;
 
   constructor(
-    canvas: HTMLCanvasElement,
+    canvas: Pick<HTMLCanvasElement, "width" | "height"> | HTMLCanvasElement,
     onUpdateHUD: (chars: CharacterState[]) => void,
     onGameEnd: (
       winner: CharacterState | null,
@@ -111,16 +112,25 @@ export class GameLounge {
     onLogMessage?: (msg: string, type: string) => void,
   ) {
     this.canvas = canvas;
-    const context = canvas.getContext("2d");
-    if (!context) throw new Error("Could not get Canvas 2D context");
-    this.ctx = context;
-    this.arenaEffects = canvas.parentElement?.querySelector(".arena-effects") ?? null;
+    this.headless = !("getContext" in canvas);
+    if ("getContext" in canvas) {
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Could not get Canvas 2D context");
+      this.ctx = context;
+      this.arenaEffects = canvas.parentElement?.querySelector(".arena-effects") ?? null;
+    } else {
+      this.arenaEffects = null;
+    }
 
     this.onUpdateHUD = onUpdateHUD;
     this.onGameEnd = onGameEnd;
     this.onCountdown = onCountdown;
     this.onCharacterDeath = onCharacterDeath;
     this.onLogMessage = onLogMessage;
+  }
+
+  private log(...fields: unknown[]) {
+    if (!this.headless) console.log(...fields);
   }
 
   /**
@@ -430,7 +440,7 @@ export class GameLounge {
     this.prepTimer = 3.0;
     this.isPrepared = false;
     this.isRunning = true;
-    this.lastTime = performance.now();
+    this.lastTime = this.headless ? 0 : performance.now();
     this.isGameOver = false;
     this.gameOverTimer = 0;
     this.winnerCharacter = null;
@@ -482,7 +492,7 @@ export class GameLounge {
       }
 
       // 이미지 프리로딩 개시
-      if (char.image && !this.preloadedImages.has(char.image)) {
+      if (!this.headless && char.image && !this.preloadedImages.has(char.image)) {
         const img = new Image();
         img.src = char.image;
         img.onload = () => {
@@ -503,7 +513,23 @@ export class GameLounge {
     if (this.animationFrameId) {
       cancelAnimationFrame(this.animationFrameId);
     }
-    this.animationFrameId = requestAnimationFrame(this.loop.bind(this));
+    if (!this.headless) this.animationFrameId = requestAnimationFrame(this.loop.bind(this));
+  }
+
+  public runHeadlessDuel(characters: [CharacterState, CharacterState]) {
+    if (!this.headless) throw new Error("A headless duel does not use a canvas");
+    this.init(characters);
+    const framesPerSecond = 60;
+    const maxFrames = (this.roundTimer + this.prepTimer + 1) * framesPerSecond;
+    for (let frame = 0; frame < maxFrames; frame++) {
+      this.update(1 / framesPerSecond);
+      if (this.isGameOver) {
+        this.stop();
+        return { winnerId: this.winnerCharacter?.id ?? null, characters: this.characters };
+      }
+    }
+    this.stop();
+    throw new Error("Duel did not finish before the simulation limit");
   }
 
   /**
@@ -723,19 +749,19 @@ export class GameLounge {
         const { mvp: mvpChar } = finalizeMatchResults(realChars, this.eliminationOrder);
 
         // 전투력 분석 리포트 출력 (순위, MVP, 가한 대미지, 킬수 등)
-        console.log(`\n🏆🏆🏆 [전투 종료 결산 리포트] 🏆🏆🏆`);
+        this.log(`\n🏆🏆🏆 [전투 종료 결산 리포트] 🏆🏆🏆`);
         if (mvpChar) {
-          console.log(
+          this.log(
             `🎖️ MATCH MVP: ${mvpChar.name} (MVP 점수: ${Math.round(mvpChar.mvpScore)})`,
           );
         }
         if (this.winnerCharacter) {
-          console.log(`👑 최종 우승자: ${this.winnerCharacter.name}`);
+          this.log(`👑 최종 우승자: ${this.winnerCharacter.name}`);
         } else {
-          console.log(`💀 무승부 (생존자 없음)`);
+          this.log(`💀 무승부 (생존자 없음)`);
         }
-        console.log(`-----------------------------------------`);
-        console.log(`📊 캐릭터별 최종 순위 및 통계 (전투력 분석):`);
+        this.log(`-----------------------------------------`);
+        this.log(`📊 캐릭터별 최종 순위 및 통계 (전투력 분석):`);
         const stats = realChars
           .map((c) => ({
             순위: `${c.rank}위`,
@@ -750,7 +776,7 @@ export class GameLounge {
           }))
           .sort((a, b) => parseInt(a.순위) - parseInt(b.순위));
         console.table(stats);
-        console.log(`=========================================\n`);
+        this.log(`=========================================\n`);
 
         this.onGameEnd(this.winnerCharacter, this.characters);
         return;
@@ -817,7 +843,7 @@ export class GameLounge {
             color: "#00ffcc",
             life: 1.2,
           });
-          console.log(
+          this.log(
             `🧼 [기절 해제] ${char.name}의 기절이 만료되어 비행을 재개합니다.`,
           );
         }
@@ -842,7 +868,7 @@ export class GameLounge {
       char.y += char.vy * dt * 60 * moveMultiplier;
 
       // 벽 충돌 체크
-      checkWallCollision(char, this.canvas.width, this.canvas.height);
+      checkWallCollision(char, this.canvas.width, this.canvas.height, 1, !this.headless);
 
       // 게임 종료 연출 중에는 공격 및 게이지 획득 중단
       if (this.isGameOver) return;
@@ -877,7 +903,7 @@ export class GameLounge {
         if (now - char.lastGaugeLogTime >= 1000) {
           char.lastGaugeLogTime = now;
           const isCharging = !char.skillActive && !char.isStunned;
-          console.log(
+          this.log(
             `⏱️ [충전 로그] ${char.name} | 게이지: ${char.skillGauge.toFixed(1)}/100 | 충전여부: ${isCharging ? "🟢 충전중" : "🔴 정지"} (skillActive: ${char.skillActive}, isStunned: ${char.isStunned})`,
           );
         }
@@ -936,7 +962,7 @@ export class GameLounge {
         const c2 = aliveCharacters[j];
 
         if (c1.airborneHeight || c2.airborneHeight) continue;
-        const collided = resolveCollision(c1, c2);
+        const collided = resolveCollision(c1, c2, 1, !this.headless);
         if (collided) {
           const midX = (c1.x + c2.x) / 2;
           const midY = (c1.y + c2.y) / 2;
@@ -1021,6 +1047,7 @@ export class GameLounge {
   }
 
   private renderBasicAttackImpact(attacker: CharacterState, target: CharacterState) {
+    if (this.headless) return;
     const midX = (attacker.x + target.x) / 2;
     const midY = (attacker.y + target.y) / 2;
     this.createExplosion(midX, midY, attacker.color, 6);
@@ -1127,11 +1154,11 @@ export class GameLounge {
 
     // 상세 전투 로그 콘솔 출력
     if (customText) {
-      console.log(
+      this.log(
         `🔥 [스킬 피해] ${attacker.name} ➡️ ${target.name} | 피해량: ${finalDamage} (${customText}) | 대상 HP: ${target.hp}/${target.maxHp}`,
       );
     } else {
-      console.log(
+      this.log(
         `⚔️ [기본 공격] ${attacker.name} ➡️ ${target.name} | 피해량: ${finalDamage} | 대상 HP: ${target.hp}/${target.maxHp}`,
       );
     }
@@ -1193,7 +1220,7 @@ export class GameLounge {
 
       const currentRank = totalRealCount - this.eliminationOrder.length + 1;
 
-      console.log(
+      this.log(
         `💀 [탈락] #${currentRank}위 탈락: ${target.name} | 처치자: ${attacker.name} (탈락 누적: ${this.eliminationCount}/${this.characters.length})`,
       );
       this.onLogMessage?.(
@@ -1227,7 +1254,7 @@ export class GameLounge {
   private triggerSkill(char: CharacterState) {
     char.skillGauge = 0;
     char.skillActive = true;
-    console.log(
+    this.log(
       `✨ [스킬 발동] ${char.name} -> 스킬 [${char.skillName}] 활성화!`,
     );
 
@@ -1258,6 +1285,7 @@ export class GameLounge {
     size: number = 4,
     life: number = 20,
   ) {
+    if (this.headless) return;
     this.particles.push({
       x,
       y,
@@ -1276,6 +1304,7 @@ export class GameLounge {
     color: string,
     count: number = 10,
   ) {
+    if (this.headless) return;
     for (let i = 0; i < count; i++) {
       const angle = Math.random() * Math.PI * 2;
       const speed = 1.0 + Math.random() * 4;

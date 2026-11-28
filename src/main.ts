@@ -1,5 +1,6 @@
 import "./style.css";
 import "./characters/hyeonkun/smoke.css";
+import "./predictions.css";
 import {
   availableCharacters,
   createCharacterState,
@@ -14,6 +15,24 @@ import {
 import { GameLounge } from "./maingame/gameLounge";
 import { getCharacterStatusEffects } from "./maingame/statusEffects";
 import { initPatchNotesSubscription, convexClient } from "./convexClient";
+
+const predictionDialog = document.querySelector<HTMLDialogElement>("#prediction-dialog");
+const predictionRoot = document.getElementById("prediction-root");
+let predictionMounted = false;
+document.getElementById("open-predictions-btn")?.addEventListener("click", async () => {
+  if (!predictionDialog || !predictionRoot || predictionDialog.open) return;
+  predictionDialog.showModal();
+  if (predictionMounted) return;
+  try {
+    const { mountPredictions } = await import("./predictions");
+    if (!predictionMounted) {
+      mountPredictions(predictionRoot);
+      predictionMounted = true;
+    }
+  } catch {
+    predictionRoot.textContent = "승부 예측을 불러오지 못했어요. 닫고 다시 열어 주세요.";
+  }
+});
 import { api } from "../convex/_generated/api";
 
 // DOM Elements

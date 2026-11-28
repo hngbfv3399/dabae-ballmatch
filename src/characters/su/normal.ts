@@ -35,6 +35,7 @@ const SKILL_CONSTANTS = {
 // #region HELPERS
 // ═══════════════════════════════════════════
 function playHeadshotSound() {
+  if (typeof window === 'undefined') return;
   try {
     const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
     if (!AudioContextClass) return;

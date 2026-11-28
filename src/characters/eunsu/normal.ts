@@ -1,5 +1,11 @@
 import type { CharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
 
+// #region TYPES
+interface EunsuState extends CharacterState {
+  cloneSequence?: number;
+}
+// #endregion TYPES
+
 // ═══════════════════════════════════════════
 // #region CONFIG — character stats & metadata
 // ═══════════════════════════════════════════
@@ -22,7 +28,7 @@ export const eunsuConfig: CharacterConfig = {
   // ═══════════════════════════════════════════
   // #region SKILL_TRIGGER — spawn clone
   // ═══════════════════════════════════════════
-  onSkillTrigger(char: CharacterState, ctx) {
+  onSkillTrigger(char: EunsuState, ctx) {
     // Restart cooldown immediately
     char.skillActive = false;
     char.skillDurationLeft = 0;
@@ -35,7 +41,8 @@ export const eunsuConfig: CharacterConfig = {
     }
 
     // Success: create clone state
-    const cloneId = `eunsu_clone_${Date.now()}`;
+    char.cloneSequence = (char.cloneSequence ?? 0) + 1;
+    const cloneId = `eunsu_clone_${char.cloneSequence}`;
     const angle = Math.random() * Math.PI * 2;
     const spawnDist = 45;
     

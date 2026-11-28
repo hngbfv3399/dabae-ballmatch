@@ -98,7 +98,7 @@ This document maps character-specific file paths and `#region` maps to allow AI 
 - **Role**: Summoner | **Tier**: A
 - **Region Map**:
   - `CONFIG`: Config description.
-  - `SKILL_TRIGGER`: Spawn clone state, push to context list.
+  - `SKILL_TRIGGER`: Spawn a clone with a unique ID within the match.
   - `COLLISION`: Passive 25% double slap and stun.
   - `UPDATE`: Idle particles.
   - `DEATH`: Kill all active clones.
@@ -121,10 +121,11 @@ This document maps character-specific file paths and `#region` maps to allow AI 
 - **Role**: Juggernaut | **Tier**: B
 - **Region Map**:
   - `TYPES`: BowlingBall, MyeongseokState.
-  - `CONSTANTS`: Cooldown (5s), speed, damage ticks.
+  - `CONSTANTS`: Cooldown (5s), projectile speed, size, and damage.
   - `CONFIG`: Config description.
   - `SKILL_TRIGGER`: Shoot bowling ball.
   - `UPDATE`: Physical updates, wall bounces (+4), enemy strikes (+6).
+  - `BASIC_ATTACK`: Throw a single-hit bowling ball with a 22px radius.
   - `RENDER`: Draw bowling balls and holes.
 
 ## 11. Mongshil (mongshil)
@@ -201,8 +202,8 @@ This document maps character-specific file paths and `#region` maps to allow AI 
 - **File**: `src/characters/hyeonkun/normal.ts`
 - **Role**: Specialist
 - **Region Map**:
-  - `CONSTANTS`: Ashtray speed and smoke radius, duration, and slow.
-  - `HELPERS`: Sweep ashtray paths and create the CSS smoke layer.
+  - `CONSTANTS`: Ashtray range (230px), speed, and smoke radius, duration, and slow.
+  - `HELPERS`: Create and clear the CSS smoke layer.
   - `SKILL_TRIGGER`: Place smoke around an enemy.
   - `UPDATE`: Advance ashtrays and the smoke effect.
   - `BASIC_ATTACK`: Launch an ashtray.

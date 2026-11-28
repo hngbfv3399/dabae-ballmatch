@@ -1,4 +1,5 @@
 import type { CharacterConfig, CharacterState } from '../character.interface';
+import { firstProjectileTarget } from '../targeting';
 
 // ═══════════════════════════════════════════
 // #region TYPES
@@ -17,6 +18,17 @@ interface BowlingBall {
 
 interface MyeongseokState extends CharacterState {
   bowlingBalls?: BowlingBall[];
+  basicBalls?: BasicBowlingBall[];
+}
+
+interface BasicBowlingBall {
+  x: number;
+  y: number;
+  directionX: number;
+  directionY: number;
+  remainingDistance: number;
+  radius: number;
+  damage: number;
 }
 // #endregion TYPES
 
@@ -31,6 +43,8 @@ const SKILL_CONSTANTS = {
   CHAR_DMG_INCREMENT: 6,
   BALL_SPEED: 11.5,
   BALL_RADIUS: 15,
+  BASIC_BALL_RADIUS: 22,
+  BASIC_BALL_SPEED: 620,
 };
 // #endregion CONSTANTS
 
@@ -45,7 +59,7 @@ export const myeongseokConfig: CharacterConfig = {
   attackPower: 14,
   baseAttackRange: 45,
   skillName: '퍼펙트 스트라이크',
-  skillDescription: `${SKILL_CONSTANTS.COOLDOWN}초 쿨타임. 무겁고 빠른 볼링공을 던집니다. 볼링공은 ${SKILL_CONSTANTS.BALL_DURATION}초 동안 벽과 캐릭터 사이를 바운싱하며, 벽에 충돌 시 +${SKILL_CONSTANTS.WALL_DMG_INCREMENT} 대미지, 캐릭터 충돌 시 +${SKILL_CONSTANTS.CHAR_DMG_INCREMENT} 대미지가 영구적으로 중첩됩니다.`,
+  skillDescription: `기본 공격의 볼링공은 첫 적에게 피해를 줍니다. ${SKILL_CONSTANTS.COOLDOWN}초 충전 후 퍼펙트 스트라이크를 던지면 ${SKILL_CONSTANTS.BALL_DURATION}초 동안 튕기며 벽 충돌당 피해 +${SKILL_CONSTANTS.WALL_DMG_INCREMENT}, 캐릭터 충돌당 피해 +${SKILL_CONSTANTS.CHAR_DMG_INCREMENT}가 중첩됩니다.`,
   color: '#4a154b', // Heavy eggplant / purple
   skillChargeRate: 100 / SKILL_CONSTANTS.COOLDOWN, // 6s cooldown
   tier: 'B',
@@ -105,6 +119,23 @@ export const myeongseokConfig: CharacterConfig = {
   // ═══════════════════════════════════════════
   onUpdate(char: CharacterState, dt: number, ctx) {
     const ms = char as MyeongseokState;
+    const basicBalls = ms.basicBalls?.filter((ball) => {
+      if (char.isDead) return false;
+      const distance = Math.min(ball.remainingDistance, SKILL_CONSTANTS.BASIC_BALL_SPEED * dt);
+      const target = firstProjectileTarget(char, ball, ball.radius, distance, ctx.characters);
+      if (target) {
+        ctx.dealDamage(char, target, ball.damage, '🎳 볼링공');
+        ctx.createExplosion(target.x, target.y, char.color, 8);
+        return false;
+      }
+      ball.x += ball.directionX * distance;
+      ball.y += ball.directionY * distance;
+      ball.remainingDistance -= distance;
+      return ball.remainingDistance > 0 && ball.x >= 0 && ball.y >= 0 &&
+        ball.x <= ctx.arenaWidth && ball.y <= ctx.arenaHeight;
+    });
+    if (char.isDead) return;
+    ms.basicBalls = basicBalls;
     if (ms.bowlingBalls === undefined) ms.bowlingBalls = [];
 
     ms.bowlingBalls.forEach((ball) => {
@@ -203,12 +234,34 @@ export const myeongseokConfig: CharacterConfig = {
   },
   // #endregion UPDATE
 
+  // #region BASIC_ATTACK
+  replaceBasicAttack(char: MyeongseokState, target) {
+    const angle = Math.atan2(target.y - char.y, target.x - char.x);
+    char.basicBalls ??= [];
+    char.basicBalls.push({
+      x: char.x,
+      y: char.y,
+      directionX: Math.cos(angle),
+      directionY: Math.sin(angle),
+      remainingDistance: char.baseAttackRange,
+      radius: SKILL_CONSTANTS.BASIC_BALL_RADIUS,
+      damage: char.attackPower,
+    });
+  },
+  // #endregion BASIC_ATTACK
+
+  // #region DEATH
+  onDeath(char: MyeongseokState) {
+    char.basicBalls = undefined;
+  },
+  // #endregion DEATH
+
   // ═══════════════════════════════════════════
   // #region RENDER — draw bowling balls and holes, damage indicators
   // ═══════════════════════════════════════════
   onRenderExtra(char: CharacterState, canvasCtx: CanvasRenderingContext2D, _currentRadius: number) {
     const ms = char as MyeongseokState;
-    const bowlingBalls = ms.bowlingBalls || [];
+    const bowlingBalls = [...(ms.bowlingBalls ?? []), ...(ms.basicBalls ?? [])];
 
     // Render bowling balls
     bowlingBalls.forEach((ball) => {

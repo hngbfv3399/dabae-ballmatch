@@ -8,7 +8,10 @@
  * @module
  */
 
+import type * as auth from "../auth.js";
+import type * as http from "../http.js";
 import type * as patchNotes from "../patchNotes.js";
+import type * as predictions from "../predictions.js";
 import type * as stats from "../stats.js";
 
 import type {
@@ -18,7 +21,10 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  auth: typeof auth;
+  http: typeof http;
   patchNotes: typeof patchNotes;
+  predictions: typeof predictions;
   stats: typeof stats;
 }>;
 

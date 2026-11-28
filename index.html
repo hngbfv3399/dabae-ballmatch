@@ -30,7 +30,10 @@
               <span class="eyebrow">MATCH SETUP · 01</span>
               <h2>어떤 전투를 시작할까?</h2>
             </div>
-            <button id="open-stats-btn" class="stats-shortcut" type="button">📊 전적 · 티어</button>
+            <div class="mode-shortcuts">
+              <button id="open-predictions-btn" class="stats-shortcut" type="button">승부 예측</button>
+              <button id="open-stats-btn" class="stats-shortcut" type="button">📊 전적 · 티어</button>
+            </div>
           </div>
           <div class="mode-tabs mode-command-tabs" role="tablist" aria-label="게임 모드">
             <button class="mode-tab active" data-mode="solo" type="button"><span>⚔️</span><strong>개인전</strong><small>2–6명 · 최후의 1인</small></button>
@@ -192,6 +195,14 @@
       </section>
 
       <!-- 승리자 모달 -->
+      <dialog id="prediction-dialog" class="prediction-dialog" aria-labelledby="prediction-title">
+        <header class="prediction-header">
+          <h2 id="prediction-title">승부 예측</h2>
+          <form method="dialog"><button class="prediction-secondary" type="submit" autofocus>닫기</button></form>
+        </header>
+        <div id="prediction-root">불러오는 중…</div>
+      </dialog>
+
       <div id="winner-modal" class="modal-overlay hidden">
         <div class="modal-content card">
           <div class="winner-trophy">🏆</div>

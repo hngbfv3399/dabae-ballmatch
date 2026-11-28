@@ -31,7 +31,8 @@ export function checkWallCollision(
   char: CharacterState,
   width: number,
   height: number,
-  restitution: number = 1.0
+  restitution: number = 1.0,
+  debug = PHYSICS_DEBUG_LOGGING,
 ): boolean {
   let collided = false;
   const beforeCollision = getVelocityDebug(char);
@@ -62,7 +63,7 @@ export function checkWallCollision(
   if (collided) {
     const deflection = (Math.random() - 0.5) * 2 * PHYSICS_TUNING.WALL_DEFLECTION_RADIANS;
     rotateVelocity(char, deflection);
-    if (PHYSICS_DEBUG_LOGGING) {
+    if (debug) {
       const afterCollision = getVelocityDebug(char);
       console.log(`🧱 [벽 반사] ${char.name} | 속도 ${beforeCollision.speed} → ${afterCollision.speed} | 각도 ${beforeCollision.angle}° → ${afterCollision.angle}°`);
     }
@@ -78,7 +79,8 @@ export function checkWallCollision(
 export function resolveCollision(
   c1: CharacterState,
   c2: CharacterState,
-  restitution: number = 1.0
+  restitution: number = 1.0,
+  debug = PHYSICS_DEBUG_LOGGING,
 ): boolean {
   if (c1.isDead || c2.isDead) return false;
 
@@ -149,7 +151,7 @@ export function resolveCollision(
     if (!c1HasInertia) limitMinSpeed(c1);
     if (!c2HasInertia) limitMinSpeed(c2);
 
-    if (PHYSICS_DEBUG_LOGGING) {
+    if (debug) {
       const c1After = getVelocityDebug(c1);
       const c2After = getVelocityDebug(c2);
       console.log(`💥 [캐릭터 충돌] ${c1.name} | 속도 ${c1Before.speed} → ${c1After.speed}, 각도 ${c1Before.angle}° → ${c1After.angle}° | ${c2.name} | 속도 ${c2Before.speed} → ${c2After.speed}, 각도 ${c2Before.angle}° → ${c2After.angle}°`);

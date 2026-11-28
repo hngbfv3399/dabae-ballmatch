@@ -1,5 +1,5 @@
 import type { CharacterBehaviorContext, CharacterConfig, CharacterState } from '../character.interface';
-import { isEnemy, nearestEnemy } from '../targeting';
+import { firstProjectileTarget, isEnemy, nearestEnemy } from '../targeting';
 
 // #region TYPES
 interface Ashtray {
@@ -28,7 +28,7 @@ const SKILL_CONSTANTS = {
   MAX_HP: 135,
   SPEED: 1.25,
   ATTACK_POWER: 12,
-  ATTACK_RANGE: 185,
+  ATTACK_RANGE: 230,
   ASHTRAY_SPEED: 480,
   ASHTRAY_RADIUS: 9,
   CHARGE_SECONDS: 7,
@@ -41,32 +41,6 @@ const SMOKE_PUFFS = 8;
 // #endregion CONSTANTS
 
 // #region HELPERS
-function findAshtrayHit(
-  char: CharacterState,
-  ashtray: Ashtray,
-  distance: number,
-  characters: readonly CharacterState[],
-) {
-  let closest: CharacterState | undefined;
-  let firstContact = distance;
-  for (const target of characters) {
-    if (!isEnemy(char, target) || target.airborneHeight || target.isTargetable?.(target) === false) continue;
-    const dx = target.x - ashtray.x;
-    const dy = target.y - ashtray.y;
-    const along = dx * ashtray.directionX + dy * ashtray.directionY;
-    const across = dx * ashtray.directionY - dy * ashtray.directionX;
-    const radius = target.radius + SKILL_CONSTANTS.ASHTRAY_RADIUS;
-    if (Math.abs(across) > radius) continue;
-    const intersection = Math.sqrt(radius ** 2 - across ** 2);
-    if (along + intersection < 0) continue;
-    const contact = Math.max(0, along - intersection);
-    if (contact > firstContact) continue;
-    firstContact = contact;
-    closest = target;
-  }
-  return closest;
-}
-
 function createSmokeElement(x: number, y: number, ctx: CharacterBehaviorContext) {
   if (!ctx.arenaEffects) return null;
 
@@ -126,7 +100,7 @@ export const hyeonkunConfig: CharacterConfig = {
     const ashtrays = char.ashtrays?.filter((ashtray) => {
       if (char.isDead) return false;
       const distance = Math.min(ashtray.distanceLeft, SKILL_CONSTANTS.ASHTRAY_SPEED * dt);
-      const target = findAshtrayHit(char, ashtray, distance, ctx.characters);
+      const target = firstProjectileTarget(char, ashtray, SKILL_CONSTANTS.ASHTRAY_RADIUS, distance, ctx.characters);
       if (target) {
         ctx.createExplosion(target.x, target.y, '#becdce', 8);
         ctx.dealDamage(char, target, char.attackPower, '재떨이 투척');

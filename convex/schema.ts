@@ -1,7 +1,35 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { authTables } from "@convex-dev/auth/server";
 
 export default defineSchema({
+  ...authTables,
+
+  predictionRounds: defineTable({
+    participants: v.array(v.string()),
+    closesAt: v.number(),
+    status: v.union(v.literal("open"), v.literal("settled"), v.literal("cancelled")),
+    result: v.optional(v.object({
+      winnerId: v.union(v.string(), v.null()),
+      remainingHp: v.array(v.number()),
+    })),
+  }),
+
+  predictionPicks: defineTable({
+    roundId: v.id("predictionRounds"),
+    userId: v.id("users"),
+    characterId: v.string(),
+    awarded: v.boolean(),
+  })
+    .index("by_roundId_and_userId", ["roundId", "userId"])
+    .index("by_userId", ["userId"])
+    .index("by_roundId_and_characterId_and_awarded", ["roundId", "characterId", "awarded"]),
+
+  predictionScores: defineTable({
+    userId: v.id("users"),
+    points: v.number(),
+  }).index("by_userId", ["userId"]),
+
   patchNotes: defineTable({
     version: v.string(),        // e.g. "v1.0.0"
     title: v.string(),          // Patch Title
