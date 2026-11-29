@@ -21,7 +21,7 @@ export const EQUIPMENT_ITEMS: readonly EquipmentItem[] = [
   { name: '가벼운 신발', description: '이동속도 +8%', stats: { speed: 0.08 } },
   { name: '강철 팔찌', description: '일반 피해 +6%', stats: { damage: 0.06 } },
   { name: '수호 망토', description: '받는 일반 피해 −6%', stats: { guard: 0.06 } },
-  { name: '반사 발전기', description: '스킬 대기 중 벽에 부딪힐 때 게이지 +1.5%', stats: { wallCharge: 1.5 } },
+  { name: '반사 발전기', description: '스킬 대기 중 벽에 부딪힐 때 게이지 +1.5%p', stats: { wallCharge: 1.5 } },
   { name: '연사 장갑', description: '기본 공격 재사용 시간 −10%', stats: { attackRate: 0.10 } },
   { name: '충전 코일', description: '스킬 게이지 자동 충전 속도 +8%', stats: { passiveCharge: 0.08 } },
   { name: '반응 전지', description: '평타와 충돌의 스킬 게이지 보너스 +15%', stats: { combatCharge: 0.15 } },
@@ -37,17 +37,17 @@ export const EQUIPMENT_ITEMS: readonly EquipmentItem[] = [
   { name: '최후의 방패', description: '체력 50% 이하에서 받는 일반 피해 −10%', stats: { lowHealthGuard: 0.10 } },
   { name: '접전 고리', description: '중심 거리 90px 이내의 적에게 주는 일반 피해 +9%', stats: { closeDamage: 0.09 } },
   { name: '견제 휘장', description: '중심 거리 160px 이상인 적에게 주는 일반 피해 +9%', stats: { distantDamage: 0.09 } },
-  { name: '전리 배지', description: '적 본체를 처치하면 스킬 게이지 +15%', stats: { knockoutCharge: 15 } },
+  { name: '전리 배지', description: '적 본체를 처치하면 스킬 게이지 +15%p', stats: { knockoutCharge: 15 } },
 ];
 
 export const CONSUMABLE_ITEMS = {
   medkit: { name: '응급 키트', description: '체력 35% 이하일 때 체력 12 회복', threshold: 0.35, amount: 12 },
-  battery: { name: '충전 배터리', description: '스킬 대기 중 게이지 75% 이하일 때 게이지 +20%', threshold: 75, amount: 20 },
+  battery: { name: '충전 배터리', description: '스킬 대기 중 게이지 75% 이하일 때 게이지 +20%p', threshold: 75, amount: 20 },
   ward: { name: '보호 부적', description: '다음 일반 피격 피해를 최대 8 흡수', amount: 8 },
   sprint: { name: '질주 앰풀', description: '벽 반사 후 4초 동안 이동속도 +15%', duration: 4, amount: 0.15 },
-  oil: { name: '맹공 오일', description: '다음 적중 일반 피해 +4', amount: 4 },
+  oil: { name: '맹공 오일', description: '다음에 적중하는 일반 피해 +4', amount: 4 },
   coolant: { name: '냉각 패치', description: '다음 기본 공격의 재사용 시간 0.35초 감소', amount: 0.35 },
-  pulse: { name: '방전 캡슐', description: '스킬 대기 중 다음 일반 피해 적중 시 게이지 최대 +12%', amount: 12 },
+  pulse: { name: '방전 캡슐', description: '스킬 대기 중 다음 일반 피해 적중 시 게이지 최대 +12%p', amount: 12 },
 } as const;
 
 export type ConsumableId = keyof typeof CONSUMABLE_ITEMS;

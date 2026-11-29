@@ -59,6 +59,7 @@ assert.ok(timedFighters.slice(2).every((char) => !char.battleItems));
 assert.ok(timedFighters.slice(0, 2).every((char) => char.battleItems?.equipment.length === 1));
 assert.ok(timedFighters.slice(0, 2).every((char) => Object.keys(char.battleItems?.consumables ?? {}).length === 0));
 assert.equal(timedArena['itemSupply']?.drop, undefined);
+assert.equal(timedArena.getDroppedConsumable(), undefined);
 assert.equal(timedArena['itemSupply']?.equipmentTimeLeft, 15);
 
 const savedRandom = Math.random;
@@ -70,6 +71,7 @@ try {
 }
 const supplyDrop = timedArena['itemSupply']?.drop;
 assert.deepEqual(supplyDrop, { consumable: 'sprint', x: 400, y: 300 });
+assert.equal(timedArena.getDroppedConsumable()?.description, CONSUMABLE_ITEMS.sprint.description);
 Object.assign(timedFighters[2], { x: 400, y: 300 });
 timedArena['update'](0);
 assert.equal(timedArena['itemSupply']?.drop, supplyDrop, 'A clone cannot collect drops');
@@ -81,6 +83,7 @@ Object.assign(timedFighters[0], { airborneHeight: 0 });
 Object.assign(timedFighters[1], { x: 355, y: 300 });
 timedArena['update'](0);
 assert.equal(timedArena['itemSupply']?.drop, undefined);
+assert.equal(timedArena.getDroppedConsumable(), undefined);
 assert.equal(timedFighters[0].battleItems?.consumables.sprint, 1);
 assert.equal(timedFighters[1].battleItems?.consumables.sprint, undefined);
 

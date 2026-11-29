@@ -79,6 +79,9 @@ const totalCountEl = document.getElementById("total-count") as HTMLElement;
 const hudSidebar = document.getElementById("hud") as HTMLElement;
 const hudList = document.getElementById("hud-list") as HTMLElement;
 const hudToggleBtn = document.getElementById("hud-toggle-btn") as HTMLButtonElement;
+const arenaDropInfo = document.getElementById("arena-drop-info") as HTMLElement;
+const arenaDropName = document.getElementById("arena-drop-name") as HTMLElement;
+const arenaDropDescription = document.getElementById("arena-drop-description") as HTMLElement;
 const randomStartBtn = document.getElementById(
   "random-start-btn",
 ) as HTMLButtonElement;
@@ -966,6 +969,13 @@ function formatHp(hp: number): string {
 
 // Update HUD lists
 function updateHUD(characters: CharacterState[]) {
+  const droppedItem = gameLounge?.getDroppedConsumable();
+  arenaDropInfo.classList.toggle("hidden", !droppedItem);
+  if (droppedItem && arenaDropName.textContent !== droppedItem.name) {
+    arenaDropName.textContent = droppedItem.name;
+    arenaDropDescription.textContent = droppedItem.description;
+  }
+
   // 분신(eunsu_clone)은 플레이어가 아니므로 생존자 수 카운트에서 제외
   const aliveCount = characters.filter(
     (c) => !c.isDead && !c.id.includes("eunsu_clone"),
@@ -1057,17 +1067,21 @@ function updateHUD(characters: CharacterState[]) {
       </span>
     `).join("");
     const inventory = char.isDead ? undefined : char.battleItems;
-    const itemBadges = inventory ? [
-      ...inventory.equipment.map(({ name, description }) =>
-        `<span class="hud-status-chip" style="--status-color: #ffd479" title="${description}">🛡 ${name}</span>`),
+    const itemDetails = inventory ? [
+      ...inventory.equipment.map(({ name, description }) => ({ name, description, type: "equipment", count: undefined })),
       ...(Object.keys(inventory.consumables) as ConsumableId[]).map((id) => {
         const { name, description } = CONSUMABLE_ITEMS[id];
-        return `<span class="hud-status-chip" style="--status-color: #9aead0" title="${description}">${name} <strong>×${inventory.consumables[id]}</strong></span>`;
+        return { name, description, type: "consumable", count: inventory.consumables[id] };
       }),
-      ...(inventory.sprintTimeLeft > 0 ? [
-        `<span class="hud-status-chip" style="--status-color: #9aead0">질주 <strong>${inventory.sprintTimeLeft.toFixed(1)}s</strong></span>`,
-      ] : []),
-    ].join("") : "";
+    ].map(({ name, description, type, count }) => `
+      <div class="hud-item-detail" data-item-type="${type}">
+        <dt>${name}${count ? ` <span>×${count}</span>` : ""}</dt>
+        <dd>${description}</dd>
+      </div>
+    `).join("") : "";
+    const sprintBadge = inventory && inventory.sprintTimeLeft > 0
+      ? `<span class="hud-status-chip" style="--status-color: #9aead0">질주 <strong>${inventory.sprintTimeLeft.toFixed(1)}s</strong></span>`
+      : "";
 
     const item = document.createElement("div");
     item.className = `hud-item ${char.isDead ? "dead" : ""}`;
@@ -1101,8 +1115,8 @@ function updateHUD(characters: CharacterState[]) {
         <div class="bar-container">
           <div class="bar bar-skill" style="width: ${skillPercent}%; background: ${char.isDead ? "#333" : isSkillReady ? "#ffd700" : ""};"></div>
         </div>
-        ${statusBadges ? `<div class="hud-status-list">${statusBadges}</div>` : ""}
-        ${itemBadges ? `<div class="hud-status-list" aria-label="전투 아이템">${itemBadges}</div>` : ""}
+        ${statusBadges || sprintBadge ? `<div class="hud-status-list">${statusBadges}${sprintBadge}</div>` : ""}
+        ${itemDetails ? `<dl class="hud-item-details" aria-label="전투 아이템">${itemDetails}</dl>` : ""}
       </div>
       ${isSkillReady && !char.isDead ? '<div class="skill-indicator">READY</div>' : ""}
       ${char.skillActive && !char.isDead ? '<div class="skill-indicator" style="color: #ff3366;">ACTIVE</div>' : ""}

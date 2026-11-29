@@ -194,6 +194,11 @@ export class GameLounge {
     this.showBattleItem(closest, `${name} 획득`, "#9aead0", 28);
   }
 
+  public getDroppedConsumable() {
+    const drop = this.itemSupply?.drop;
+    return drop && !this.isGameOver ? CONSUMABLE_ITEMS[drop.consumable] : undefined;
+  }
+
   /**
    * 캐릭터 행동 제어 컨텍스트 헬퍼
    */

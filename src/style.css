@@ -463,6 +463,31 @@ body {
   display: block;
 }
 
+.arena-drop-info {
+  position: absolute;
+  inset-inline: 0.65rem;
+  bottom: 0.65rem;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.15rem 0.5rem;
+  width: fit-content;
+  max-width: min(30rem, calc(100% - 1.3rem));
+  margin-inline: auto;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid rgba(123, 242, 204, 0.45);
+  border-radius: 8px;
+  background: #0a1c1a;
+  color: #e8fbf6;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  text-align: center;
+  pointer-events: none;
+}
+
+.arena-drop-info strong { color: #9aead0; }
+
 /* 3초 카운트다운 오버레이 */
 .countdown-overlay {
   position: absolute;
@@ -589,6 +614,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 0.42rem;
+  min-width: 0;
 }
 
 .hud-name-row {
@@ -659,6 +685,25 @@ body {
 .hud-status-icon {
   font-size: 0.72rem;
 }
+
+.hud-item-details {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.hud-item-detail {
+  --item-color: #ffd479;
+  padding-inline-start: 0.45rem;
+  border-inline-start: 2px solid var(--item-color);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.hud-item-detail[data-item-type="consumable"] { --item-color: #9aead0; }
+.hud-item-detail dt { color: var(--item-color); font-weight: 700; }
+.hud-item-detail dd { margin: 0; color: #e2e5f2; }
 
 @media (max-width: 980px) {
   #app { padding: 1rem; justify-content: flex-start; }
