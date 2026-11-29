@@ -25,7 +25,7 @@ const SKILL_CONSTANTS = {
   MAX_OPERATION_DATA: 3,
   BASE_BLOCK_COUNT: 2,
   ENHANCED_BLOCK_COUNT: 3,
-  BLOCK_DELAY: 0.7,
+  BLOCK_DELAY: 0.5,
   BLOCK_INTERVAL: 0.42,
   PREDICTION_SECONDS: 0.42,
   BASE_DAMAGE: 18,
@@ -62,7 +62,7 @@ export const junseokConfig: CharacterConfig = {
   id: 'junseok', name: '준석', maxHp: SKILL_CONSTANTS.MAX_HP, speed: SKILL_CONSTANTS.SPEED,
   attackPower: SKILL_CONSTANTS.ATTACK_POWER, baseAttackRange: SKILL_CONSTANTS.ATTACK_RANGE,
   skillName: '작전명: 차단',
-  skillDescription: `가장 가까운 적의 예상 이동 경로에 차단 폭발을 설치합니다. 기본은 ${SKILL_CONSTANTS.BASE_BLOCK_COUNT}회 폭발(각 ${SKILL_CONSTANTS.BASE_DAMAGE} 피해)이며, 작전 자료 ${SKILL_CONSTANTS.MAX_OPERATION_DATA}스택이면 마지막 포위 폭발이 ${SKILL_CONSTANTS.ENHANCED_DAMAGE} 피해로 강화됩니다.`,
+  skillDescription: `가장 가까운 적의 예상 이동 경로에 차단 폭발을 설치합니다. 첫 폭발은 ${SKILL_CONSTANTS.BLOCK_DELAY}초 뒤에 일어납니다. 기본은 ${SKILL_CONSTANTS.BASE_BLOCK_COUNT}회 폭발(각 ${SKILL_CONSTANTS.BASE_DAMAGE} 피해)이며, 작전 자료 ${SKILL_CONSTANTS.MAX_OPERATION_DATA}스택이면 마지막 포위 폭발이 ${SKILL_CONSTANTS.ENHANCED_DAMAGE} 피해로 강화됩니다.`,
   color: '#7dd3fc', skillChargeRate: 100 / SKILL_CONSTANTS.COOLDOWN, tier: 'A', role: 'Specialist',
   detailedDescription: '해병대 작전병 출신 준석은 평타로 작전 자료를 축적한 뒤, 적의 진행 방향을 예측해 차단 폭발을 배치하는 준비형 전술가입니다.',
 // #endregion CONFIG

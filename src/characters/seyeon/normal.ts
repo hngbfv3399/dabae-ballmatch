@@ -18,6 +18,7 @@ const DAMAGE_SOURCES = {
 
 const SKILL_CONSTANTS = {
   DAMAGE_TAKEN_PERCENT: { melee: 100, projectile: 110, precision: 110, impact: 105, area: 105, disruption: 85, attrition: 90 },
+  DANCE_DAMAGE_PER_TICK: 7,
 };
 // #endregion CONSTANTS
 
@@ -33,7 +34,7 @@ export const seyeonConfig: CharacterConfig = {
   attackPower: 14,
   baseAttackRange: 45,
   skillName: '치명적인 유혹의 댄스',
-  skillDescription: '7초 쿨타임. 4초 동안 매혹의 댄스를 추며 이동 속도가 50% 증가하고 피해 면역 무적 상태가 됩니다. 주변 220px 영역에 매혹 아우라를 전개하여 범위 내 모든 적을 기절(봉쇄)시키고 세연에게로 강렬하게 끌어당깁니다. 아우라 내 적들은 매초 8의 지속 피해를 입고, 받는 모든 피해량이 50% 증폭됩니다.',
+  skillDescription: `7초 쿨타임. 4초 동안 매혹의 댄스를 추며 이동 속도가 50% 증가하고 피해 면역 무적 상태가 됩니다. 주변 220px 영역에 매혹 아우라를 전개하여 범위 내 모든 적을 기절(봉쇄)시키고 세연에게로 강렬하게 끌어당깁니다. 아우라 내 적들은 매초 기본 지속 피해 ${SKILL_CONSTANTS.DANCE_DAMAGE_PER_TICK}을 입고, 받는 모든 피해량이 50% 증폭됩니다.`,
   color: '#ff66b2', // 하트 핑크
   skillChargeRate: 14.3, // 7초 쿨타임
   tier: 'S',
@@ -112,9 +113,9 @@ export const seyeonConfig: CharacterConfig = {
             enemy.y += Math.sin(angle) * pullSpeed * (dt * 60);
           }
 
-          // C. DOT Damage (8 damage tick -> amplifies to 12 via onTakeDamage)
+          // C. Apply the scheduled damage tick.
           if (dealTick) {
-            ctx.dealDamage(char, enemy, 8, { kind: DAMAGE_SOURCES.dance.kind, fromSkill: true, text: '💖 LOVE TICK' });
+            ctx.dealDamage(char, enemy, SKILL_CONSTANTS.DANCE_DAMAGE_PER_TICK, { kind: DAMAGE_SOURCES.dance.kind, fromSkill: true, text: '💖 LOVE TICK' });
             ctx.createExplosion(enemy.x, enemy.y, '#ff66b2', 4);
           }
 

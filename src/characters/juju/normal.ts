@@ -30,7 +30,7 @@ const SKILL_CONSTANTS = {
   BLACK_HOLE_DURATION: 3.0,
   BLACK_HOLE_RADIUS: 250,
   BLACK_HOLE_PULL_SPEED: 4.8,
-  BLACK_HOLE_COLLAPSE_DAMAGE: 30,
+  BLACK_HOLE_COLLAPSE_DAMAGE: 24,
   BLACK_HOLE_KNOCKBACK_SPEED: 28.5,
   EMERGENCY_HP_RATIO: 0.10,
   EMERGENCY_ENEMY_STUN_DURATION: 1.0,
@@ -77,7 +77,7 @@ export const jujuConfig: CharacterConfig = {
   attackPower: 14,
   baseAttackRange: 45,
   skillName: '전술적 특이점 블랙홀',
-  skillDescription: '7초 쿨타임. 스킬 시전 시 현재 위치에 3초간 블랙홀을 소환합니다. 주변 250px 내 적들의 움직임을 원천 봉쇄(기절)하고 블랙홀 중심부로 강력하게 끌고 들어갑니다. 블랙홀 지속 중 주주는 완전 무적입니다. 만료 시 30 광역 충격파 피해와 초강력 넉백을 선사합니다. 패시브: 죽음 직전 위기(체력 10% 이하) 처할 시 1회 한정으로 블랙홀을 즉시 생성해 모든 적을 가두고, 가장 안전한 전장 가장자리로 탈출해 3초 무적을 얻습니다.',
+  skillDescription: `7초 쿨타임. 스킬 시전 시 현재 위치에 3초간 블랙홀을 소환합니다. 주변 250px 내 적들의 움직임을 원천 봉쇄(기절)하고 블랙홀 중심부로 강력하게 끌고 들어갑니다. 블랙홀 지속 중 주주는 완전 무적입니다. 만료 시 기본 광역 피해 ${SKILL_CONSTANTS.BLACK_HOLE_COLLAPSE_DAMAGE}와 넉백을 줍니다. 체력 10% 이하의 위기에 처하면 한 번 블랙홀을 즉시 생성해 모든 적을 가두고, 가장 안전한 전장 가장자리로 탈출해 3초간 피해에 면역이 됩니다.`,
   color: '#00bfff', // 홀로그램 하늘색
   skillChargeRate: 14.3, // 7초 쿨타임
   tier: 'S',
@@ -164,7 +164,7 @@ export const jujuConfig: CharacterConfig = {
         }
       }
 
-      // Black hole collapse (30 splash damage & extreme knockback)
+      // Black hole collapse and knockback
       if (js.skillDurationLeft <= 0) {
         js.skillActive = false;
         js.skillDurationLeft = 0;
@@ -195,7 +195,7 @@ export const jujuConfig: CharacterConfig = {
             }
           });
 
-          ctx.logMessage?.(`💥 [블랙홀 붕괴] 주주 ➡️ 블랙홀 특이점 폭발! 주변 적에게 30 광역 피해 및 초강력 외곽 넉백!`, 'skill');
+          ctx.logMessage?.(`💥 [블랙홀 붕괴] 주주 ➡️ 주변 적에게 기본 광역 피해 ${SKILL_CONSTANTS.BLACK_HOLE_COLLAPSE_DAMAGE} 및 넉백`, 'skill');
         }
       }
     }

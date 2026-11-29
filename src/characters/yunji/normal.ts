@@ -26,7 +26,7 @@ const SKILL_CONSTANTS = {
   SPEED: 1.45,
   ATTACK_POWER: 14,
   ATTACK_RANGE: 44,
-  CHARGE_SECONDS: 9,
+  CHARGE_SECONDS: 8.5,
   IMMUNITY_SECONDS: 5,
   DAMAGE_PER_STACK: 14,
   SPEED_PER_STACK: 0.05,
@@ -49,7 +49,7 @@ export const yunjiConfig: CharacterConfig = {
   baseAttackRange: SKILL_CONSTANTS.ATTACK_RANGE,
   skillChargeRate: 100 / SKILL_CONSTANTS.CHARGE_SECONDS,
   skillName: '초승달 참수',
-  skillDescription: `${SKILL_CONSTANTS.IMMUNITY_SECONDS}초 동안 피해 면역이 되고, 부딪힌 적에게 검흔을 남깁니다. 종료 시 적마다 검흔 하나당 ${SKILL_CONSTANTS.DAMAGE_PER_STACK} 피해를 한꺼번에 줍니다.`,
+  skillDescription: `기본 충전 시간은 ${SKILL_CONSTANTS.CHARGE_SECONDS}초입니다. ${SKILL_CONSTANTS.IMMUNITY_SECONDS}초 동안 피해 면역이 되고, 부딪힌 적에게 검흔을 남깁니다. 종료 시 적마다 검흔 하나당 ${SKILL_CONSTANTS.DAMAGE_PER_STACK} 피해를 한꺼번에 줍니다.`,
   detailedDescription: `적에게 검흔을 남기거나 벽에 부딪힐 때마다 스킬이 끝날 때까지 이동속도 +${SKILL_CONSTANTS.SPEED_PER_STACK * 100}%, 평타 피해 +${SKILL_CONSTANTS.ATTACK_PER_STACK}를 얻습니다. 검흔과 강화는 중첩 상한이 없습니다.`,
   // #endregion CONFIG
 

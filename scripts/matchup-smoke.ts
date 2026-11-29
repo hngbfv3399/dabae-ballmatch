@@ -62,14 +62,14 @@ fixed.dispatch.dealDamage(fixed.attacker, fixed.target, 20, { kind: 'fixedHp' })
 assert.equal(fixed.target.hp, fixed.target.maxHp - 20);
 
 const gossip = makeDuel(config('yoji'), config('jiho'));
-gossip.dispatch.dealDamage(gossip.attacker, gossip.target, 12, { kind: 'gossip' });
-assert.equal(gossip.target.hp, gossip.target.maxHp - 12);
+gossip.dispatch.dealDamage(gossip.attacker, gossip.target, 18, { kind: 'gossip' });
+assert.equal(gossip.target.hp, gossip.target.maxHp - 18);
 
 const gossipAttempts = [
-  { rolls: [0.9], ticks: 0 },
-  { rolls: [0.1, 0.9], ticks: 1 },
-  { rolls: [0.1, 0.1, 0.9], ticks: 2 },
-  { rolls: [0.1, 0.1, 0.1], ticks: 3 },
+  { rolls: [0.8], ticks: 0 },
+  { rolls: [0.79, 0.65], ticks: 1 },
+  { rolls: [0.79, 0.64, 0.65], ticks: 2 },
+  { rolls: [0.79, 0.64, 0.64], ticks: 3 },
 ];
 for (const { rolls, ticks } of gossipAttempts) {
   const { attacker, target, dispatch } = makeDuel(config('yoji'), config('jiho'));
@@ -95,7 +95,7 @@ for (const { rolls, ticks } of gossipAttempts) {
     attacker.onUpdate?.(attacker, 0.49, dispatch);
     assert.equal(target.hp, target.maxHp, 'Damage starts at the first interval boundary');
     attacker.onUpdate?.(attacker, 1.01, dispatch);
-    assert.equal(target.hp, target.maxHp - 12 * ticks);
+    assert.equal(target.hp, target.maxHp - 18 * ticks);
     assert.equal(attacker.totalCcDuration, 0.5 * ticks);
     assert.equal(target.restrainedBy, undefined);
     assert.equal(rollsUsed, rolls.length);
@@ -164,7 +164,7 @@ for (const effect of ['stun', 'confusion', 'charm', 'restraint', 'death'] as con
   dispatch.characters.push(source);
   attacker.onUpdate?.(attacker, 1, dispatch);
   const hpAfterFirstHit = target.hp;
-  assert.ok(hpAfterFirstHit < target.maxHp);
+  assert.ok(Math.abs(target.maxHp - hpAfterFirstHit - 6.3) < 1e-8);
   switch (effect) {
     case 'stun': dispatch.applyStun(source, attacker, 1); break;
     case 'confusion': dispatch.applyConfusion(source, attacker, 1, 0.2); break;

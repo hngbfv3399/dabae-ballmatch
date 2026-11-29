@@ -32,7 +32,7 @@ const DAMAGE_SOURCES = {
 
 const SKILL_CONSTANTS = {
   DAMAGE_TAKEN_PERCENT: { melee: 110, projectile: 100, precision: 110, impact: 105, area: 90, disruption: 110, attrition: 95 },
-  WARNING_DURATION: 1.5,
+  WARNING_DURATION: 1.2,
   BOMBARDMENT_DURATION: 4.8,
 };
 // #endregion CONSTANTS
@@ -50,7 +50,7 @@ export const chanikConfig: CharacterConfig = {
   attackPower: 14,
   baseAttackRange: 45,
   skillName: '포격 지원 요청 (Artillery Strike)',
-  skillDescription: '8초 쿨타임. 맵 전체에 공습경보를 내리고 무차별 전탄 폭격을 요청합니다. 스킬이 유지되는 동안 맵 전체의 모든 적은 이동 속도가 20% 감소하며, 1.5초 뒤 맵 전체 영역에 4.8초 동안 포탄들이 무차별 연속 낙하하여 폭발당 반경 135px 범위에 10의 피해와 강한 넉백을 입힙니다.',
+  skillDescription: `8초 쿨타임. 맵 전체에 공습경보를 내리고 무차별 전탄 폭격을 요청합니다. 스킬이 유지되는 동안 맵 전체의 모든 적은 이동 속도가 20% 감소하며, ${SKILL_CONSTANTS.WARNING_DURATION}초 뒤 맵 전체 영역에 ${SKILL_CONSTANTS.BOMBARDMENT_DURATION}초 동안 포탄들이 무차별 연속 낙하하여 폭발당 반경 135px 범위에 10의 피해와 강한 넉백을 입힙니다.`,
   color: '#4b5320', // 군용 국방색
   skillChargeRate: 12.5, // 8초 쿨타임 (100 / 8 = 12.5)
   tier: 'A',
@@ -66,7 +66,7 @@ export const chanikConfig: CharacterConfig = {
     // The common engine only starts filling the gauge after this becomes false.
     char.skillActive = true;
 
-    ctx.addFloatingText(char.x, char.y - 45, '🚨 공습경보 발령!', '#ff3300', 1.5);
+    ctx.addFloatingText(char.x, char.y - 45, '🚨 공습경보 발령!', '#ff3300', SKILL_CONSTANTS.WARNING_DURATION);
     console.log(`📻 [포격 요청] 찬익 -> 맵 전체 무차별 전탄 융단폭격 지원 요청! (공습경보 가동)`);
     ctx.logMessage?.(`📻 [포격 요청] 찬익 ➡️ 맵 전체 무차별 융단폭격 개시!`, 'skill');
 

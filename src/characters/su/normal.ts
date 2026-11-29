@@ -25,7 +25,7 @@ const DAMAGE_SOURCES = {
 
 const SKILL_CONSTANTS = {
   DAMAGE_TAKEN_PERCENT: { melee: 115, projectile: 90, precision: 95, impact: 110, area: 110, disruption: 105, attrition: 100 },
-  COOLDOWN: 6,
+  COOLDOWN: 6.5,
   INVISIBILITY_DURATION: 1.5,
   LEG_CHANCE: 0.30,        // 30% leg shot
   BODY_CHANCE: 0.60,       // 60% body shot (cumulative 90%)
@@ -100,9 +100,9 @@ export const suConfig: CharacterConfig = {
   attackPower: 0,
   baseAttackRange: 60,
   skillName: '정밀 저격 (Sniper shot)',
-  skillDescription: '기본 공격력 0. 가장 가까운 대상을 저격합니다. 다리(30% 확률, 20 피해), 바디(60% 확률, 40 피해), 헤드(10% 확률, 대상 최대 체력의 80% 절대 피해) 중 무작위 부위를 저격합니다. 추가로 스킬 사용 시 1.5초간 은신 및 대미지 면역 상태가 됩니다. (쿨타임 6초)',
+  skillDescription: `기본 공격력 0. 가장 가까운 대상을 저격합니다. 다리(30% 확률, 20 피해), 바디(60% 확률, 40 피해), 헤드(10% 확률, 대상 최대 체력의 80% 절대 피해) 중 무작위 부위를 저격합니다. 추가로 스킬 사용 시 1.5초간 은신 및 대미지 면역 상태가 됩니다. (기본 충전 ${SKILL_CONSTANTS.COOLDOWN}초)`,
   color: '#ff2d55',
-  skillChargeRate: 16.7,
+  skillChargeRate: 100 / SKILL_CONSTANTS.COOLDOWN,
   tier: 'C',
   role: 'Sniper',
   detailedDescription: '수는 평타 공격력을 완전히 배제한 채 치명적인 은신 한 방 공격에 몰두하는 극단적인 저격수 캐릭터입니다. 스킬 발동 시 1.5초간 은신 및 무적 상태로 돌입해 적들의 시야에서 완전히 사라지며, 10%의 초필살 확률로 상대방의 최대 체력 80%를 날려버리는 파멸적인 헤드샷을 꽂아 전장을 폭발시키는 치명적인 스나이퍼입니다.',
