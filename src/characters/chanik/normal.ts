@@ -183,7 +183,7 @@ export const chanikConfig: CharacterConfig = {
           if (enemy.isDead || enemy.id === char.id) return;
           const dist = Math.hypot(enemy.x - proj.targetX, enemy.y - proj.targetY);
           if (dist <= targetRadius) {
-            ctx.dealDamage(char, enemy, 10, { kind: DAMAGE_SOURCES.bombardment.kind, text: '💥 BOMBARD!' });
+            ctx.dealDamage(char, enemy, 10, { kind: DAMAGE_SOURCES.bombardment.kind, fromSkill: true, text: '💥 BOMBARD!' });
             
             // Strong explosion knockback
             const kAngle = Math.atan2(enemy.y - proj.targetY, enemy.x - proj.targetX);

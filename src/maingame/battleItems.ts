@@ -7,7 +7,8 @@ export const EQUIPMENT_SLOTS = 2;
 export const CONSUMABLE_DROP_RADIUS = 15;
 
 type EquipmentStat = 'speed' | 'damage' | 'guard' | 'wallCharge' | 'attackRate' | 'passiveCharge' | 'combatCharge'
-  | 'lowHealthSpeed' | 'lowHealthDamage' | 'lowHealthGuard' | 'closeDamage' | 'distantDamage' | 'knockoutCharge';
+  | 'lowHealthSpeed' | 'lowHealthDamage' | 'lowHealthGuard' | 'closeDamage' | 'distantDamage' | 'knockoutCharge'
+  | 'skillDamage' | 'skillGuard';
 
 interface EquipmentItem {
   name: string;
@@ -38,6 +39,8 @@ export const EQUIPMENT_ITEMS: readonly EquipmentItem[] = [
   { name: '접전 고리', description: '중심 거리 90px 이내의 적에게 주는 일반 피해 +9%', stats: { closeDamage: 0.09 } },
   { name: '견제 휘장', description: '중심 거리 160px 이상인 적에게 주는 일반 피해 +9%', stats: { distantDamage: 0.09 } },
   { name: '전리 배지', description: '적 본체를 처치하면 스킬 게이지 +15%p', stats: { knockoutCharge: 15 } },
+  { name: '비전 증폭기', description: '주는 일반 스킬 피해 +10%', stats: { skillDamage: 0.10 } },
+  { name: '술식 외투', description: '받는 일반 스킬 피해 −10%', stats: { skillGuard: 0.10 } },
 ];
 
 export const CONSUMABLE_ITEMS = {
@@ -48,6 +51,7 @@ export const CONSUMABLE_ITEMS = {
   oil: { name: '맹공 오일', description: '다음에 적중하는 일반 피해 +4', amount: 4 },
   coolant: { name: '냉각 패치', description: '다음 기본 공격의 재사용 시간 0.35초 감소', amount: 0.35 },
   pulse: { name: '방전 캡슐', description: '스킬 대기 중 다음 일반 피해 적중 시 게이지 최대 +12%p', amount: 12 },
+  rune: { name: '과충전 룬', description: '다음에 적중하는 일반 스킬 피해 +5', amount: 5 },
 } as const;
 
 export type ConsumableId = keyof typeof CONSUMABLE_ITEMS;
@@ -112,16 +116,18 @@ export function isItemDamage(kind: DamageKind): kind is MatchupDamageKind {
   return Object.hasOwn(MATCHUP_DAMAGE_LABELS, kind);
 }
 
-export function itemDamageMultiplier(attacker: CharacterState, defender: CharacterState, kind: MatchupDamageKind) {
+export function itemDamageMultiplier(attacker: CharacterState, defender: CharacterState, kind: MatchupDamageKind, fromSkill = false) {
   if (!attacker.battleItems && !defender.battleItems) return 1;
 
   const distance = Math.hypot(attacker.x - defender.x, attacker.y - defender.y);
   const outgoing = equipmentBonus(attacker, 'damage')
+    + (fromSkill ? equipmentBonus(attacker, 'skillDamage') : 0)
     + (attacker.hp <= attacker.maxHp * LOW_HEALTH_THRESHOLD ? equipmentBonus(attacker, 'lowHealthDamage') : 0)
     + (distance <= CLOSE_DISTANCE ? equipmentBonus(attacker, 'closeDamage') : 0)
     + (distance >= DISTANT_DISTANCE ? equipmentBonus(attacker, 'distantDamage') : 0)
     + (attacker.battleItems?.equipment.reduce((sum, item) => sum + (item.outgoing?.[kind] ?? 0), 0) ?? 0);
   const incoming = equipmentBonus(defender, 'guard')
+    + (fromSkill ? equipmentBonus(defender, 'skillGuard') : 0)
     + (defender.hp <= defender.maxHp * LOW_HEALTH_THRESHOLD ? equipmentBonus(defender, 'lowHealthGuard') : 0)
     + (defender.battleItems?.equipment.reduce((sum, item) => sum + (item.incoming?.[kind] ?? 0), 0) ?? 0);
   return (1 + outgoing) * (1 - incoming);

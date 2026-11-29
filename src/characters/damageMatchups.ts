@@ -31,6 +31,7 @@ export const DAMAGE_SOURCE_LABELS = {
 export interface DamageEvent {
   kind: DamageKind;
   text?: string;
+  fromSkill?: boolean;
 }
 
 export function getDamageTakenPercent(profile: DamageTakenPercent | undefined, kind: DamageKind): number {

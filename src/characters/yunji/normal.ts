@@ -75,7 +75,7 @@ export const yunjiConfig: CharacterConfig = {
     for (const mark of marks?.values() ?? []) {
       if (!isEnemy(char, mark.target)) continue;
       ctx.createExplosion(mark.target.x, mark.target.y, char.color, 18);
-      ctx.dealDamage(char, mark.target, mark.stacks * SKILL_CONSTANTS.DAMAGE_PER_STACK, { kind: DAMAGE_SOURCES.marks.kind, text: '🌙 검흔 폭발' });
+      ctx.dealDamage(char, mark.target, mark.stacks * SKILL_CONSTANTS.DAMAGE_PER_STACK, { kind: DAMAGE_SOURCES.marks.kind, fromSkill: true, text: '🌙 검흔 폭발' });
     }
   },
   getMovementMultiplier(source: YunjiState, target) {

@@ -1216,7 +1216,7 @@ export class GameLounge {
     attacker: CharacterState,
     target: CharacterState,
     amount: number,
-    { kind, text: customText }: DamageEvent = { kind: DEFAULT_BASIC_DAMAGE_KIND },
+    { kind, text: customText, fromSkill = false }: DamageEvent = { kind: DEFAULT_BASIC_DAMAGE_KIND },
   ) {
     if (target.isDead) return false;
 
@@ -1259,9 +1259,11 @@ export class GameLounge {
 
     const itemDamage = attacker !== target && finalDamage > 0 && isItemDamage(kind);
     const oiled = itemDamage && hasConsumable(attacker, "oil");
+    const hasSkillRune = itemDamage && fromSkill && hasConsumable(attacker, "rune");
     if (itemDamage) {
       if (oiled) finalDamage += CONSUMABLE_ITEMS.oil.amount;
-      finalDamage *= itemDamageMultiplier(attacker, target, kind);
+      if (hasSkillRune) finalDamage += CONSUMABLE_ITEMS.rune.amount;
+      finalDamage *= itemDamageMultiplier(attacker, target, kind, fromSkill);
     }
 
     // Apply the defender's matchup once, before shields and damage reactions.
@@ -1287,6 +1289,7 @@ export class GameLounge {
       if (finalDamage === 0) return false;
     }
     if (oiled && finalDamage > 0) consumeBattleItem(attacker, "oil", this.onBattleItemUsed);
+    if (hasSkillRune && finalDamage > 0) consumeBattleItem(attacker, "rune", this.onBattleItemUsed);
     if (itemDamage && finalDamage > 0 && !attacker.skillActive && !attacker.isDead && attacker.skillGauge < 100 &&
       consumeBattleItem(attacker, "pulse", this.onBattleItemUsed)) {
       attacker.skillGauge = Math.min(100, attacker.skillGauge + CONSUMABLE_ITEMS.pulse.amount);

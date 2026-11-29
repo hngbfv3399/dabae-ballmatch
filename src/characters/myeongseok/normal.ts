@@ -222,7 +222,7 @@ export const myeongseokConfig: CharacterConfig = {
           }
 
           // Damage application & knockback
-          ctx.dealDamage(char, enemy, ball.damage, { kind: DAMAGE_SOURCES.strike.kind, text: '🎳 STRIKE!' });
+          ctx.dealDamage(char, enemy, ball.damage, { kind: DAMAGE_SOURCES.strike.kind, fromSkill: true, text: '🎳 STRIKE!' });
           
           enemy.vx += nx * 4.5;
           enemy.vy += ny * 4.5;

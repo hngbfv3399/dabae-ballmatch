@@ -160,7 +160,7 @@ export const suConfig: CharacterConfig = {
       } else {
         ctx.logMessage?.(`🔫 [저격 시전] 수 ➡️ ${target.name} | 판정: ${hitPartText} (피해량: ${damage})`, 'skill');
       }
-      ctx.dealDamage(char, target, damage, { kind: isHeadshot ? DAMAGE_SOURCES.headshot.kind : DAMAGE_SOURCES.bodyShot.kind, text: hitPartText });
+      ctx.dealDamage(char, target, damage, { kind: isHeadshot ? DAMAGE_SOURCES.headshot.kind : DAMAGE_SOURCES.bodyShot.kind, fromSkill: true, text: hitPartText });
 
       // Laser trail
       const activeTrails = (char as any).activeTrails || [];

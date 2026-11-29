@@ -162,7 +162,7 @@ export const yojiConfig: CharacterConfig = {
     while (hold.ticks < dueTicks && !char.isDead && !target.isDead) {
       hold.ticks++;
       const tickTime = hold.ticks * SKILL_CONSTANTS.TICK_SECONDS;
-      if (hold.damagePerTick > 0 && ctx.dealDamage(char, target, hold.damagePerTick, { kind: DAMAGE_SOURCES.gossip.kind, text: '내상' })) {
+      if (hold.damagePerTick > 0 && ctx.dealDamage(char, target, hold.damagePerTick, { kind: DAMAGE_SOURCES.gossip.kind, fromSkill: true, text: '내상' })) {
         ctx.createExplosion(target.x, target.y, GOSSIP_COLOR, 9);
       }
       if (char.isDead || target.isDead) {

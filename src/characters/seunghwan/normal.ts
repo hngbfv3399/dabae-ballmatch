@@ -180,7 +180,7 @@ export const seunghwanConfig: CharacterConfig = {
     while (cage.hits < dueHits && !char.isDead && !cage.target.isDead) {
       cage.hits += 1;
       ctx.createExplosion(cage.target.x, cage.target.y, CAGE_COLOR, 12);
-      ctx.dealDamage(char, cage.target, SKILL_CONSTANTS.DAMAGE_PER_HIT, { kind: DAMAGE_SOURCES.cage.kind, text: '🥊 철장 난타' });
+      ctx.dealDamage(char, cage.target, SKILL_CONSTANTS.DAMAGE_PER_HIT, { kind: DAMAGE_SOURCES.cage.kind, fromSkill: true, text: '🥊 철장 난타' });
     }
 
     if (cage.target.isDead || char.skillDurationLeft <= SKILL_CONSTANTS.TIMER_PRECISION) release(char);

@@ -114,7 +114,7 @@ export const seyeonConfig: CharacterConfig = {
 
           // C. DOT Damage (8 damage tick -> amplifies to 12 via onTakeDamage)
           if (dealTick) {
-            ctx.dealDamage(char, enemy, 8, { kind: DAMAGE_SOURCES.dance.kind, text: '💖 LOVE TICK' });
+            ctx.dealDamage(char, enemy, 8, { kind: DAMAGE_SOURCES.dance.kind, fromSkill: true, text: '💖 LOVE TICK' });
             ctx.createExplosion(enemy.x, enemy.y, '#ff66b2', 4);
           }
 

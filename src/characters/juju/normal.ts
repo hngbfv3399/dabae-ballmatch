@@ -186,7 +186,7 @@ export const jujuConfig: CharacterConfig = {
             const dist = Math.hypot(dx, dy);
 
             if (dist <= SKILL_CONSTANTS.BLACK_HOLE_RADIUS) {
-              ctx.dealDamage(js, enemy, SKILL_CONSTANTS.BLACK_HOLE_COLLAPSE_DAMAGE, { kind: DAMAGE_SOURCES.collapse.kind, text: '💥 SINGULARITY!' });
+              ctx.dealDamage(js, enemy, SKILL_CONSTANTS.BLACK_HOLE_COLLAPSE_DAMAGE, { kind: DAMAGE_SOURCES.collapse.kind, fromSkill: true, text: '💥 SINGULARITY!' });
               
               // Knockback outwards (speed 28.5)
               const angle = Math.atan2(dy, dx);

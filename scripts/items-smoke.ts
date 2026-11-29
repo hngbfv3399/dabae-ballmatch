@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { createCharacterState } from '../src/characterManager.ts';
 import type { CharacterConfig, CharacterState } from '../src/characters/character.interface.ts';
+import { gaeunConfig } from '../src/characters/gaeun/normal.ts';
+import { yunjiConfig } from '../src/characters/yunji/normal.ts';
 import {
   CONSUMABLE_ITEMS, EQUIPMENT_ITEMS, equipmentBonus, grantEquipment, itemDamageMultiplier, itemMovementMultiplier,
   takeConsumableDrop,
@@ -28,9 +30,9 @@ function freeze(fighters: CharacterState[]) {
   for (const char of fighters) char.vx = char.vy = 0;
 }
 
-assert.equal(EQUIPMENT_ITEMS.length, 20);
-assert.equal(Object.keys(CONSUMABLE_ITEMS).length, 7);
-assert.equal(new Set([...EQUIPMENT_ITEMS, ...Object.values(CONSUMABLE_ITEMS)].map((item) => item.name)).size, 27);
+assert.equal(EQUIPMENT_ITEMS.length, 22);
+assert.equal(Object.keys(CONSUMABLE_ITEMS).length, 8);
+assert.equal(new Set([...EQUIPMENT_ITEMS, ...Object.values(CONSUMABLE_ITEMS)].map((item) => item.name)).size, 30);
 
 const equipped = fighter('equipped', 0);
 assert.equal(grantEquipment(equipped, () => 0).name, EQUIPMENT_ITEMS[0].name);
@@ -63,8 +65,10 @@ assert.equal(timedArena.getDroppedConsumable(), undefined);
 assert.equal(timedArena['itemSupply']?.equipmentTimeLeft, 15);
 
 const savedRandom = Math.random;
+const consumableNames = Object.keys(CONSUMABLE_ITEMS);
+const dropRolls = [(consumableNames.indexOf('sprint') + 0.5) / consumableNames.length, 0.5, 0.5];
 try {
-  Math.random = () => 0.5;
+  Math.random = () => dropRolls.shift() ?? 0.5;
   timedArena['update'](5);
 } finally {
   Math.random = savedRandom;
@@ -140,4 +144,48 @@ assert.equal(equipmentBonus(attacker, 'knockoutCharge'), 15);
 dispatch.dealDamage(attacker, target, 200, { kind: 'projectile' });
 assert.equal(attacker.skillGauge, 86.5);
 
-console.log('Battle items verified: 20 equipment, 7 consumables, supply, match rules, and automatic effects.');
+const skillAmp = EQUIPMENT_ITEMS.findIndex((item) => item.stats?.skillDamage);
+const skillGuard = EQUIPMENT_ITEMS.findIndex((item) => item.stats?.skillGuard);
+assert.ok(skillAmp >= 0 && skillGuard >= 0);
+
+const leapArena = makeArena(true, [
+  createCharacterState(gaeunConfig, 0, 2, size.width, size.height),
+  createCharacterState({ ...config, damageTakenPercent: { impact: 105 } }, 1, 2, size.width, size.height),
+]);
+const [leaper, landingTarget] = leapArena['characters'];
+leaper.battleItems = inventory([skillAmp], { rune: 1 });
+landingTarget.battleItems = inventory([skillGuard]);
+Object.assign(leaper, { x: 320, y: 300 });
+Object.assign(landingTarget, { x: 400, y: 300 });
+const leapContext = leapArena['getBehaviorContext']();
+leapArena['performBasicAttack'](leaper, landingTarget);
+assert.equal(landingTarget.hp, 87);
+leapContext.dealDamage(leaper, landingTarget, 1, { kind: 'fixedHp', fromSkill: true });
+assert.equal(landingTarget.hp, 86);
+assert.equal(leaper.battleItems.consumables.rune, 1);
+landingTarget.onTakeDamage = (_target, _attacker, damage) => ({ finalDamage: damage, blocked: true });
+leapArena['triggerSkill'](leaper);
+leaper.onUpdate?.(leaper, 1.2, leapContext);
+assert.equal(landingTarget.hp, 86);
+assert.equal(leaper.battleItems.consumables.rune, 1);
+landingTarget.onTakeDamage = undefined;
+leapArena['triggerSkill'](leaper);
+leaper.onUpdate?.(leaper, 1.2, leapContext);
+assert.ok(Math.abs(landingTarget.hp - 60.01) < 1e-8);
+assert.equal(leaper.battleItems.consumables.rune, undefined);
+
+const crescentArena = makeArena(true, [createCharacterState(yunjiConfig, 0, 2, size.width, size.height), fighter('foe', 1)]);
+const [yunji, markedFighter] = crescentArena['characters'];
+yunji.battleItems = inventory([skillAmp], { rune: 1 });
+const crescentContext = crescentArena['getBehaviorContext']();
+crescentArena['triggerSkill'](yunji);
+yunji.onCollisionWithTarget?.(yunji, markedFighter, crescentContext);
+crescentArena['performBasicAttack'](yunji, markedFighter);
+assert.equal(markedFighter.hp, 84, 'A buffed basic attack is still a basic attack');
+assert.equal(yunji.battleItems.consumables.rune, 1);
+yunji.onUpdate?.(yunji, yunji.skillDurationLeft, crescentContext);
+assert.equal(yunji.skillActive, false);
+assert.ok(Math.abs(markedFighter.hp - 63.1) < 1e-8, 'Delayed skill damage still benefits from skill items');
+assert.equal(yunji.battleItems.consumables.rune, undefined);
+
+console.log('Battle items verified: 22 equipment, 8 consumables, supply, and skill damage interactions.');

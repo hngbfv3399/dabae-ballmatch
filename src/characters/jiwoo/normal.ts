@@ -124,7 +124,7 @@ export const jiwooConfig: CharacterConfig = {
   // ═══════════════════════════════════════════
   onTakeDamage(target: CharacterState, attacker: CharacterState, damage: number, ctx: CharacterBehaviorContext) {
     if (target.skillActive) {
-      ctx.dealDamage(target, attacker, damage * SKILL_CONSTANTS.REFLECT_DAMAGE_RATIO, { kind: DAMAGE_SOURCES.vanity.kind, text: '🪞 허식 반사' });
+      ctx.dealDamage(target, attacker, damage * SKILL_CONSTANTS.REFLECT_DAMAGE_RATIO, { kind: DAMAGE_SOURCES.vanity.kind, fromSkill: true, text: '🪞 허식 반사' });
       ctx.addFloatingText(attacker.x, attacker.y - 50, `🪞 ${Math.round(damage)} 반사!`, target.color, 1);
       return { finalDamage: damage, blocked: true };
     }

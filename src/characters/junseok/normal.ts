@@ -109,7 +109,7 @@ export const junseokConfig: CharacterConfig = {
       if (point.timeLeft > 0) return;
       ctx.characters.forEach((target) => {
         if (target.isDead || target.id === char.id || !isEnemy(char, target) || Math.hypot(target.x - point.x, target.y - point.y) > point.radius + target.radius) return;
-        ctx.dealDamage(char, target, point.damage, { kind: DAMAGE_SOURCES.blockade.kind, text: point.enhanced ? '🎯 포위 폭발' : '📍 차단 폭발' });
+        ctx.dealDamage(char, target, point.damage, { kind: DAMAGE_SOURCES.blockade.kind, fromSkill: true, text: point.enhanced ? '🎯 포위 폭발' : '📍 차단 폭발' });
         const angle = Math.atan2(target.y - point.y, target.x - point.x);
         const force = point.enhanced ? SKILL_CONSTANTS.ENHANCED_KNOCKBACK : SKILL_CONSTANTS.BASE_KNOCKBACK;
         target.vx += Math.cos(angle) * force;

@@ -134,7 +134,7 @@ export const gaeunConfig: CharacterConfig = {
     ctx.createExplosion(char.x, char.y, '#e9e3ff', 24);
     for (const enemy of ctx.characters) {
       if (isEnemy(char, enemy) && Math.hypot(enemy.x - char.x, enemy.y - char.y) <= SKILL_CONSTANTS.LANDING_RADIUS + enemy.radius) {
-        ctx.dealDamage(char, enemy, SKILL_CONSTANTS.LANDING_DAMAGE, { kind: DAMAGE_SOURCES.landing.kind, text: '🍃 도약 강타' });
+        ctx.dealDamage(char, enemy, SKILL_CONSTANTS.LANDING_DAMAGE, { kind: DAMAGE_SOURCES.landing.kind, fromSkill: true, text: '🍃 도약 강타' });
       }
     }
     clearLeap(char);

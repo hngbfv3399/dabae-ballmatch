@@ -177,7 +177,7 @@ export const jihoConfig: CharacterConfig = {
             if (enemy.isDead || enemy.id === char.id) return;
             const dist = Math.hypot(enemy.x - char.x, enemy.y - char.y);
             if (dist <= SKILL_CONSTANTS.COMPILE_SUCCESS_SPLASH_RADIUS) {
-              ctx.dealDamage(char, enemy, SKILL_CONSTANTS.COMPILE_SUCCESS_SPLASH_DMG, { kind: DAMAGE_SOURCES.compile.kind, text: '💻 SYSTEM BLAST!' });
+              ctx.dealDamage(char, enemy, SKILL_CONSTANTS.COMPILE_SUCCESS_SPLASH_DMG, { kind: DAMAGE_SOURCES.compile.kind, fromSkill: true, text: '💻 SYSTEM BLAST!' });
               ctx.createExplosion(enemy.x, enemy.y, '#00ffcc', 8);
               
               // Knockback
@@ -228,7 +228,7 @@ export const jihoConfig: CharacterConfig = {
           char.vy = 0;
 
           const selfDamage = Math.round(char.attackPower * SKILL_CONSTANTS.COMPILE_FAIL_SELF_DMG_MULTIPLIER);
-          ctx.dealDamage(char, char, selfDamage, { kind: DAMAGE_SOURCES.failure.kind, text: 'RUNTIME ERROR!' });
+          ctx.dealDamage(char, char, selfDamage, { kind: DAMAGE_SOURCES.failure.kind, fromSkill: true, text: 'RUNTIME ERROR!' });
         }
       }
       return;

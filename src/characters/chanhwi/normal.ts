@@ -172,7 +172,7 @@ export const chanhwiConfig: CharacterConfig = {
 
             const targetHp = Math.round(enemy.maxHp * hpRatio);
             const damage = Math.max(1, enemy.hp - targetHp);
-            ctx.dealDamage(char, enemy, damage, { kind: DAMAGE_SOURCES.repulsion.kind, text: `💥 신라천정(${Math.round(hpRatio * 100)}%)` });
+            ctx.dealDamage(char, enemy, damage, { kind: DAMAGE_SOURCES.repulsion.kind, fromSkill: true, text: `💥 신라천정(${Math.round(hpRatio * 100)}%)` });
             ctx.applyStun(char, enemy, SKILL_CONSTANTS.STUN_DURATION);
 
             const effectText = `거리: ${Math.round(dist)}px, HP ${Math.round(hpRatio * 100)}%만 남김, ${SKILL_CONSTANTS.STUN_DURATION}초 기절 (넉백 없음)`;

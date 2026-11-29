@@ -187,7 +187,7 @@ export const mongshilConfig: CharacterConfig = {
           target.hp = Math.min(target.maxHp, target.hp + SKILL_CONSTANTS.RESIDUE_ALLY_HEAL);
           ctx.addFloatingText(target.x, target.y - 35, `+${SKILL_CONSTANTS.RESIDUE_ALLY_HEAL} 독성 케어`, '#39ff14', 1);
         } else {
-          ctx.dealDamage(char, target, SKILL_CONSTANTS.RESIDUE_ENEMY_DAMAGE, { kind: DAMAGE_SOURCES.toxicResidue.kind, text: '🧪 독성 잔향' });
+          ctx.dealDamage(char, target, SKILL_CONSTANTS.RESIDUE_ENEMY_DAMAGE, { kind: DAMAGE_SOURCES.toxicResidue.kind, fromSkill: true, text: '🧪 독성 잔향' });
         }
       });
     });

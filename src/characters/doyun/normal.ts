@@ -250,7 +250,7 @@ function executeDunkSlam(char: CharacterState, target: CharacterState | undefine
     const dist = Math.hypot(enemy.x - slamX, enemy.y - slamY);
     if (dist <= SKILL_CONSTANTS.SPLASH_RADIUS) {
       const damage = Math.round(char.attackPower * SKILL_CONSTANTS.DMG_MULTIPLIER) + SKILL_CONSTANTS.DMG_BASE;
-      ctx.dealDamage(char, enemy, damage, { kind: DAMAGE_SOURCES.slam.kind, text: 'DUNK SLAM!' });
+      ctx.dealDamage(char, enemy, damage, { kind: DAMAGE_SOURCES.slam.kind, fromSkill: true, text: 'DUNK SLAM!' });
       hitEnemy = true;
 
       // Strong knockback
