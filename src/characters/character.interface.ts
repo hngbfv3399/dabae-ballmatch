@@ -1,4 +1,5 @@
 import type { DamageEvent, DamageSource, DamageTakenPercent } from './damageMatchups';
+import type { BattleInventory } from '../maingame/battleItems';
 
 export type CrowdControlType = 'stun' | 'confusion' | 'charm';
 
@@ -90,6 +91,7 @@ export interface CharacterConfig {
 }
 
 export interface CharacterState extends CharacterConfig {
+  battleItems?: BattleInventory;
   x: number;
   y: number;
   vx: number;

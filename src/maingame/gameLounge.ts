@@ -10,11 +10,27 @@ import type { DuelFrame, FloatingText, Particle } from "./duelPlayback";
 import { checkWallCollision, resolveCollision, limitMinSpeed } from "./physics";
 import { finalizeMatchResults } from "./matchResults";
 import { getCharacterStatusEffects } from "./statusEffects";
+import {
+  EQUIPMENT_INTERVAL, CONSUMABLE_DROP_INTERVAL, CONSUMABLE_DROP_RADIUS, CONSUMABLE_ITEMS,
+  advanceBattleItems, consumeBattleItem, createConsumableDrop, equipmentBonus, grantEquipment,
+  hasConsumable, isItemDamage, itemDamageMultiplier, itemMovementMultiplier, takeConsumableDrop,
+} from "./battleItems";
+import type { ConsumableDrop } from "./battleItems";
 import type { TeamGameType } from "../maps";
 
 interface RelicGem {
   x: number;
   y: number;
+}
+
+interface ItemSupply {
+  equipmentTimeLeft: number;
+  dropTimeLeft: number;
+  drop?: ConsumableDrop;
+}
+
+function canReceiveBattleItem(fighter: CharacterState) {
+  return !fighter.isDead && !fighter.id.includes("eunsu_clone") && fighter.id !== "dummy";
 }
 
 export class GameLounge {
@@ -35,6 +51,7 @@ export class GameLounge {
   private lastTime: number = 0;
   private simulationSpeed: number = 1.0;
   private roundTimer: number = 90.0;
+  private itemSupply?: ItemSupply;
 
   // 게임 오버 애니메이션 지연을 위한 변수들
   private isGameOver: boolean = false;
@@ -119,6 +136,62 @@ export class GameLounge {
 
   private log(...fields: unknown[]) {
     if (!this.headless) console.log(...fields);
+  }
+
+  private showBattleItem(fighter: CharacterState, text: string, color: string, offset: number) {
+    this.floatingTexts.push({ x: fighter.x, y: fighter.y - fighter.radius - offset, text, color, life: 1.6 });
+    this.log(`[아이템] ${fighter.name} · ${text}`);
+    this.onLogMessage?.(`[아이템] ${fighter.name} · ${text}`, "skill");
+  }
+
+  private onBattleItemUsed = (fighter: CharacterState, name: string) => {
+    this.showBattleItem(fighter, `${name} 사용`, "#a6f5d4", 50);
+  };
+
+  private updateItemSupply(dt: number, fighters: CharacterState[]) {
+    const supply = this.itemSupply;
+    if (!supply || this.isGameOver) return;
+
+    supply.equipmentTimeLeft -= dt;
+    while (supply.equipmentTimeLeft <= 1e-9) {
+      supply.equipmentTimeLeft += EQUIPMENT_INTERVAL;
+      for (const fighter of fighters) {
+        if (!canReceiveBattleItem(fighter)) continue;
+        const item = grantEquipment(fighter);
+        const text = item.replaced ? `${item.name} 장착 · ${item.replaced} 교체` : `${item.name} 장착`;
+        this.showBattleItem(fighter, text, "#ffe4a0", 28);
+      }
+    }
+
+    supply.dropTimeLeft -= dt;
+    if (supply.dropTimeLeft <= 1e-9) {
+      do {
+        supply.dropTimeLeft += CONSUMABLE_DROP_INTERVAL;
+      } while (supply.dropTimeLeft <= 1e-9);
+      supply.drop = createConsumableDrop(this.canvas.width, this.canvas.height);
+    }
+  }
+
+  private collectConsumableDrop(fighters: CharacterState[]) {
+    const supply = this.itemSupply;
+    const drop = supply?.drop;
+    if (!supply || !drop || this.isGameOver) return;
+
+    let closest: CharacterState | undefined;
+    let closestDistance = Infinity;
+    for (const fighter of fighters) {
+      if (!canReceiveBattleItem(fighter) || fighter.airborneHeight || fighter.restrainedBy) continue;
+      const distance = Math.hypot(fighter.x - drop.x, fighter.y - drop.y);
+      if (distance <= fighter.radius + CONSUMABLE_DROP_RADIUS && distance < closestDistance) {
+        closest = fighter;
+        closestDistance = distance;
+      }
+    }
+
+    if (!closest) return;
+    supply.drop = undefined;
+    const name = takeConsumableDrop(closest, drop);
+    this.showBattleItem(closest, `${name} 획득`, "#9aead0", 28);
   }
 
   /**
@@ -427,6 +500,7 @@ export class GameLounge {
     selectedCharacters: CharacterState[],
     simulationSpeed: number = 1.0,
     teamGameType: TeamGameType = "deathmatch",
+    options: { battleItems?: boolean } = {},
   ) {
     this.arenaEffects?.replaceChildren();
     this.characters = JSON.parse(JSON.stringify(selectedCharacters)); // 딥카피로 초기 상태 보존
@@ -441,6 +515,7 @@ export class GameLounge {
     this.gameOverTimer = 0;
     this.winnerCharacter = null;
     this.roundTimer = 90.0;
+    this.itemSupply = options.battleItems ? { equipmentTimeLeft: EQUIPMENT_INTERVAL, dropTimeLeft: CONSUMABLE_DROP_INTERVAL } : undefined;
     this.eliminationOrder = [];
     this.eliminationCount = 0;
     this.teamGameType = teamGameType;
@@ -456,6 +531,7 @@ export class GameLounge {
     // 캐릭터 내부의 함수 객체(훅)들은 JSON.parse(JSON.stringify()) 과정에서 손실되므로,
     // 원본 selectedCharacters 리스트에서 함수들을 다시 찾아와 연결 복원
     this.characters.forEach((char) => {
+      delete char.battleItems;
       char.kills = 0;
       char.rank = 0;
       char.isMvp = false;
@@ -660,7 +736,7 @@ export class GameLounge {
 
     const isPractice = this.characters.some((c) => c.id === "dummy");
 
-    if (this.isPrepared && !this.isGameOver && !isPractice && !this.isObjectiveTeamMode()) {
+    if (!this.itemSupply && this.isPrepared && !this.isGameOver && !isPractice && !this.isObjectiveTeamMode()) {
       this.roundTimer -= dt;
       if (this.roundTimer <= 0) {
         this.roundTimer = 0;
@@ -827,12 +903,14 @@ export class GameLounge {
     }
 
     this.updateTeamObjective(dt);
+    this.updateItemSupply(dt, aliveCharacters);
 
     const context = this.getBehaviorContext();
     const movementSources = aliveCharacters.filter((char) => char.getMovementMultiplier);
 
     aliveCharacters.forEach((char) => {
       if (char.isDead) return;
+      if (!this.isGameOver) advanceBattleItems(char, dt, this.onBattleItemUsed);
       // 2-A. 캐릭터 고유 업데이트 로직 실행 (지호의 코딩 틱, 도윤의 덩크 틱 등)
       char.onUpdate?.(char, dt, context);
       if (char.isDead) return;
@@ -905,7 +983,7 @@ export class GameLounge {
       // 위치 업데이트
       const moveMultiplier = movementSources.reduce(
         (multiplier, source) => multiplier * (source.isDead ? 1 : source.getMovementMultiplier?.(source, char) ?? 1),
-        char.relicSpeedMultiplier ?? 1,
+        (char.relicSpeedMultiplier ?? 1) * itemMovementMultiplier(char),
       );
       char.x += char.vx * dt * 60 * moveMultiplier; // 60fps 기준 속도 조절
       char.y += char.vy * dt * 60 * moveMultiplier;
@@ -915,7 +993,15 @@ export class GameLounge {
 
       // 게임 종료 연출 중에는 공격 및 게이지 획득 중단
       if (this.isGameOver) return;
-      if (hitWall) char.onWallCollision?.(char, context);
+      if (hitWall) {
+        char.onWallCollision?.(char, context);
+        const wallCharge = equipmentBonus(char, "wallCharge");
+        if (!char.skillActive && wallCharge > 0) char.skillGauge = Math.min(100, char.skillGauge + wallCharge);
+        const inventory = char.battleItems;
+        if (inventory && inventory.sprintTimeLeft === 0 && consumeBattleItem(char, "sprint", this.onBattleItemUsed)) {
+          inventory.sprintTimeLeft = CONSUMABLE_ITEMS.sprint.duration;
+        }
+      }
 
       // Cooldowns
       if (char.baseAttackCooldown > 0) {
@@ -930,7 +1016,7 @@ export class GameLounge {
             char.cooldownMultiplier !== undefined
               ? 1.0 / char.cooldownMultiplier
               : 1.0;
-          char.skillGauge += char.skillChargeRate * rateMultiplier * dt;
+          char.skillGauge += char.skillChargeRate * rateMultiplier * dt * (1 + equipmentBonus(char, "passiveCharge"));
         }
         if (char.skillGauge >= 100) {
           char.skillGauge = 100;
@@ -1022,7 +1108,7 @@ export class GameLounge {
               c1.cooldownMultiplier !== undefined
                 ? 1.0 / c1.cooldownMultiplier
                 : 1.0;
-            c1.skillGauge = Math.min(100, c1.skillGauge + 5 * mult);
+            c1.skillGauge = Math.min(100, c1.skillGauge + 5 * mult * (1 + equipmentBonus(c1, "combatCharge")));
           }
           if (
             !c2.skillActive && c2.skillChargeFromCombat !== false &&
@@ -1033,7 +1119,7 @@ export class GameLounge {
               c2.cooldownMultiplier !== undefined
                 ? 1.0 / c2.cooldownMultiplier
                 : 1.0;
-            c2.skillGauge = Math.min(100, c2.skillGauge + 5 * mult);
+            c2.skillGauge = Math.min(100, c2.skillGauge + 5 * mult * (1 + equipmentBonus(c2, "combatCharge")));
           }
 
           // 캐릭터 고유 충돌 효과 위임
@@ -1046,6 +1132,7 @@ export class GameLounge {
     aliveCharacters.forEach((char) => {
       if (!char.isDead) char.onAfterPhysics?.(char);
     });
+    this.collectConsumableDrop(aliveCharacters);
 
     // 4. 파티클 업데이트
     for (let i = this.particles.length - 1; i >= 0; i--) {
@@ -1075,7 +1162,10 @@ export class GameLounge {
    * 기본 공격 수행
    */
   private performBasicAttack(attacker: CharacterState, target: CharacterState) {
-    attacker.baseAttackCooldown = 1.2; // 1.2초 공격 쿨타임
+    attacker.baseAttackCooldown = 1.2 * (1 - equipmentBonus(attacker, "attackRate"));
+    if (consumeBattleItem(attacker, "coolant", this.onBattleItemUsed)) {
+      attacker.baseAttackCooldown -= CONSUMABLE_ITEMS.coolant.amount;
+    }
     const context = this.getBehaviorContext();
     if (attacker.replaceBasicAttack) {
       attacker.replaceBasicAttack(attacker, target, context);
@@ -1086,7 +1176,7 @@ export class GameLounge {
     }
 
     if (!attacker.skillActive && attacker.skillChargeFromCombat !== false) {
-      attacker.skillGauge = Math.min(100, attacker.skillGauge + 10);
+      attacker.skillGauge = Math.min(100, attacker.skillGauge + 10 * (1 + equipmentBonus(attacker, "combatCharge")));
     }
   }
 
@@ -1162,6 +1252,13 @@ export class GameLounge {
       );
     }
 
+    const itemDamage = attacker !== target && finalDamage > 0 && isItemDamage(kind);
+    const oiled = itemDamage && hasConsumable(attacker, "oil");
+    if (itemDamage) {
+      if (oiled) finalDamage += CONSUMABLE_ITEMS.oil.amount;
+      finalDamage *= itemDamageMultiplier(attacker, target, kind);
+    }
+
     // Apply the defender's matchup once, before shields and damage reactions.
     const matchupPercent = attacker === target ? 100 : getDamageTakenPercent(target.damageTakenPercent, kind);
     if (matchupPercent !== 100) finalDamage = Math.round(finalDamage * matchupPercent) / 100;
@@ -1178,6 +1275,16 @@ export class GameLounge {
       if (result.blocked) {
         return false;
       }
+    }
+
+    if (itemDamage && finalDamage > 0 && consumeBattleItem(target, "ward", this.onBattleItemUsed)) {
+      finalDamage = Math.max(0, finalDamage - CONSUMABLE_ITEMS.ward.amount);
+      if (finalDamage === 0) return false;
+    }
+    if (oiled && finalDamage > 0) consumeBattleItem(attacker, "oil", this.onBattleItemUsed);
+    if (itemDamage && finalDamage > 0 && !attacker.skillActive && !attacker.isDead && attacker.skillGauge < 100 &&
+      consumeBattleItem(attacker, "pulse", this.onBattleItemUsed)) {
+      attacker.skillGauge = Math.min(100, attacker.skillGauge + CONSUMABLE_ITEMS.pulse.amount);
     }
 
     // 가한 피해량/받은 피해량 누적 (즉사 대미지 등으로 인한 전적 인플레이션 방지를 위해 대상의 남은 체력 한도로 제한)
@@ -1266,6 +1373,10 @@ export class GameLounge {
             if (mainEunsu) killAttacker = mainEunsu;
           }
           killAttacker.kills += 1;
+          const knockoutCharge = equipmentBonus(killAttacker, "knockoutCharge");
+          if (!killAttacker.isDead && knockoutCharge > 0) {
+            killAttacker.skillGauge = Math.min(100, killAttacker.skillGauge + knockoutCharge);
+          }
         }
       }
 
@@ -1432,6 +1543,32 @@ export class GameLounge {
     this.ctx.lineWidth = 6;
     this.ctx.strokeRect(0, 0, this.canvas.width, this.canvas.height);
 
+    const consumableDrop = this.itemSupply?.drop;
+    if (consumableDrop && !this.isGameOver) {
+      const { x, y, consumable } = consumableDrop;
+      this.ctx.save();
+      this.ctx.shadowBlur = 16;
+      this.ctx.shadowColor = "#7bf2cc";
+      this.ctx.fillStyle = "#14372f";
+      this.ctx.strokeStyle = "#7bf2cc";
+      this.ctx.lineWidth = 2;
+      this.ctx.beginPath();
+      this.ctx.arc(x, y, CONSUMABLE_DROP_RADIUS, 0, Math.PI * 2);
+      this.ctx.fill();
+      this.ctx.stroke();
+      this.ctx.shadowBlur = 0;
+      this.ctx.textAlign = "center";
+      this.ctx.textBaseline = "middle";
+      this.ctx.fillStyle = "#ddfff3";
+      this.ctx.font = 'bold 13px "Orbit", sans-serif';
+      this.ctx.fillText("+", x, y);
+      this.ctx.strokeStyle = "#071411";
+      this.ctx.lineWidth = 4;
+      this.ctx.strokeText(CONSUMABLE_ITEMS[consumable].name, x, y - CONSUMABLE_DROP_RADIUS - 12);
+      this.ctx.fillText(CONSUMABLE_ITEMS[consumable].name, x, y - CONSUMABLE_DROP_RADIUS - 12);
+      this.ctx.restore();
+    }
+
     if (this.teamGameType === "control") {
       const { x: centerX, y: centerY } = this.controlPoint;
       this.ctx.save();
@@ -1506,7 +1643,9 @@ export class GameLounge {
       this.ctx.textAlign = "center";
       this.ctx.textBaseline = "top";
       this.ctx.fillText(
-        `${Math.ceil(this.roundTimer)}s`,
+        this.itemSupply
+          ? `장착 ${Math.ceil(this.itemSupply.equipmentTimeLeft)}초 · 드롭 ${Math.ceil(this.itemSupply.dropTimeLeft)}초`
+          : `${Math.ceil(this.roundTimer)}s`,
         this.canvas.width / 2,
         20,
       );

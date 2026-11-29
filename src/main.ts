@@ -20,6 +20,7 @@ import {
   type TeamGameType,
 } from "./maps";
 import { GameLounge } from "./maingame/gameLounge";
+import { CONSUMABLE_ITEMS, type ConsumableId } from "./maingame/battleItems";
 import { getCharacterStatusEffects } from "./maingame/statusEffects";
 import { initPatchNotesSubscription, convexClient } from "./convexClient";
 import { api } from "../convex/_generated/api";
@@ -809,7 +810,7 @@ function updateStartButtonState() {
 }
 
 // Start Simulator
-function startGame() {
+function startGame(battleItems = false) {
   if (selectedIds.size < 2) return;
 
   isPracticeMode = false; // 표준 대전 모드로 보정
@@ -883,6 +884,7 @@ function startGame() {
     initialStates,
     speedMultiplier,
     currentMode === "team" ? teamGameType : "deathmatch",
+    { battleItems },
   );
 }
 
@@ -1054,6 +1056,18 @@ function updateHUD(characters: CharacterState[]) {
         <strong>${Math.max(0, effect.timeLeft).toFixed(1)}s</strong>
       </span>
     `).join("");
+    const inventory = char.isDead ? undefined : char.battleItems;
+    const itemBadges = inventory ? [
+      ...inventory.equipment.map(({ name, description }) =>
+        `<span class="hud-status-chip" style="--status-color: #ffd479" title="${description}">🛡 ${name}</span>`),
+      ...(Object.keys(inventory.consumables) as ConsumableId[]).map((id) => {
+        const { name, description } = CONSUMABLE_ITEMS[id];
+        return `<span class="hud-status-chip" style="--status-color: #9aead0" title="${description}">${name} <strong>×${inventory.consumables[id]}</strong></span>`;
+      }),
+      ...(inventory.sprintTimeLeft > 0 ? [
+        `<span class="hud-status-chip" style="--status-color: #9aead0">질주 <strong>${inventory.sprintTimeLeft.toFixed(1)}s</strong></span>`,
+      ] : []),
+    ].join("") : "";
 
     const item = document.createElement("div");
     item.className = `hud-item ${char.isDead ? "dead" : ""}`;
@@ -1088,6 +1102,7 @@ function updateHUD(characters: CharacterState[]) {
           <div class="bar bar-skill" style="width: ${skillPercent}%; background: ${char.isDead ? "#333" : isSkillReady ? "#ffd700" : ""};"></div>
         </div>
         ${statusBadges ? `<div class="hud-status-list">${statusBadges}</div>` : ""}
+        ${itemBadges ? `<div class="hud-status-list" aria-label="전투 아이템">${itemBadges}</div>` : ""}
       </div>
       ${isSkillReady && !char.isDead ? '<div class="skill-indicator">READY</div>' : ""}
       ${char.skillActive && !char.isDead ? '<div class="skill-indicator" style="color: #ff3366;">ACTIVE</div>' : ""}
@@ -1329,11 +1344,11 @@ function startRandomGame() {
 
   initLobby(true);
   updateStartButtonState();
-  startGame();
+  startGame(isRandomItemBattle());
 }
 
 // Listeners
-startBtn.addEventListener("click", startGame);
+startBtn.addEventListener("click", () => startGame());
 backToLobbyBtn.addEventListener("click", goBackToLobby);
 modalCloseBtn.addEventListener("click", closeWinnerModal);
 randomStartBtn.addEventListener("click", startRandomGame);
@@ -1827,7 +1842,12 @@ function updateStatsModeControls(mode: GameMode) {
   updateRandomMatchButtonLabel();
 }
 
+function isRandomItemBattle() {
+  return currentMode === "solo" || teamGameType === "deathmatch";
+}
+
 function updateRandomMatchButtonLabel() {
+  document.getElementById("random-item-rules")?.classList.toggle("hidden", !isRandomItemBattle());
   if (currentMode === "solo") {
     const count = /^[2-6]$/.test(selectedStatsMode) ? selectedStatsMode : "2";
     randomStartBtn.textContent = `🎲 ${count}인 랜덤전 시작`;
