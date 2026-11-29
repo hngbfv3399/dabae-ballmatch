@@ -18,7 +18,7 @@ const DAMAGE_SOURCES = {
 
 const SKILL_CONSTANTS = {
   DAMAGE_TAKEN_PERCENT: { melee: 100, projectile: 110, precision: 110, impact: 105, area: 105, disruption: 85, attrition: 90 },
-  DANCE_DAMAGE_PER_TICK: 7,
+  DANCE_DAMAGE_PER_TICK: 6,
 };
 // #endregion CONSTANTS
 

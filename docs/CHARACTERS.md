@@ -77,6 +77,7 @@ See [전체 캐릭터 상성표](MATCHUPS.md) for offensive damage types and eac
 - **Role**: Guardian | **Tier**: S
 - **Region Map**:
   - `TYPES`: SeyeonState interface.
+  - `CONSTANTS`: Base dance damage per second (6) and damage matchup percentages.
   - `CONFIG`: Config description.
   - `SKILL_TRIGGER`: Dance triggers, speed increase, immunity set.
   - `UPDATE`: Love ticks, pull enemies inside radius, reset charmed.

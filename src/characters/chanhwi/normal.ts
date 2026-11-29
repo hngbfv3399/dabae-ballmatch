@@ -1,5 +1,6 @@
 import type { DamageSource } from '../damageMatchups';
 import type { CharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
+import { formatCombatNumber } from '../../formatCombatNumber';
 
 // ═══════════════════════════════════════════
 // #region CONSTANTS
@@ -176,8 +177,9 @@ export const chanhwiConfig: CharacterConfig = {
             ctx.applyStun(char, enemy, SKILL_CONSTANTS.STUN_DURATION);
 
             const effectText = `거리: ${Math.round(dist)}px, HP ${Math.round(hpRatio * 100)}%만 남김, ${SKILL_CONSTANTS.STUN_DURATION}초 기절 (넉백 없음)`;
-            console.log(`💥 [신라천정 타격] 찬휘 -> ${enemy.name} | 대미지: ${damage} (${effectText})`);
-            ctx.logMessage?.(`💥 [신라천정 타격] 찬휘 ➡️ ${enemy.name} | ${damage} 피해 (${effectText})`, 'skill');
+            const shownDamage = formatCombatNumber(damage);
+            console.log(`💥 [신라천정 타격] 찬휘 -> ${enemy.name} | 대미지: ${shownDamage} (${effectText})`);
+            ctx.logMessage?.(`💥 [신라천정 타격] 찬휘 ➡️ ${enemy.name} | ${shownDamage} 피해 (${effectText})`, 'skill');
           });
         }
       }

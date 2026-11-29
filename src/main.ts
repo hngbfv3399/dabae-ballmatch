@@ -20,6 +20,7 @@ import {
   type TeamGameType,
 } from "./maps";
 import { GameLounge } from "./maingame/gameLounge";
+import { formatCombatNumber } from "./formatCombatNumber";
 import { CONSUMABLE_ITEMS, type ConsumableId } from "./maingame/battleItems";
 import { getCharacterStatusEffects } from "./maingame/statusEffects";
 import { initPatchNotesSubscription, convexClient } from "./convexClient";
@@ -593,8 +594,8 @@ function initLobby(preserveSelections = false) {
     const winRateStr = `${winRate.toFixed(1)}%`;
     const games = s.games;
     const wins = s.wins;
-    const dmgDealt = s.damageDealt;
-    const dmgTaken = s.damageTaken;
+    const dmgDealt = formatCombatNumber(s.damageDealt);
+    const dmgTaken = formatCombatNumber(s.damageTaken);
     const rankSum = s.rankSum || 0;
     const mvpCount = s.mvpCount || 0;
     const avgRank = games > 0 ? (rankSum / games).toFixed(1) : "-";
@@ -1160,7 +1161,7 @@ function showWinner(winner: CharacterState | null, allChars: CharacterState[]) {
         <div class="char-stats" style="margin-top: 1.5rem; width: 100%;">
           <div class="stat-row">
             <span>가한 총 대미지</span>
-            <span class="stat-val" style="color: var(--neon-cyan);">${player.totalDamageDealt || 0}</span>
+            <span class="stat-val" style="color: var(--neon-cyan);">${formatCombatNumber(player.totalDamageDealt ?? 0)}</span>
           </div>
         </div>
       `;
@@ -1212,7 +1213,7 @@ function showWinner(winner: CharacterState | null, allChars: CharacterState[]) {
     ? Math.round(mvp.mvpScore)
     : 0;
   const mvpKills = mvp.kills;
-  const mvpDmg = mvp.totalDamageDealt || 0;
+  const mvpDmg = formatCombatNumber(mvp.totalDamageDealt ?? 0);
   const topDamage = [...realChars].sort((a, b) => (b.totalDamageDealt || 0) - (a.totalDamageDealt || 0))[0];
   const topTaken = [...realChars].sort((a, b) => (b.totalDamageTaken || 0) - (a.totalDamageTaken || 0))[0];
   const topCc = [...realChars].sort((a, b) => (b.totalCcDuration || 0) - (a.totalCcDuration || 0))[0];
@@ -1295,12 +1296,12 @@ function showWinner(winner: CharacterState | null, allChars: CharacterState[]) {
               </div>
               <div class="standing-stat-col">
                 <span class="standing-stat-label">K/D</span>
-                <span class="standing-stat-val">${kills}킬 / ${damage}딜</span>
+                <span class="standing-stat-val">${kills}킬 / ${formatCombatNumber(damage)}딜</span>
               </div>
               <div class="standing-detail-stats">
-                <span>🛡 ${taken}</span>
+                <span>🛡 ${formatCombatNumber(taken)}</span>
                 <span>💫 ${cc.toFixed(1)}s</span>
-                ${reflect > 0 ? `<span>🪞 ${reflect}</span>` : ''}
+                ${reflect > 0 ? `<span>🪞 ${formatCombatNumber(reflect)}</span>` : ''}
                 ${currentMode === 'team' ? `<span>🎯 ${teamGameType === 'control' ? `${objective.toFixed(1)}s` : `${objective}개`}</span>` : ''}
               </div>
             </div>
@@ -1598,12 +1599,12 @@ function updateLobbyUI() {
     const redEls = card.querySelectorAll(".char-history .text-neon-red");
 
     // 1. Damage Dealt (1st green)
-    if (greenEls[0]) greenEls[0].textContent = s.damageDealt.toString();
+    if (greenEls[0]) greenEls[0].textContent = formatCombatNumber(s.damageDealt);
     // 2. Best Victim (2nd green)
     if (greenEls[1]) greenEls[1].textContent = bestVictimStr;
 
     // 3. Damage Taken (1st red)
-    if (redEls[0]) redEls[0].textContent = s.damageTaken.toString();
+    if (redEls[0]) redEls[0].textContent = formatCombatNumber(s.damageTaken);
     // 4. Worst Killer (2nd red)
     if (redEls[1]) redEls[1].textContent = worstKillerStr;
   });

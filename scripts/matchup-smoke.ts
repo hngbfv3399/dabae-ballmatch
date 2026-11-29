@@ -4,6 +4,7 @@ import { availableCharacters, createCharacterState } from '../src/characterManag
 import type { CharacterConfig } from '../src/characters/character.interface.ts';
 import { DAMAGE_SOURCE_LABELS, getDamageTakenPercent, MATCHUP_DAMAGE_LABELS } from '../src/characters/damageMatchups.ts';
 import type { MatchupDamageKind } from '../src/characters/damageMatchups.ts';
+import { formatCombatNumber } from '../src/formatCombatNumber.ts';
 import { encodeDuelFrame, restoreDuelReferences } from '../src/maingame/duelPlayback.ts';
 import type { DuelFrame } from '../src/maingame/duelPlayback.ts';
 import { GameLounge } from '../src/maingame/gameLounge.ts';
@@ -26,6 +27,30 @@ function config(id: string) {
   assert.ok(character, id);
   return character;
 }
+
+assert.equal(formatCombatNumber(0.00000000009), '0');
+assert.equal(formatCombatNumber(-0.00000000009), '0');
+assert.equal(formatCombatNumber(0.1 + 0.2), '0.3');
+assert.equal(formatCombatNumber(6.399999999999999), '6.4');
+assert.equal(formatCombatNumber(42.12888), '42.13');
+
+const preciseHit = makeDuel(config('yoji'), config('jiho'));
+const hitLogs: string[] = [];
+preciseHit.arena['onLogMessage'] = (message) => hitLogs.push(message);
+const unroundedDamage = 0.1 + 0.2;
+preciseHit.dispatch.dealDamage(preciseHit.attacker, preciseHit.target, unroundedDamage, { kind: 'gossip' });
+assert.equal(preciseHit.attacker.totalDamageDealt, unroundedDamage);
+assert.ok(hitLogs[0].includes('0.3 피해'));
+assert.equal(preciseHit.arena['floatingTexts'][0].text, '-0.3');
+preciseHit.dispatch.dealDamage(preciseHit.attacker, preciseHit.target, 0.00000000009, { kind: 'gossip' });
+assert.equal(preciseHit.arena['floatingTexts'][1].text, '0');
+
+const dance = makeDuel(config('seyeon'), config('jiho'));
+dance.attacker.x = 320;
+dance.target.x = 400;
+dance.arena['triggerSkill'](dance.attacker);
+dance.attacker.onUpdate?.(dance.attacker, 1, dance.dispatch);
+assert.ok(Math.abs(dance.target.maxHp - dance.target.hp - 5.7) < 1e-8, 'Dance applies 6 base damage with 95% attrition matchup');
 
 for (const defender of availableCharacters) {
   assert.ok(defender.damageSources?.length, `${defender.name} damage source display`);

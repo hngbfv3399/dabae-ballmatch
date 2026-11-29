@@ -5,6 +5,7 @@ import type {
 } from "../characters/character.interface";
 import { DEFAULT_BASIC_DAMAGE_KIND, getDamageTakenPercent } from "../characters/damageMatchups";
 import type { DamageEvent } from "../characters/damageMatchups";
+import { formatCombatNumber } from "../formatCombatNumber";
 import { DUEL_FRAME_RATE, encodeDuelFrame } from "./duelPlayback";
 import type { DuelFrame, FloatingText, Particle } from "./duelPlayback";
 import { checkWallCollision, resolveCollision, limitMinSpeed } from "./physics";
@@ -774,14 +775,14 @@ export class GameLounge {
             if (topPlayers.length === 1) {
               this.winnerCharacter = topPlayers[0];
               this.onLogMessage?.(
-                `⏱️ [시간초과] 체력이 가장 많은 ${this.winnerCharacter.name}(HP: ${this.winnerCharacter.hp})이 승리하였습니다!`,
+                `⏱️ [시간초과] 체력이 가장 많은 ${this.winnerCharacter.name}(HP: ${formatCombatNumber(this.winnerCharacter.hp)})이 승리하였습니다!`,
                 "skill",
               );
             } else {
               this.winnerCharacter = null;
               const names = topPlayers.map((p) => p.name).join(", ");
               this.onLogMessage?.(
-                `⏱️ [시간초과] 체력이 동일한 캐릭터들(${names}, HP: ${topHp})로 인해 무승부 처리되었습니다!`,
+                `⏱️ [시간초과] 체력이 동일한 캐릭터들(${names}, HP: ${formatCombatNumber(topHp)})로 인해 무승부 처리되었습니다!`,
                 "default",
               );
             }
@@ -892,8 +893,8 @@ export class GameLounge {
             이름: c.name,
             상태: c.isDead ? "💀 탈락" : "👑 생존",
             처치수: `${c.kills}킬`,
-            "가한 대미지": c.totalDamageDealt || 0,
-            "피격 대미지": c.totalDamageTaken || 0,
+            "가한 대미지": formatCombatNumber(c.totalDamageDealt ?? 0),
+            "피격 대미지": formatCombatNumber(c.totalDamageTaken ?? 0),
             "최대 체력": c.maxHp,
             "MVP 점수": Math.round(c.mvpScore),
             "MVP 여부": c.isMvp ? "🎖️ MVP" : "",
@@ -1314,18 +1315,18 @@ export class GameLounge {
     }
 
     target.hp -= finalDamage;
-    const shownDamage = Number(finalDamage.toFixed(2));
-    const shownHp = Number(target.hp.toFixed(2));
+    const shownDamage = formatCombatNumber(finalDamage);
+    const shownHp = formatCombatNumber(Math.max(0, target.hp));
     const matchupText = matchupPercent === 100 ? "" : ` · 상성 ${matchupPercent}%`;
 
     // 상세 전투 로그 콘솔 출력
     if (customText) {
       this.log(
-        `🔥 [스킬 피해] ${attacker.name} ➡️ ${target.name} | 피해량: ${finalDamage} (${customText}) | 대상 HP: ${target.hp}/${target.maxHp}`,
+        `🔥 [스킬 피해] ${attacker.name} ➡️ ${target.name} | 피해량: ${shownDamage} (${customText}) | 대상 HP: ${shownHp}/${target.maxHp}`,
       );
     } else {
       this.log(
-        `⚔️ [기본 공격] ${attacker.name} ➡️ ${target.name} | 피해량: ${finalDamage} | 대상 HP: ${target.hp}/${target.maxHp}`,
+        `⚔️ [기본 공격] ${attacker.name} ➡️ ${target.name} | 피해량: ${shownDamage} | 대상 HP: ${shownHp}/${target.maxHp}`,
       );
     }
     this.onLogMessage?.(
@@ -1333,10 +1334,11 @@ export class GameLounge {
       "damage",
     );
 
+    const damageLabel = shownDamage === "0" ? shownDamage : `-${shownDamage}`;
     this.floatingTexts.push({
       x: target.x + (Math.random() - 0.5) * 20,
       y: target.y - 20,
-      text: customText ? `${customText} -${shownDamage}` : `-${shownDamage}`,
+      text: customText ? `${customText} ${damageLabel}` : damageLabel,
       color: customText ? "#ffcc00" : "#ff3366",
       life: 1.0,
     });

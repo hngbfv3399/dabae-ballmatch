@@ -1,5 +1,6 @@
 import type { DamageSource } from '../damageMatchups';
 import type { CharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
+import { formatCombatNumber } from '../../formatCombatNumber';
 
 // ═══════════════════════════════════════════
 // #region CONSTANTS
@@ -175,9 +176,9 @@ export const doyunConfig: CharacterConfig = {
       const absorb = Math.min(damage, target.doyunShield);
       target.doyunShield -= absorb;
       const finalDamage = damage - absorb;
-      console.log(`🛡️ [실드 흡수] 도윤 -> 보호막이 ${absorb} 피해를 흡수했습니다. (남은 보호막: ${target.doyunShield})`);
+      console.log(`🛡️ [실드 흡수] 도윤 -> 보호막이 ${formatCombatNumber(absorb)} 피해를 흡수했습니다. (남은 보호막: ${formatCombatNumber(target.doyunShield)})`);
       if (absorb > 0) {
-        ctx.addFloatingText(target.x, target.y - 45, `🛡️ ABSORB -${absorb}`, '#00ccff', 1.0);
+        ctx.addFloatingText(target.x, target.y - 45, `🛡️ ABSORB ${formatCombatNumber(-absorb)}`, '#00ccff', 1.0);
       }
       return { finalDamage, blocked: finalDamage <= 0 };
     }
