@@ -128,9 +128,113 @@ nearby.x = 420;
 nearby.y = landing.target.y + 15;
 landing.dispatch.characters.push(nearby);
 landing.arena['triggerSkill'](landing.attacker);
-landing.attacker.onUpdate?.(landing.attacker, 1.2, landing.dispatch);
+assert.equal(landing.dispatch.dealDamage(landing.target, landing.attacker, 20, { kind: 'area' }), false);
+landing.attacker.onUpdate?.(landing.attacker, 0.6, landing.dispatch);
+assert.equal(landing.dispatch.dealDamage(landing.target, landing.attacker, 20, { kind: 'area' }), false);
+landing.attacker.onUpdate?.(landing.attacker, 0.6, landing.dispatch);
 assert.equal(landing.target.maxHp - landing.target.hp, 21);
 assert.equal(nearby.maxHp - nearby.hp, 18);
+assert.equal(landing.attacker.hp, landing.attacker.maxHp);
+assert.equal(landing.attacker.airborneHeight, 0);
+assert.equal(landing.dispatch.dealDamage(landing.target, landing.attacker, 20, { kind: 'area' }), true);
+assert.equal(landing.attacker.maxHp - landing.attacker.hp, 21);
+
+const reflectedLanding = makeDuel(config('gaeun'), config('jiwoo'));
+reflectedLanding.attacker.x = 320;
+reflectedLanding.target.x = 400;
+reflectedLanding.target.skillActive = true;
+reflectedLanding.arena['triggerSkill'](reflectedLanding.attacker);
+reflectedLanding.attacker.onUpdate?.(reflectedLanding.attacker, 1.2, reflectedLanding.dispatch);
+assert.equal(reflectedLanding.attacker.hp, reflectedLanding.attacker.maxHp);
+assert.equal(reflectedLanding.target.hp, reflectedLanding.target.maxHp);
+assert.equal(reflectedLanding.dispatch.dealDamage(reflectedLanding.target, reflectedLanding.attacker, 20, { kind: 'reflection' }), true);
+
+function startCage() {
+  const duel = makeDuel(config('seunghwan'), config('jiho'));
+  duel.attacker.x = 320;
+  duel.target.x = 400;
+  duel.arena['triggerSkill'](duel.attacker);
+  assert.equal(duel.target.restrainedBy, duel.attacker);
+  return duel;
+}
+
+for (const effect of ['stun', 'confusion', 'charm', 'restraint', 'death'] as const) {
+  const { attacker, target, dispatch } = startCage();
+  const source = createCharacterState(config('yoji'), 2, 3, arenaSize.width, arenaSize.height);
+  dispatch.characters.push(source);
+  attacker.onUpdate?.(attacker, 1, dispatch);
+  const hpAfterFirstHit = target.hp;
+  assert.ok(hpAfterFirstHit < target.maxHp);
+  switch (effect) {
+    case 'stun': dispatch.applyStun(source, attacker, 1); break;
+    case 'confusion': dispatch.applyConfusion(source, attacker, 1, 0.2); break;
+    case 'charm': dispatch.applyCharm(source, attacker, 1); break;
+    case 'restraint': {
+      source.skillGauge = 100;
+      const savedRandom = Math.random;
+      try {
+        Math.random = () => 0.1;
+        source.onCollisionWithTarget?.(source, attacker, dispatch);
+        assert.equal(attacker.restrainedBy, source);
+      } finally {
+        Math.random = savedRandom;
+      }
+      break;
+    }
+    case 'death': dispatch.dealDamage(source, attacker, 1000, { kind: 'projectile' }); break;
+  }
+  assert.equal(target.restrainedBy, undefined, effect);
+  assert.equal(attacker.skillActive, false, effect);
+  assert.equal(attacker.skillDurationLeft, 0, effect);
+  attacker.onUpdate?.(attacker, 1, dispatch);
+  assert.equal(target.hp, hpAfterFirstHit, effect);
+}
+
+const blockedCageInterrupt = startCage();
+blockedCageInterrupt.attacker.isCcImmune = true;
+assert.equal(blockedCageInterrupt.dispatch.applyStun(blockedCageInterrupt.target, blockedCageInterrupt.attacker, 1), false);
+assert.equal(blockedCageInterrupt.target.restrainedBy, blockedCageInterrupt.attacker);
+
+const yunji = makeDuel(config('yunji'), { ...config('jiho'), maxHp: 1000 });
+const { arena: yunjiArena, attacker: swordswoman, target: markedOpponent } = yunji;
+yunjiArena['isPrepared'] = true;
+swordswoman.baseAttackCooldown = markedOpponent.baseAttackCooldown = 100;
+yunjiArena['triggerSkill'](swordswoman);
+
+function collideYunjiWithOpponent() {
+  Object.assign(swordswoman, { x: 320, y: 300, vx: 5, vy: 0 });
+  Object.assign(markedOpponent, { x: 380, y: 300, vx: 0, vy: 0 });
+  yunjiArena['update'](1 / 60);
+}
+
+collideYunjiWithOpponent();
+collideYunjiWithOpponent();
+assert.equal(swordswoman.getMovementMultiplier?.(swordswoman, swordswoman), 1.05, 'Repeated contact still has a per-target interval');
+for (let contact = 0; contact < 5; contact++) {
+  Object.assign(swordswoman, { x: 320, y: 300, vx: 0, vy: 0 });
+  Object.assign(markedOpponent, { x: 620, y: 300, vx: 0, vy: 0 });
+  yunjiArena['update'](0.35);
+  collideYunjiWithOpponent();
+}
+assert.equal(swordswoman.getMovementMultiplier?.(swordswoman, swordswoman), 1.3);
+
+for (let bounce = 0; bounce < 5; bounce++) {
+  Object.assign(swordswoman, { x: swordswoman.radius + 1, y: 300, vx: -5, vy: 0 });
+  yunjiArena['update'](1 / 60);
+  assert.ok(swordswoman.vx > 0);
+}
+assert.equal(swordswoman.getMovementMultiplier?.(swordswoman, swordswoman), 1.55);
+yunjiArena['performBasicAttack'](swordswoman, markedOpponent);
+assert.ok(Math.abs(markedOpponent.maxHp - markedOpponent.hp - 39.6) < 1e-8);
+
+const hpBeforeDetonation = markedOpponent.hp;
+swordswoman.onUpdate?.(swordswoman, swordswoman.skillDurationLeft, yunji.dispatch);
+assert.ok(Math.abs(hpBeforeDetonation - markedOpponent.hp - 92.4) < 1e-8, 'Only enemy contacts create marks');
+assert.equal(swordswoman.skillActive, false);
+assert.equal(swordswoman.getMovementMultiplier?.(swordswoman, swordswoman), 1);
+const hpAfterDetonation = markedOpponent.hp;
+yunjiArena['performBasicAttack'](swordswoman, markedOpponent);
+assert.ok(Math.abs(hpAfterDetonation - markedOpponent.hp - 15.4) < 1e-8);
 
 const allies = makeDuel(config('yoji'), config('su'));
 allies.attacker.teamId = allies.target.teamId = 1;

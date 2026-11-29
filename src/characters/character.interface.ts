@@ -18,6 +18,7 @@ export interface CharacterBehaviorContext {
   applyStun: (source: CharacterState, target: CharacterState, duration: number, isReflected?: boolean) => boolean;
   applyConfusion: (source: CharacterState, target: CharacterState, duration: number, rerollInterval: number, isReflected?: boolean) => boolean;
   applyCharm: (source: CharacterState, target: CharacterState, duration: number, isReflected?: boolean) => boolean;
+  applyRestraint: (source: CharacterState, target: CharacterState) => void;
   addFloatingText: (x: number, y: number, text: string, color: string, life?: number) => void;
   arenaWidth: number;
   arenaHeight: number;
@@ -53,6 +54,7 @@ export interface CharacterConfig {
   onUpdate?: (char: CharacterState, dt: number, ctx: CharacterBehaviorContext) => void;
   onAfterPhysics?: (char: CharacterState) => void;
   onCollisionWithTarget?: (char: CharacterState, opponent: CharacterState, ctx: CharacterBehaviorContext) => void;
+  onWallCollision?: (char: CharacterState, ctx: CharacterBehaviorContext) => void;
   canBasicAttack?: (char: CharacterState) => boolean;
   getBasicAttackRange?: (char: CharacterState) => number;
   replaceBasicAttack?: (char: CharacterState, opponent: CharacterState, ctx: CharacterBehaviorContext) => void;
@@ -68,6 +70,7 @@ export interface CharacterConfig {
   onDealDamage?: (attacker: CharacterState, target: CharacterState, damage: number, ctx: CharacterBehaviorContext) => number;
   // Return true to cancel the original CC application.
   onReceiveCrowdControl?: (target: CharacterState, source: CharacterState, type: CrowdControlType, duration: number, ctx: CharacterBehaviorContext) => boolean;
+  onCrowdControlApplied?: (target: CharacterState) => void;
 
   // === Death Hook (cleanup when this character dies) ===
   onDeath?: (char: CharacterState, killer: CharacterState, ctx: CharacterBehaviorContext) => void;

@@ -160,6 +160,7 @@ export class GameLounge {
         source.totalCcDuration = (source.totalCcDuration ?? 0) + duration;
         target.vx = 0;
         target.vy = 0;
+        target.onCrowdControlApplied?.(target);
         return true;
       },
       applyConfusion: (
@@ -176,6 +177,7 @@ export class GameLounge {
         target.confusionRerollTimer = 0;
         target.confusionRerollInterval = rerollInterval;
         source.totalCcDuration = (source.totalCcDuration ?? 0) + duration;
+        target.onCrowdControlApplied?.(target);
         return true;
       },
       applyCharm: (source, target, duration, isReflected = false) => {
@@ -184,7 +186,12 @@ export class GameLounge {
         target.isCharmed = true;
         target.charmTimeLeft = Math.max(target.charmTimeLeft ?? 0, duration);
         source.totalCcDuration = (source.totalCcDuration ?? 0) + duration;
+        target.onCrowdControlApplied?.(target);
         return true;
+      },
+      applyRestraint: (source, target) => {
+        target.restrainedBy = source;
+        target.onCrowdControlApplied?.(target);
       },
       addFloatingText: (
         x: number,
@@ -462,6 +469,7 @@ export class GameLounge {
         char.onUpdate = orig.onUpdate;
         char.onAfterPhysics = orig.onAfterPhysics;
         char.onCollisionWithTarget = orig.onCollisionWithTarget;
+        char.onWallCollision = orig.onWallCollision;
         char.canBasicAttack = orig.canBasicAttack;
         char.getBasicAttackRange = orig.getBasicAttackRange;
         char.replaceBasicAttack = orig.replaceBasicAttack;
@@ -473,6 +481,7 @@ export class GameLounge {
         char.onTakeDamage = orig.onTakeDamage;
         char.onDealDamage = orig.onDealDamage;
         char.onReceiveCrowdControl = orig.onReceiveCrowdControl;
+        char.onCrowdControlApplied = orig.onCrowdControlApplied;
         char.onDeath = orig.onDeath;
         char.onPreRender = orig.onPreRender;
         char.onRenderBackground = orig.onRenderBackground;
@@ -902,10 +911,11 @@ export class GameLounge {
       char.y += char.vy * dt * 60 * moveMultiplier;
 
       // 벽 충돌 체크
-      checkWallCollision(char, this.canvas.width, this.canvas.height, 1, !this.headless);
+      const hitWall = checkWallCollision(char, this.canvas.width, this.canvas.height, 1, !this.headless);
 
       // 게임 종료 연출 중에는 공격 및 게이지 획득 중단
       if (this.isGameOver) return;
+      if (hitWall) char.onWallCollision?.(char, context);
 
       // Cooldowns
       if (char.baseAttackCooldown > 0) {

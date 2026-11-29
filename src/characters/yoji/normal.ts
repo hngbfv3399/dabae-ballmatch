@@ -217,7 +217,7 @@ export const yojiConfig: CharacterConfig = {
       damagePerTick: gossipDamage(target),
     };
     char.gossipHold = hold;
-    target.restrainedBy = char;
+    ctx.applyRestraint(char, target);
     pinTarget(hold);
     ctx.createExplosion(hold.x, hold.y, GOSSIP_COLOR, 15);
     if (hold.damagePerTick === 0) {

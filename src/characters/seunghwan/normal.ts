@@ -116,7 +116,7 @@ function release(char: SeunghwanState) {
   char.cage = undefined;
   char.skillActive = false;
   char.skillDurationLeft = 0;
-  if (!char.isDead && !char.isStunned && !char.isConfused) {
+  if (!char.isDead && !char.isStunned && !char.isConfused && !char.restrainedBy) {
     char.vx = cage.vx;
     char.vy = cage.vy;
   }
@@ -138,12 +138,12 @@ export const seunghwanConfig: CharacterConfig = {
   skillChargeRate: 100 / SKILL_CONSTANTS.CHARGE_SECONDS,
   skillName: '영역전개 · 철장 난타',
   skillDescription: `가장자리가 ${SKILL_CONSTANTS.REACH}px 이내인 적 중 가장 가까운 한 명을 승환 쪽으로 끌어당깁니다. 철장에 가둔 뒤 ${SKILL_CONSTANTS.DURATION}초 동안 ${SKILL_CONSTANTS.HIT_INTERVAL}초마다 ${SKILL_CONSTANTS.DAMAGE_PER_HIT} 피해를 줍니다.`,
-  detailedDescription: '승환이 제자리에 철장을 펼치고 적을 안으로 끌어옵니다. 승환이 기절하거나 혼란에 빠지면 철장이 열립니다.',
+  detailedDescription: '승환이 제자리에 철장을 펼치고 적을 안으로 끌어옵니다. 승환에게 기절, 혼란, 매혹, 속박이 적용되면 철장이 즉시 열립니다.',
   // #endregion CONFIG
 
   // #region SKILL_TRIGGER
   canStartSkill(char, ctx) {
-    return findGrabTarget(char, ctx.characters) !== undefined;
+    return !char.isCharmed && findGrabTarget(char, ctx.characters) !== undefined;
   },
   onSkillTrigger(char: SeunghwanState, ctx) {
     const target = findGrabTarget(char, ctx.characters);
@@ -154,7 +154,7 @@ export const seunghwanConfig: CharacterConfig = {
 
     char.cage = buildCage(char, target, ctx);
     char.skillDurationLeft = SKILL_CONSTANTS.DURATION;
-    target.restrainedBy = char;
+    ctx.applyRestraint(char, target);
     holdFighters(char, char.cage);
   },
   // #endregion SKILL_TRIGGER
@@ -164,7 +164,7 @@ export const seunghwanConfig: CharacterConfig = {
     const cage = char.cage;
     if (!cage) return;
 
-    if (char.isStunned || char.isConfused || char.restrainedBy || cage.target.isDead || cage.target.restrainedBy !== char) {
+    if (char.isStunned || char.isConfused || char.isCharmed || char.restrainedBy || cage.target.isDead || cage.target.restrainedBy !== char) {
       release(char);
       return;
     }
@@ -188,6 +188,7 @@ export const seunghwanConfig: CharacterConfig = {
   onAfterPhysics(char: SeunghwanState) {
     if (char.cage?.target.restrainedBy === char) holdFighters(char, char.cage);
   },
+  onCrowdControlApplied: release,
   // #endregion UPDATE
 
   // #region BASIC_ATTACK

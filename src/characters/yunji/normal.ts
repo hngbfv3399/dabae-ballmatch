@@ -29,8 +29,6 @@ const SKILL_CONSTANTS = {
   CHARGE_SECONDS: 9,
   IMMUNITY_SECONDS: 5,
   DAMAGE_PER_STACK: 14,
-  MAX_STACKS: 4,
-  MAX_BUFF_STACKS: 4,
   SPEED_PER_STACK: 0.05,
   ATTACK_PER_STACK: 2,
   CONTACT_INTERVAL: 0.3,
@@ -51,8 +49,8 @@ export const yunjiConfig: CharacterConfig = {
   baseAttackRange: SKILL_CONSTANTS.ATTACK_RANGE,
   skillChargeRate: 100 / SKILL_CONSTANTS.CHARGE_SECONDS,
   skillName: '초승달 참수',
-  skillDescription: `${SKILL_CONSTANTS.IMMUNITY_SECONDS}초 동안 피해 면역이 되고, 부딪힌 적에게 최대 ${SKILL_CONSTANTS.MAX_STACKS}중첩의 검흔을 남깁니다. 종료 시 적마다 중첩당 ${SKILL_CONSTANTS.DAMAGE_PER_STACK} 피해를 한꺼번에 줍니다.`,
-  detailedDescription: `검흔을 새로 남길 때마다 스킬이 끝날 때까지 이동속도 +${SKILL_CONSTANTS.SPEED_PER_STACK * 100}%, 기본 공격력 +${SKILL_CONSTANTS.ATTACK_PER_STACK}를 얻습니다. 강화는 최대 ${SKILL_CONSTANTS.MAX_BUFF_STACKS}중첩입니다.`,
+  skillDescription: `${SKILL_CONSTANTS.IMMUNITY_SECONDS}초 동안 피해 면역이 되고, 부딪힌 적에게 검흔을 남깁니다. 종료 시 적마다 검흔 하나당 ${SKILL_CONSTANTS.DAMAGE_PER_STACK} 피해를 한꺼번에 줍니다.`,
+  detailedDescription: `적에게 검흔을 남기거나 벽에 부딪힐 때마다 스킬이 끝날 때까지 이동속도 +${SKILL_CONSTANTS.SPEED_PER_STACK * 100}%, 평타 피해 +${SKILL_CONSTANTS.ATTACK_PER_STACK}를 얻습니다. 검흔과 강화는 중첩 상한이 없습니다.`,
   // #endregion CONFIG
 
   // #region SKILL_TRIGGER
@@ -88,15 +86,18 @@ export const yunjiConfig: CharacterConfig = {
 
   // #region COLLISION
   onCollisionWithTarget(char: YunjiState, target, ctx) {
-    if (!char.skillActive || !char.cutMarks || !isEnemy(char, target) || target.isTargetable?.(target) === false) return;
+    if (ctx.isGameOver || char.isDead || !char.skillActive || !char.cutMarks || !isEnemy(char, target) || target.isTargetable?.(target) === false) return;
     const elapsed = SKILL_CONSTANTS.IMMUNITY_SECONDS - char.skillDurationLeft;
     const previous = char.cutMarks.get(target.id);
-    if (previous && (previous.stacks >= SKILL_CONSTANTS.MAX_STACKS || elapsed - previous.lastContactAt < SKILL_CONSTANTS.CONTACT_INTERVAL)) return;
+    if (previous && elapsed - previous.lastContactAt < SKILL_CONSTANTS.CONTACT_INTERVAL) return;
 
     const stacks = (previous?.stacks ?? 0) + 1;
     char.cutMarks.set(target.id, { target, stacks, lastContactAt: elapsed });
-    char.frenzyStacks = Math.min(SKILL_CONSTANTS.MAX_BUFF_STACKS, (char.frenzyStacks ?? 0) + 1);
+    char.frenzyStacks = (char.frenzyStacks ?? 0) + 1;
     ctx.addFloatingText(target.x, target.y - target.radius - 14, `🌙 검흔 ×${stacks}`, char.color);
+  },
+  onWallCollision(char: YunjiState) {
+    if (char.skillActive) char.frenzyStacks = (char.frenzyStacks ?? 0) + 1;
   },
   // #endregion COLLISION
 

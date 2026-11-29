@@ -186,7 +186,7 @@ See [전체 캐릭터 상성표](MATCHUPS.md) for offensive damage types and eac
 - **Region Map**:
   - `CONSTANTS`: Immunity duration, contact interval, damage per mark, and speed and damage per stack.
   - `UPDATE`: Apply accumulated damage, expire immunity, and calculate the movement bonus.
-  - `COLLISION`: Add marks to contacted enemies.
+  - `COLLISION`: Add uncapped marks and buffs on enemy contact and add buff stacks on wall bounces.
   - `DAMAGE`: Block damage and boost basic attack damage while the skill is active.
   - `RENDER`: Draw the crescent ring and each target's mark count.
 
@@ -197,7 +197,7 @@ See [전체 캐릭터 상성표](MATCHUPS.md) for offensive damage types and eac
   - `CONSTANTS`: Grab reach, cage clearance, duration, and hit cadence.
   - `HELPERS`: Anchor the cage at the caster and calculate the target's pull path.
   - `SKILL_TRIGGER`: Open the cage and grab the nearest enemy in range.
-  - `UPDATE`: Pull the target in, deliver timed hits, and release the target.
+  - `UPDATE`: Pull the target in, deliver timed hits, and release the target immediately on applied crowd control.
   - `DEATH`: Release the target when the caster dies.
   - `RENDER`: Draw the octagonal cage, its corner posts, and the combo timer.
 
