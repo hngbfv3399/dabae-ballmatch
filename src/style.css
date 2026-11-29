@@ -486,7 +486,7 @@ body {
   pointer-events: none;
 }
 
-.arena-drop-info strong { color: #9aead0; }
+.arena-drop-info strong { color: var(--item-color, #9aead0); }
 
 /* 3초 카운트다운 오버레이 */
 .countdown-overlay {
@@ -694,16 +694,21 @@ body {
 }
 
 .hud-item-detail {
-  --item-color: #ffd479;
   padding-inline-start: 0.45rem;
   border-inline-start: 2px solid var(--item-color);
   font-size: 0.75rem;
   line-height: 1.35;
 }
 
-.hud-item-detail[data-item-type="consumable"] { --item-color: #9aead0; }
+.hud-item-detail[data-item-grade="common"], .arena-drop-info[data-item-grade="common"] { --item-color: #dae2ee; }
+.hud-item-detail[data-item-grade="uncommon"], .arena-drop-info[data-item-grade="uncommon"] { --item-color: #9aead0; }
+.hud-item-detail[data-item-grade="rare"], .arena-drop-info[data-item-grade="rare"] { --item-color: #8dc8ff; }
+.hud-item-detail[data-item-grade="heroic"], .arena-drop-info[data-item-grade="heroic"] { --item-color: #ffd479; }
 .hud-item-detail dt { color: var(--item-color); font-weight: 700; }
 .hud-item-detail dd { margin: 0; color: #e2e5f2; }
+.hud-equipment-stats { color: #e2e5f2; font-size: 0.72rem; line-height: 1.4; }
+
+.detail-damage-sources.detail-extra-stats { padding: 0; background: transparent; border: 0; }
 
 @media (max-width: 980px) {
   #app { padding: 1rem; justify-content: flex-start; }

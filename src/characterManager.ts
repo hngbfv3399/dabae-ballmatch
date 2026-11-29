@@ -1,4 +1,5 @@
 import type { CharacterConfig, CharacterState } from './characters/character.interface';
+import { DEFAULT_CRITICAL_MULTIPLIER } from './maingame/battleItems';
 import { doyunConfig } from './characters/doyun/normal';
 import { jihoConfig } from './characters/jiho/normal';
 import { suConfig } from './characters/su/normal';
@@ -69,6 +70,9 @@ export function createCharacterState(
     vx: 0,
     vy: 0,
     radius,
+    defense: config.defense ?? 0,
+    criticalChance: config.criticalChance ?? 0,
+    criticalMultiplier: config.criticalMultiplier ?? DEFAULT_CRITICAL_MULTIPLIER,
     hp: config.maxHp,
     skillGauge: 0,
     isDead: false,

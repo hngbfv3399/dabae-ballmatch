@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict';
 import { createCharacterState } from '../src/characterManager.ts';
 import type { CharacterConfig, CharacterState } from '../src/characters/character.interface.ts';
+import { doyunConfig } from '../src/characters/doyun/normal.ts';
 import { gaeunConfig } from '../src/characters/gaeun/normal.ts';
+import { hyeonkunConfig } from '../src/characters/hyeonkun/normal.ts';
+import { mongshilConfig } from '../src/characters/mongshil/normal.ts';
+import { myeongseokConfig } from '../src/characters/myeongseok/normal.ts';
+import { suConfig } from '../src/characters/su/normal.ts';
 import { yunjiConfig } from '../src/characters/yunji/normal.ts';
 import {
-  CONSUMABLE_ITEMS, EQUIPMENT_ITEMS, equipmentBonus, grantEquipment, itemDamageMultiplier, itemMovementMultiplier,
+  CONSUMABLE_ITEMS, EQUIPMENT_ITEMS, ITEM_GRADES, equipmentBonus, getBasicAttackStats, getDefense, grantEquipment, itemDamageMultiplier, itemMovementMultiplier,
   takeConsumableDrop,
   type BattleInventory,
 } from '../src/maingame/battleItems.ts';
@@ -30,9 +35,32 @@ function freeze(fighters: CharacterState[]) {
   for (const char of fighters) char.vx = char.vy = 0;
 }
 
-assert.equal(EQUIPMENT_ITEMS.length, 22);
+assert.equal(EQUIPMENT_ITEMS.length, 47);
 assert.equal(Object.keys(CONSUMABLE_ITEMS).length, 8);
-assert.equal(new Set([...EQUIPMENT_ITEMS, ...Object.values(CONSUMABLE_ITEMS)].map((item) => item.name)).size, 30);
+const allItems = [...EQUIPMENT_ITEMS, ...Object.values(CONSUMABLE_ITEMS)];
+assert.equal(new Set(allItems.map((item) => item.name)).size, 55);
+assert.ok(allItems.every((item) => Object.hasOwn(ITEM_GRADES, item.grade)));
+assert.deepEqual(Object.keys(ITEM_GRADES).map((grade) => EQUIPMENT_ITEMS.slice(22).filter((item) => item.grade === grade).length), [10, 8, 5, 2]);
+
+for (const [roll, grade] of [[0.499, 'common'], [0.5, 'uncommon'], [0.799, 'uncommon'], [0.8, 'rare'], [0.949, 'rare'], [0.95, 'heroic']] as const) {
+  assert.equal(grantEquipment(fighter('graded', 0), () => roll).grade, grade);
+}
+
+const heroic = fighter('heroic', 0);
+const firstHeroic = grantEquipment(heroic, () => 0.99);
+const secondHeroic = grantEquipment(heroic, () => 0.99);
+assert.equal(firstHeroic.grade, 'heroic');
+assert.equal(secondHeroic.grade, 'heroic');
+assert.notEqual(firstHeroic.name, secondHeroic.name);
+assert.equal(getDefense(heroic), 0);
+heroic.hp = 50;
+assert.equal(getDefense(heroic), 2);
+assert.ok(Math.abs(itemMovementMultiplier(heroic) - 1.2) < 1e-8);
+assert.equal(itemDamageMultiplier(heroic, fighter('neutral', 1), 'melee'), 1.12);
+const replacement = grantEquipment(heroic, () => 0.99);
+assert.equal(replacement.replaced, firstHeroic.name);
+assert.equal(replacement.grade, 'rare');
+assert.equal(itemDamageMultiplier(heroic, fighter('neutral', 1), 'melee'), 1);
 
 const equipped = fighter('equipped', 0);
 assert.equal(grantEquipment(equipped, () => 0).name, EQUIPMENT_ITEMS[0].name);
@@ -112,6 +140,81 @@ freeze(arena['characters']);
 const inventory = (equipment: number[], consumables: BattleInventory['consumables'] = {}): BattleInventory => ({
   equipment: equipment.map((index) => EQUIPMENT_ITEMS[index]), consumables, sprintTimeLeft: 0,
 });
+function itemIndex(name: string) {
+  const index = EQUIPMENT_ITEMS.findIndex((item) => item.name === name);
+  assert.ok(index >= 0, name);
+  return index;
+}
+
+const knuckle = itemIndex('연철 너클');
+const hilt = itemIndex('결전 칼자루');
+const armor = itemIndex('경량 흉갑');
+const statsArena = makeArena(true);
+const [statAttacker, armored] = statsArena['characters'];
+statAttacker.battleItems = inventory([knuckle, hilt]);
+armored.battleItems = inventory([armor]);
+armored.damageTakenPercent = { melee: 110 };
+assert.deepEqual(getBasicAttackStats(statAttacker), { attackPower: 14, criticalChance: 0.06, criticalMultiplier: 1.5 });
+assert.equal(getDefense(armored), 2);
+try {
+  Math.random = () => 0.05;
+  statsArena['performBasicAttack'](statAttacker, armored);
+} finally {
+  Math.random = savedRandom;
+}
+assert.ok(Math.abs(armored.hp - 78.9) < 1e-8, 'Critical damage precedes matchup and flat defense');
+const statContext = statsArena['getBehaviorContext']();
+statContext.dealDamage(statAttacker, armored, 2, { kind: 'melee' });
+assert.ok(Math.abs(armored.hp - 77.9) < 1e-8, 'Flat defense leaves at least 1 damage');
+statContext.dealDamage(statAttacker, armored, 0.5, { kind: 'melee' });
+assert.ok(Math.abs(armored.hp - 77.35) < 1e-8, 'Existing damage below 1 is preserved');
+statContext.dealDamage(statAttacker, armored, 4, { kind: 'fixedHp', fromSkill: true });
+assert.ok(Math.abs(armored.hp - 73.35) < 1e-8, 'Flat defense does not reduce special damage');
+statAttacker.battleItems = inventory([armor]);
+assert.equal(statAttacker.attackPower, 10);
+assert.equal(getBasicAttackStats(statAttacker).attackPower, 10);
+assert.equal(getBasicAttackStats(statAttacker).criticalChance, 0);
+
+const sniper = createCharacterState(suConfig, 0, 2, size.width, size.height);
+sniper.battleItems = inventory([knuckle, hilt]);
+assert.equal(getBasicAttackStats(sniper).attackPower, 0);
+assert.equal(getBasicAttackStats(sniper).criticalChance, 0);
+assert.equal(getBasicAttackStats(createCharacterState(mongshilConfig, 0, 2, size.width, size.height)).criticalChance, 0.1);
+
+const projectileArena = makeArena(true, [createCharacterState(hyeonkunConfig, 0, 2, size.width, size.height), fighter('foe', 1)]);
+const [thrower, projectileTarget] = projectileArena['characters'];
+Object.assign(thrower, { x: 320, y: 300 });
+Object.assign(projectileTarget, { x: 400, y: 300 });
+thrower.battleItems = inventory([hilt]);
+assert.equal(getBasicAttackStats(thrower).criticalChance, 0.21);
+projectileArena['performBasicAttack'](thrower, projectileTarget);
+thrower.battleItems = inventory([armor]);
+try {
+  Math.random = () => 0.2;
+  thrower.onUpdate?.(thrower, 0.2, projectileArena['getBehaviorContext']());
+} finally {
+  Math.random = savedRandom;
+}
+assert.equal(projectileTarget.hp, 79, 'In-flight basic attacks retain the launch equipment stats');
+
+const bowlingArena = makeArena(true, [createCharacterState(myeongseokConfig, 0, 2, size.width, size.height), fighter('foe', 1)]);
+const [bowler, bowlingTarget] = bowlingArena['characters'];
+Object.assign(bowler, { x: 320, y: 300 });
+Object.assign(bowlingTarget, { x: 400, y: 300 });
+bowler.battleItems = inventory([knuckle]);
+bowlingArena['performBasicAttack'](bowler, bowlingTarget);
+bowler.onUpdate?.(bowler, 0.2, bowlingArena['getBehaviorContext']());
+assert.equal(bowlingTarget.hp, 84);
+
+const dunkArena = makeArena(true, [createCharacterState(doyunConfig, 0, 2, size.width, size.height), fighter('foe', 1)]);
+const [dunker, dunkTarget] = dunkArena['characters'];
+Object.assign(dunker, { x: 320, y: 300 });
+Object.assign(dunkTarget, { x: 400, y: 300 });
+dunker.battleItems = inventory([knuckle]);
+dunkArena['triggerSkill'](dunker);
+dunker.onCollisionWithTarget?.(dunker, dunkTarget, dunkArena['getBehaviorContext']());
+assert.equal(dunkTarget.hp, 72, 'Attack power also feeds skills that scale with attack power');
+
 attacker.battleItems = inventory([4, 6], { oil: 1, coolant: 1, pulse: 1 });
 target.battleItems = inventory([2, 7], { ward: 1 });
 const dispatch = arena['getBehaviorContext']();
@@ -188,4 +291,4 @@ assert.equal(yunji.skillActive, false);
 assert.ok(Math.abs(markedFighter.hp - 63.1) < 1e-8, 'Delayed skill damage still benefits from skill items');
 assert.equal(yunji.battleItems.consumables.rune, undefined);
 
-console.log('Battle items verified: 22 equipment, 8 consumables, supply, and skill damage interactions.');
+console.log('Battle items verified: 47 equipment, 8 consumables, weighted grades, and combat stats.');

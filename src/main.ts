@@ -21,7 +21,7 @@ import {
 } from "./maps";
 import { GameLounge } from "./maingame/gameLounge";
 import { formatCombatNumber } from "./formatCombatNumber";
-import { CONSUMABLE_ITEMS, type ConsumableId } from "./maingame/battleItems";
+import { CONSUMABLE_ITEMS, DEFAULT_CRITICAL_MULTIPLIER, getBasicAttackStats, getDefense, ITEM_GRADES, type ConsumableId } from "./maingame/battleItems";
 import { getCharacterStatusEffects } from "./maingame/statusEffects";
 import { initPatchNotesSubscription, convexClient } from "./convexClient";
 import { api } from "../convex/_generated/api";
@@ -972,9 +972,13 @@ function formatHp(hp: number): string {
 function updateHUD(characters: CharacterState[]) {
   const droppedItem = gameLounge?.getDroppedConsumable();
   arenaDropInfo.classList.toggle("hidden", !droppedItem);
-  if (droppedItem && arenaDropName.textContent !== droppedItem.name) {
-    arenaDropName.textContent = droppedItem.name;
-    arenaDropDescription.textContent = droppedItem.description;
+  if (droppedItem) {
+    const name = `${ITEM_GRADES[droppedItem.grade].label} · ${droppedItem.name}`;
+    if (arenaDropName.textContent !== name) {
+      arenaDropInfo.dataset.itemGrade = droppedItem.grade;
+      arenaDropName.textContent = name;
+      arenaDropDescription.textContent = droppedItem.description;
+    }
   }
 
   // 분신(eunsu_clone)은 플레이어가 아니므로 생존자 수 카운트에서 제외
@@ -1069,17 +1073,15 @@ function updateHUD(characters: CharacterState[]) {
     `).join("");
     const inventory = char.isDead ? undefined : char.battleItems;
     const itemDetails = inventory ? [
-      ...inventory.equipment.map(({ name, description }) => ({ name, description, type: "equipment", count: undefined })),
-      ...(Object.keys(inventory.consumables) as ConsumableId[]).map((id) => {
-        const { name, description } = CONSUMABLE_ITEMS[id];
-        return { name, description, type: "consumable", count: inventory.consumables[id] };
-      }),
-    ].map(({ name, description, type, count }) => `
-      <div class="hud-item-detail" data-item-type="${type}">
-        <dt>${name}${count ? ` <span>×${count}</span>` : ""}</dt>
+      ...inventory.equipment.map(({ name, description, grade }) => ({ name, description, grade, count: undefined })),
+      ...(Object.keys(inventory.consumables) as ConsumableId[]).map((id) => ({ ...CONSUMABLE_ITEMS[id], count: inventory.consumables[id] })),
+    ].map(({ name, description, grade, count }) => `
+      <div class="hud-item-detail" data-item-grade="${grade}">
+        <dt>${ITEM_GRADES[grade].label} · ${name}${count ? ` <span>×${count}</span>` : ""}</dt>
         <dd>${description}</dd>
       </div>
     `).join("") : "";
+    const battleStats = inventory?.equipment.length ? getBasicAttackStats(char) : undefined;
     const sprintBadge = inventory && inventory.sprintTimeLeft > 0
       ? `<span class="hud-status-chip" style="--status-color: #9aead0">질주 <strong>${inventory.sprintTimeLeft.toFixed(1)}s</strong></span>`
       : "";
@@ -1117,6 +1119,7 @@ function updateHUD(characters: CharacterState[]) {
           <div class="bar bar-skill" style="width: ${skillPercent}%; background: ${char.isDead ? "#333" : isSkillReady ? "#ffd700" : ""};"></div>
         </div>
         ${statusBadges || sprintBadge ? `<div class="hud-status-list">${statusBadges}${sprintBadge}</div>` : ""}
+        ${battleStats ? `<div class="hud-equipment-stats">공격력 ${formatCombatNumber(battleStats.attackPower)} · 방어력 ${formatCombatNumber(getDefense(char))} · 평타 치명타율 ${formatCombatNumber(battleStats.criticalChance * 100)}%</div>` : ""}
         ${itemDetails ? `<dl class="hud-item-details" aria-label="전투 아이템">${itemDetails}</dl>` : ""}
       </div>
       ${isSkillReady && !char.isDead ? '<div class="skill-indicator">READY</div>' : ""}
@@ -1752,6 +1755,12 @@ function openCharacterDetail(charId: string) {
   if (speedBar) speedBar.style.width = `${speedPercent}%`;
   const speedVal = document.getElementById("detail-stat-val-speed");
   if (speedVal) speedVal.textContent = `${char.speed.toFixed(1)}x`;
+  const defenseVal = document.getElementById("detail-stat-val-defense");
+  if (defenseVal) defenseVal.textContent = formatCombatNumber(char.defense ?? 0);
+  const criticalChanceVal = document.getElementById("detail-stat-val-critical-chance");
+  if (criticalChanceVal) criticalChanceVal.textContent = `${formatCombatNumber((char.criticalChance ?? 0) * 100)}%`;
+  const criticalMultiplierVal = document.getElementById("detail-stat-val-critical-multiplier");
+  if (criticalMultiplierVal) criticalMultiplierVal.textContent = `${formatCombatNumber(char.criticalMultiplier ?? DEFAULT_CRITICAL_MULTIPLIER)}배`;
 
   // 스킬 정보
   const skillNameEl = document.getElementById("detail-skill-name");

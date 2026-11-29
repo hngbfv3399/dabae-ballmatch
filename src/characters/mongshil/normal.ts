@@ -1,6 +1,7 @@
 import type { DamageSource } from '../damageMatchups';
 import type { CharacterBehaviorContext, CharacterConfig, CharacterState } from '../character.interface';
 import { isEnemy } from '../targeting';
+import { getBasicAttackStats, rollBasicAttack } from '../../maingame/battleItems';
 
 // ═══════════════════════════════════════════
 // #region TYPES
@@ -110,6 +111,8 @@ export const mongshilConfig: CharacterConfig = {
   maxHp: 145,
   speed: 1.35,
   attackPower: 13,
+  criticalChance: SKILL_CONSTANTS.CRIT_CHANCE,
+  criticalMultiplier: SKILL_CONSTANTS.CRIT_MULTIPLIER,
   baseAttackRange: SKILL_CONSTANTS.ATTACK_RANGE,
   skillName: '독성 잔향',
   skillDescription: `${SKILL_CONSTANTS.COOLDOWN}초마다 가장 가까운 적의 위치로 독성 물질을 투척합니다. 착탄 지점에는 ${SKILL_CONSTANTS.RESIDUE_LIFETIME}초간 독성 잔상 ${SKILL_CONSTANTS.RESIDUE_COUNT}개가 남습니다. 적은 잔상당 ${SKILL_CONSTANTS.RESIDUE_ENEMY_DAMAGE} 피해를 받고, 아군은 ${SKILL_CONSTANTS.RESIDUE_ALLY_HEAL} 회복합니다. 가위질 기본 공격 적중 시 ${SKILL_CONSTANTS.CUTTING_STACK_SECONDS}초 동안 최대 ${SKILL_CONSTANTS.MAX_CUTTING_STACKS}중첩이 쌓이며, 중첩당 기본 공격 간격이 ${SKILL_CONSTANTS.ATTACK_INTERVAL_REDUCTION_PER_STACK * 100}% 짧아집니다.`,
@@ -200,14 +203,13 @@ export const mongshilConfig: CharacterConfig = {
   // ═══════════════════════════════════════════
   getBasicAttackRange: snipRange,
   replaceBasicAttack(char: MongshilState, target, ctx) {
-    const critical = Math.random() < SKILL_CONSTANTS.CRIT_CHANCE;
+    const { critical, damage } = rollBasicAttack(getBasicAttackStats(char));
     const snip = {
       x: char.x, y: char.y,
       angle: Math.atan2(target.y - char.y, target.x - char.x),
       radius: snipRange(char), critical, timeLeft: SKILL_CONSTANTS.SNIP_EFFECT_SECONDS,
     };
     char.snip = snip;
-    const damage = critical ? Math.round(char.attackPower * SKILL_CONSTANTS.CRIT_MULTIPLIER) : char.attackPower;
     const hitLabel = critical ? '✂️ 가위질 치명타' : '✂️ 가위질';
     const targets = ctx.characters.filter((enemy) => isEnemy(char, enemy) && !enemy.airborneHeight &&
       enemy.isTargetable?.(enemy) !== false && touchesSnip(snip, enemy));

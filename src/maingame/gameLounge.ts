@@ -12,9 +12,10 @@ import { checkWallCollision, resolveCollision, limitMinSpeed } from "./physics";
 import { finalizeMatchResults } from "./matchResults";
 import { getCharacterStatusEffects } from "./statusEffects";
 import {
-  EQUIPMENT_INTERVAL, CONSUMABLE_DROP_INTERVAL, CONSUMABLE_DROP_RADIUS, CONSUMABLE_ITEMS,
+  EQUIPMENT_INTERVAL, CONSUMABLE_DROP_INTERVAL, CONSUMABLE_DROP_RADIUS, CONSUMABLE_ITEMS, ITEM_GRADES,
   advanceBattleItems, consumeBattleItem, createConsumableDrop, equipmentBonus, grantEquipment,
-  hasConsumable, isItemDamage, itemDamageMultiplier, itemMovementMultiplier, takeConsumableDrop,
+  getBasicAttackStats, getDefense, hasConsumable, isItemDamage, itemDamageMultiplier, itemMovementMultiplier,
+  rollBasicAttack, takeConsumableDrop,
 } from "./battleItems";
 import type { ConsumableDrop } from "./battleItems";
 import type { TeamGameType } from "../maps";
@@ -159,7 +160,8 @@ export class GameLounge {
       for (const fighter of fighters) {
         if (!canReceiveBattleItem(fighter)) continue;
         const item = grantEquipment(fighter);
-        const text = item.replaced ? `${item.name} 장착 · ${item.replaced} 교체` : `${item.name} 장착`;
+        const label = `${ITEM_GRADES[item.grade].label} · ${item.name}`;
+        const text = item.replaced ? `${label} 장착 · ${item.replaced} 교체` : `${label} 장착`;
         this.showBattleItem(fighter, text, "#ffe4a0", 28);
       }
     }
@@ -192,7 +194,8 @@ export class GameLounge {
     if (!closest) return;
     supply.drop = undefined;
     const name = takeConsumableDrop(closest, drop);
-    this.showBattleItem(closest, `${name} 획득`, "#9aead0", 28);
+    const grade = CONSUMABLE_ITEMS[drop.consumable].grade;
+    this.showBattleItem(closest, `${ITEM_GRADES[grade].label} · ${name} 획득`, "#9aead0", 28);
   }
 
   public getDroppedConsumable() {
@@ -1176,7 +1179,9 @@ export class GameLounge {
     if (attacker.replaceBasicAttack) {
       attacker.replaceBasicAttack(attacker, target, context);
     } else {
-      const didDamage = this.dealDamage(attacker, target, attacker.attackPower);
+      const { damage, critical } = rollBasicAttack(getBasicAttackStats(attacker));
+      const event: DamageEvent | undefined = critical ? { kind: DEFAULT_BASIC_DAMAGE_KIND, text: "✦ 기본 공격 치명타" } : undefined;
+      const didDamage = this.dealDamage(attacker, target, damage, event);
       attacker.onBasicAttack?.(attacker, target, context, didDamage);
       this.renderBasicAttackImpact(attacker, target);
     }
@@ -1270,6 +1275,10 @@ export class GameLounge {
     // Apply the defender's matchup once, before shields and damage reactions.
     const matchupPercent = attacker === target ? 100 : getDamageTakenPercent(target.damageTakenPercent, kind);
     if (matchupPercent !== 100) finalDamage = Math.round(finalDamage * matchupPercent) / 100;
+    if (itemDamage && finalDamage > 1) {
+      const defense = getDefense(target);
+      if (defense > 0) finalDamage = Math.max(1, finalDamage - defense);
+    }
 
     // 2. Invoke the incoming damage protection and passive hook.
     if (target.onTakeDamage) {

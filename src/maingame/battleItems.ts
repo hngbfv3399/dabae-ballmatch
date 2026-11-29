@@ -5,13 +5,25 @@ export const EQUIPMENT_INTERVAL = 15;
 export const CONSUMABLE_DROP_INTERVAL = 20;
 export const EQUIPMENT_SLOTS = 2;
 export const CONSUMABLE_DROP_RADIUS = 15;
+export const DEFAULT_CRITICAL_MULTIPLIER = 1.5;
+
+export const ITEM_GRADES = {
+  common: { label: '일반', weight: 50 },
+  uncommon: { label: '고급', weight: 30 },
+  rare: { label: '희귀', weight: 15 },
+  heroic: { label: '영웅', weight: 5 },
+} as const;
+
+export type ItemGrade = keyof typeof ITEM_GRADES;
+const EQUIPMENT_GRADES = Object.keys(ITEM_GRADES) as ItemGrade[];
 
 type EquipmentStat = 'speed' | 'damage' | 'guard' | 'wallCharge' | 'attackRate' | 'passiveCharge' | 'combatCharge'
   | 'lowHealthSpeed' | 'lowHealthDamage' | 'lowHealthGuard' | 'closeDamage' | 'distantDamage' | 'knockoutCharge'
-  | 'skillDamage' | 'skillGuard';
+  | 'skillDamage' | 'skillGuard' | 'attackPower' | 'defense' | 'criticalChance' | 'lowHealthDefense';
 
 interface EquipmentItem {
   name: string;
+  grade: ItemGrade;
   description: string;
   stats?: Partial<Record<EquipmentStat, number>>;
   outgoing?: Partial<Record<MatchupDamageKind, number>>;
@@ -19,39 +31,64 @@ interface EquipmentItem {
 }
 
 export const EQUIPMENT_ITEMS: readonly EquipmentItem[] = [
-  { name: '가벼운 신발', description: '이동속도 +8%', stats: { speed: 0.08 } },
-  { name: '강철 팔찌', description: '일반 피해 +6%', stats: { damage: 0.06 } },
-  { name: '수호 망토', description: '받는 일반 피해 −6%', stats: { guard: 0.06 } },
-  { name: '반사 발전기', description: '스킬 대기 중 벽에 부딪힐 때 게이지 +1.5%p', stats: { wallCharge: 1.5 } },
-  { name: '연사 장갑', description: '기본 공격 재사용 시간 −10%', stats: { attackRate: 0.10 } },
-  { name: '충전 코일', description: '스킬 게이지 자동 충전 속도 +8%', stats: { passiveCharge: 0.08 } },
-  { name: '반응 전지', description: '평타와 충돌의 스킬 게이지 보너스 +15%', stats: { combatCharge: 0.15 } },
-  { name: '완충 패드', description: '받는 근접·충돌 피해 −10%', incoming: { melee: 0.10, impact: 0.10 } },
-  { name: '방탄판', description: '받는 투사체·저격 피해 −10%', incoming: { projectile: 0.10, precision: 0.10 } },
-  { name: '차폐 외투', description: '받는 광역·교란·지속 피해 −10%', incoming: { area: 0.10, disruption: 0.10, attrition: 0.10 } },
-  { name: '결투 배지', description: '근접 피해 +10%', outgoing: { melee: 0.10 } },
-  { name: '정밀 조준기', description: '투사체·저격 피해 +10%', outgoing: { projectile: 0.10, precision: 0.10 } },
-  { name: '충격 무게추', description: '충돌 피해 +10%', outgoing: { impact: 0.10 } },
-  { name: '파동 증폭기', description: '광역·교란·지속 피해 +10%', outgoing: { area: 0.10, disruption: 0.10, attrition: 0.10 } },
-  { name: '도주 부츠', description: '체력 50% 이하에서 이동속도 +12%', stats: { lowHealthSpeed: 0.12 } },
-  { name: '투혼 문장', description: '체력 50% 이하에서 일반 피해 +9%', stats: { lowHealthDamage: 0.09 } },
-  { name: '최후의 방패', description: '체력 50% 이하에서 받는 일반 피해 −10%', stats: { lowHealthGuard: 0.10 } },
-  { name: '접전 고리', description: '중심 거리 90px 이내의 적에게 주는 일반 피해 +9%', stats: { closeDamage: 0.09 } },
-  { name: '견제 휘장', description: '중심 거리 160px 이상인 적에게 주는 일반 피해 +9%', stats: { distantDamage: 0.09 } },
-  { name: '전리 배지', description: '적 본체를 처치하면 스킬 게이지 +15%p', stats: { knockoutCharge: 15 } },
-  { name: '비전 증폭기', description: '주는 일반 스킬 피해 +10%', stats: { skillDamage: 0.10 } },
-  { name: '술식 외투', description: '받는 일반 스킬 피해 −10%', stats: { skillGuard: 0.10 } },
+  { name: '가벼운 신발', grade: 'common', description: '이동속도 +8%', stats: { speed: 0.08 } },
+  { name: '강철 팔찌', grade: 'common', description: '일반 피해 +6%', stats: { damage: 0.06 } },
+  { name: '수호 망토', grade: 'common', description: '받는 일반 피해 −6%', stats: { guard: 0.06 } },
+  { name: '반사 발전기', grade: 'uncommon', description: '스킬 대기 중 벽에 부딪힐 때 게이지 +1.5%p', stats: { wallCharge: 1.5 } },
+  { name: '연사 장갑', grade: 'uncommon', description: '기본 공격 재사용 시간 −10%', stats: { attackRate: 0.10 } },
+  { name: '충전 코일', grade: 'uncommon', description: '스킬 게이지 자동 충전 속도 +8%', stats: { passiveCharge: 0.08 } },
+  { name: '반응 전지', grade: 'uncommon', description: '평타와 충돌의 스킬 게이지 보너스 +15%', stats: { combatCharge: 0.15 } },
+  { name: '완충 패드', grade: 'common', description: '받는 근접·충돌 피해 −10%', incoming: { melee: 0.10, impact: 0.10 } },
+  { name: '방탄판', grade: 'common', description: '받는 투사체·저격 피해 −10%', incoming: { projectile: 0.10, precision: 0.10 } },
+  { name: '차폐 외투', grade: 'common', description: '받는 광역·교란·지속 피해 −10%', incoming: { area: 0.10, disruption: 0.10, attrition: 0.10 } },
+  { name: '결투 배지', grade: 'common', description: '근접 피해 +10%', outgoing: { melee: 0.10 } },
+  { name: '정밀 조준기', grade: 'uncommon', description: '투사체·저격 피해 +10%', outgoing: { projectile: 0.10, precision: 0.10 } },
+  { name: '충격 무게추', grade: 'common', description: '충돌 피해 +10%', outgoing: { impact: 0.10 } },
+  { name: '파동 증폭기', grade: 'uncommon', description: '광역·교란·지속 피해 +10%', outgoing: { area: 0.10, disruption: 0.10, attrition: 0.10 } },
+  { name: '도주 부츠', grade: 'uncommon', description: '체력 50% 이하에서 이동속도 +12%', stats: { lowHealthSpeed: 0.12 } },
+  { name: '투혼 문장', grade: 'uncommon', description: '체력 50% 이하에서 일반 피해 +9%', stats: { lowHealthDamage: 0.09 } },
+  { name: '최후의 방패', grade: 'uncommon', description: '체력 50% 이하에서 받는 일반 피해 −10%', stats: { lowHealthGuard: 0.10 } },
+  { name: '접전 고리', grade: 'uncommon', description: '중심 거리 90px 이내의 적에게 주는 일반 피해 +9%', stats: { closeDamage: 0.09 } },
+  { name: '견제 휘장', grade: 'uncommon', description: '중심 거리 160px 이상인 적에게 주는 일반 피해 +9%', stats: { distantDamage: 0.09 } },
+  { name: '전리 배지', grade: 'rare', description: '적 본체를 처치하면 스킬 게이지 +15%p', stats: { knockoutCharge: 15 } },
+  { name: '비전 증폭기', grade: 'rare', description: '주는 일반 스킬 피해 +10%', stats: { skillDamage: 0.10 } },
+  { name: '술식 외투', grade: 'rare', description: '받는 일반 스킬 피해 −10%', stats: { skillGuard: 0.10 } },
+  { name: '연철 너클', grade: 'common', description: '공격력 +2', stats: { attackPower: 2 } },
+  { name: '정렬 손잡이', grade: 'common', description: '공격력 +1, 평타 재사용 시간 −4%', stats: { attackPower: 1, attackRate: 0.04 } },
+  { name: '격돌 손목띠', grade: 'common', description: '공격력 +1, 충돌 피해 +4%', stats: { attackPower: 1 }, outgoing: { impact: 0.04 } },
+  { name: '경량 흉갑', grade: 'common', description: '방어력 +2', stats: { defense: 2 } },
+  { name: '저격 방패', grade: 'common', description: '방어력 +1, 받는 저격 피해 −5%', stats: { defense: 1 }, incoming: { precision: 0.05 } },
+  { name: '충격 완충대', grade: 'common', description: '방어력 +1, 받는 충돌 피해 −5%', stats: { defense: 1 }, incoming: { impact: 0.05 } },
+  { name: '수비 검갑', grade: 'common', description: '공격력 +1, 방어력 +1', stats: { attackPower: 1, defense: 1 } },
+  { name: '기동 보호대', grade: 'common', description: '방어력 +1, 이동속도 +4%', stats: { defense: 1, speed: 0.04 } },
+  { name: '전술 장갑', grade: 'common', description: '공격력 +1, 스킬 게이지 자동 충전 속도 +4%', stats: { attackPower: 1, passiveCharge: 0.04 } },
+  { name: '훈련용 박차', grade: 'common', description: '이동속도 +5%, 90px 이내 적에게 주는 일반 피해 +3%', stats: { speed: 0.05, closeDamage: 0.03 } },
+  { name: '예리한 장식', grade: 'uncommon', description: '공격력 +1, 평타 치명타율 +4%p', stats: { attackPower: 1, criticalChance: 0.04 } },
+  { name: '추격 검집', grade: 'uncommon', description: '공격력 +1, 체력 50% 이하에서 이동속도 +8%', stats: { attackPower: 1, lowHealthSpeed: 0.08 } },
+  { name: '잔향 차단복', grade: 'uncommon', description: '방어력 +1, 받는 지속 피해 −10%', stats: { defense: 1 }, incoming: { attrition: 0.10 } },
+  { name: '긴급 방탄복', grade: 'uncommon', description: '방어력 +1, 체력 50% 이하에서 받는 일반 피해 −8%', stats: { defense: 1, lowHealthGuard: 0.08 } },
+  { name: '마력 흉갑', grade: 'uncommon', description: '방어력 +1, 주는 일반 스킬 피해 +7%', stats: { defense: 1, skillDamage: 0.07 } },
+  { name: '술식 방패', grade: 'uncommon', description: '방어력 +1, 받는 일반 스킬 피해 −7%', stats: { defense: 1, skillGuard: 0.07 } },
+  { name: '반사 축전기', grade: 'uncommon', description: '스킬 대기 중 벽에 부딪힐 때 게이지 +1%p, 평타 재사용 시간 −6%', stats: { wallCharge: 1, attackRate: 0.06 } },
+  { name: '전하 나침반', grade: 'uncommon', description: '스킬 대기 중 벽에 부딪힐 때 게이지 +0.8%p, 평타·충돌 게이지 보너스 +10%', stats: { wallCharge: 0.8, combatCharge: 0.10 } },
+  { name: '결전 칼자루', grade: 'rare', description: '공격력 +2, 평타 치명타율 +6%p', stats: { attackPower: 2, criticalChance: 0.06 } },
+  { name: '파편 차단막', grade: 'rare', description: '방어력 +2, 받는 광역 피해 −8%', stats: { defense: 2 }, incoming: { area: 0.08 } },
+  { name: '전선 조끼', grade: 'rare', description: '공격력 +1, 방어력 +1, 받는 근접 피해 −8%', stats: { attackPower: 1, defense: 1 }, incoming: { melee: 0.08 } },
+  { name: '추적 나침반', grade: 'rare', description: '이동속도 +4%, 160px 이상 떨어진 적에게 주는 일반 피해 +9%', stats: { speed: 0.04, distantDamage: 0.09 } },
+  { name: '승전 코일', grade: 'rare', description: '적 본체 처치 시 게이지 +10%p, 스킬 게이지 자동 충전 속도 +6%', stats: { knockoutCharge: 10, passiveCharge: 0.06 } },
+  { name: '생존 휘장', grade: 'heroic', description: '체력 50% 이하에서 방어력 +2, 이동속도 +12%', stats: { lowHealthDefense: 2, lowHealthSpeed: 0.12 } },
+  { name: '역전의 불씨', grade: 'heroic', description: '체력 50% 이하에서 이동속도 +8%, 주는 일반 피해 +12%', stats: { lowHealthSpeed: 0.08, lowHealthDamage: 0.12 } },
 ];
 
 export const CONSUMABLE_ITEMS = {
-  medkit: { name: '응급 키트', description: '체력 35% 이하일 때 체력 12 회복', threshold: 0.35, amount: 12 },
-  battery: { name: '충전 배터리', description: '스킬 대기 중 게이지 75% 이하일 때 게이지 +20%p', threshold: 75, amount: 20 },
-  ward: { name: '보호 부적', description: '다음 일반 피격 피해를 최대 8 흡수', amount: 8 },
-  sprint: { name: '질주 앰풀', description: '벽 반사 후 4초 동안 이동속도 +15%', duration: 4, amount: 0.15 },
-  oil: { name: '맹공 오일', description: '다음에 적중하는 일반 피해 +4', amount: 4 },
-  coolant: { name: '냉각 패치', description: '다음 기본 공격의 재사용 시간 0.35초 감소', amount: 0.35 },
-  pulse: { name: '방전 캡슐', description: '스킬 대기 중 다음 일반 피해 적중 시 게이지 최대 +12%p', amount: 12 },
-  rune: { name: '과충전 룬', description: '다음에 적중하는 일반 스킬 피해 +5', amount: 5 },
+  medkit: { name: '응급 키트', grade: 'rare', description: '체력 35% 이하일 때 체력 12 회복', threshold: 0.35, amount: 12 },
+  battery: { name: '충전 배터리', grade: 'rare', description: '스킬 대기 중 게이지 75% 이하일 때 게이지 +20%p', threshold: 75, amount: 20 },
+  ward: { name: '보호 부적', grade: 'uncommon', description: '다음 일반 피격 피해를 최대 8 흡수', amount: 8 },
+  sprint: { name: '질주 앰풀', grade: 'uncommon', description: '벽 반사 후 4초 동안 이동속도 +15%', duration: 4, amount: 0.15 },
+  oil: { name: '맹공 오일', grade: 'common', description: '다음에 적중하는 일반 피해 +4', amount: 4 },
+  coolant: { name: '냉각 패치', grade: 'common', description: '다음 기본 공격의 재사용 시간 0.35초 감소', amount: 0.35 },
+  pulse: { name: '방전 캡슐', grade: 'uncommon', description: '스킬 대기 중 다음 일반 피해 적중 시 게이지 최대 +12%p', amount: 12 },
+  rune: { name: '과충전 룬', grade: 'rare', description: '다음에 적중하는 일반 스킬 피해 +5', amount: 5 },
 } as const;
 
 export type ConsumableId = keyof typeof CONSUMABLE_ITEMS;
@@ -81,10 +118,17 @@ function getBattleInventory(fighter: CharacterState): BattleInventory {
 export function grantEquipment(fighter: CharacterState, random = Math.random) {
   const inventory = getBattleInventory(fighter);
   const availableItems = EQUIPMENT_ITEMS.filter((item) => !inventory.equipment.includes(item));
-  const item = availableItems[Math.floor(random() * availableItems.length)];
+  const availableGrades = EQUIPMENT_GRADES.filter((grade) => availableItems.some((item) => item.grade === grade));
+  let ticket = random() * availableGrades.reduce((sum, grade) => sum + ITEM_GRADES[grade].weight, 0);
+  const grade = availableGrades.find((grade) => {
+    ticket -= ITEM_GRADES[grade].weight;
+    return ticket < 0;
+  });
+  const candidates = availableItems.filter((item) => item.grade === grade);
+  const item = candidates[Math.floor(random() * candidates.length)];
   const replaced = inventory.equipment.length >= EQUIPMENT_SLOTS ? inventory.equipment.shift() : undefined;
   inventory.equipment.push(item);
-  return { name: item.name, replaced: replaced?.name };
+  return { name: item.name, grade: item.grade, replaced: replaced?.name };
 }
 
 export function createConsumableDrop(width: number, height: number, random = Math.random): ConsumableDrop {
@@ -102,6 +146,35 @@ export function takeConsumableDrop(fighter: CharacterState, drop: ConsumableDrop
 
 export function equipmentBonus(fighter: CharacterState, stat: EquipmentStat) {
   return fighter.battleItems?.equipment.reduce((sum, item) => sum + (item.stats?.[stat] ?? 0), 0) ?? 0;
+}
+
+export function getAttackPower(fighter: CharacterState) {
+  return fighter.attackPower > 0 ? fighter.attackPower + equipmentBonus(fighter, 'attackPower') : fighter.attackPower;
+}
+
+export function getDefense(fighter: CharacterState) {
+  const lowHealthBonus = fighter.hp <= fighter.maxHp * LOW_HEALTH_THRESHOLD ? equipmentBonus(fighter, 'lowHealthDefense') : 0;
+  return (fighter.defense ?? 0) + equipmentBonus(fighter, 'defense') + lowHealthBonus;
+}
+
+export interface BasicAttackStats {
+  attackPower: number;
+  criticalChance: number;
+  criticalMultiplier: number;
+}
+
+export function getBasicAttackStats(fighter: CharacterState): BasicAttackStats {
+  const attackPower = getAttackPower(fighter);
+  return {
+    attackPower,
+    criticalChance: attackPower > 0 ? Math.min(1, (fighter.criticalChance ?? 0) + equipmentBonus(fighter, 'criticalChance')) : 0,
+    criticalMultiplier: fighter.criticalMultiplier ?? DEFAULT_CRITICAL_MULTIPLIER,
+  };
+}
+
+export function rollBasicAttack({ attackPower, criticalChance, criticalMultiplier }: BasicAttackStats) {
+  const critical = attackPower > 0 && criticalChance > 0 && Math.random() < criticalChance;
+  return { critical, damage: critical ? Math.round(attackPower * criticalMultiplier) : attackPower };
 }
 
 export function itemMovementMultiplier(fighter: CharacterState) {

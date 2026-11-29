@@ -1,6 +1,7 @@
 import type { DamageSource } from '../damageMatchups';
 import type { CharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
 import { formatCombatNumber } from '../../formatCombatNumber';
+import { getAttackPower } from '../../maingame/battleItems';
 
 // ═══════════════════════════════════════════
 // #region CONSTANTS
@@ -250,7 +251,7 @@ function executeDunkSlam(char: CharacterState, target: CharacterState | undefine
     if (isSameTeam(char, enemy)) return;
     const dist = Math.hypot(enemy.x - slamX, enemy.y - slamY);
     if (dist <= SKILL_CONSTANTS.SPLASH_RADIUS) {
-      const damage = Math.round(char.attackPower * SKILL_CONSTANTS.DMG_MULTIPLIER) + SKILL_CONSTANTS.DMG_BASE;
+      const damage = Math.round(getAttackPower(char) * SKILL_CONSTANTS.DMG_MULTIPLIER) + SKILL_CONSTANTS.DMG_BASE;
       ctx.dealDamage(char, enemy, damage, { kind: DAMAGE_SOURCES.slam.kind, fromSkill: true, text: 'DUNK SLAM!' });
       hitEnemy = true;
 

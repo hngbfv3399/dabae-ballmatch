@@ -36,6 +36,9 @@ export interface CharacterConfig {
   maxHp: number;
   speed: number;          // 기본 속도 배율
   attackPower: number;    // 기본 공격력
+  defense?: number;       // 일반 피해의 고정 감소량, 기본값 0
+  criticalChance?: number; // 기본 공격 치명타 확률 (0~1), 기본값 0
+  criticalMultiplier?: number; // 치명타 피해 배율, 기본값 1.5
   damageSources?: readonly DamageSource[];
   damageTakenPercent?: DamageTakenPercent;
   baseAttackRange: number;// 기본 공격 사거리 (px)

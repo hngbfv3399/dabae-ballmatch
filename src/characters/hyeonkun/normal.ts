@@ -1,6 +1,7 @@
 import type { DamageSource } from '../damageMatchups';
 import type { CharacterConfig, CharacterState } from '../character.interface';
 import { isEnemy, nearestEnemy } from '../targeting';
+import { getBasicAttackStats, rollBasicAttack, type BasicAttackStats } from '../../maingame/battleItems';
 
 // #region TYPES
 interface Ashtray {
@@ -9,6 +10,7 @@ interface Ashtray {
   targetId: string;
   timeLeft: number;
   spin: number;
+  attack?: BasicAttackStats;
 }
 
 interface SmokeScreen {
@@ -89,6 +91,8 @@ export const hyeonkunConfig: CharacterConfig = {
   maxHp: SKILL_CONSTANTS.MAX_HP,
   speed: SKILL_CONSTANTS.SPEED,
   attackPower: SKILL_CONSTANTS.ATTACK_POWER,
+  criticalChance: SKILL_CONSTANTS.CRIT_CHANCE,
+  criticalMultiplier: SKILL_CONSTANTS.CRIT_MULTIPLIER,
   baseAttackRange: SKILL_CONSTANTS.ATTACK_RANGE,
   skillChargeRate: 100 / SKILL_CONSTANTS.CHARGE_SECONDS,
   skillName: '연막',
@@ -123,8 +127,7 @@ export const hyeonkunConfig: CharacterConfig = {
       const distance = Math.hypot(dx, dy);
       const step = SKILL_CONSTANTS.ASHTRAY_SPEED * Math.min(dt, ashtray.timeLeft);
       if (!target.airborneHeight && distance <= step + SKILL_CONSTANTS.ASHTRAY_RADIUS + target.radius) {
-        const critical = Math.random() < SKILL_CONSTANTS.CRIT_CHANCE;
-        const damage = critical ? Math.round(char.attackPower * SKILL_CONSTANTS.CRIT_MULTIPLIER) : char.attackPower;
+        const { critical, damage } = rollBasicAttack(ashtray.attack ?? getBasicAttackStats(char));
         ctx.createExplosion(target.x, target.y, '#becdce', 8);
         ctx.dealDamage(char, target, damage, { kind: DAMAGE_SOURCES.basicAshtray.kind, text: critical ? '✦ 재떨이 치명타' : '재떨이 투척' });
         return false;
@@ -170,6 +173,7 @@ export const hyeonkunConfig: CharacterConfig = {
       targetId: target.id,
       timeLeft: SKILL_CONSTANTS.ASHTRAY_FLIGHT_SECONDS,
       spin: angle,
+      attack: getBasicAttackStats(char),
     });
   },
   // #endregion BASIC_ATTACK

@@ -1,6 +1,7 @@
 import type { DamageSource } from '../damageMatchups';
 import type { CharacterConfig, CharacterState } from '../character.interface';
 import { firstProjectileTarget } from '../targeting';
+import { getBasicAttackStats, rollBasicAttack } from '../../maingame/battleItems';
 
 // ═══════════════════════════════════════════
 // #region TYPES
@@ -30,6 +31,7 @@ interface BasicBowlingBall {
   remainingDistance: number;
   radius: number;
   damage: number;
+  critical?: boolean;
 }
 // #endregion TYPES
 
@@ -133,7 +135,7 @@ export const myeongseokConfig: CharacterConfig = {
       const distance = Math.min(ball.remainingDistance, SKILL_CONSTANTS.BASIC_BALL_SPEED * dt);
       const target = firstProjectileTarget(char, ball, ball.radius, distance, ctx.characters);
       if (target) {
-        ctx.dealDamage(char, target, ball.damage, { kind: DAMAGE_SOURCES.basicBall.kind, text: '🎳 볼링공' });
+        ctx.dealDamage(char, target, ball.damage, { kind: DAMAGE_SOURCES.basicBall.kind, text: ball.critical ? '✦ 볼링공 치명타' : '🎳 볼링공' });
         ctx.createExplosion(target.x, target.y, char.color, 8);
         return false;
       }
@@ -246,6 +248,7 @@ export const myeongseokConfig: CharacterConfig = {
   // #region BASIC_ATTACK
   replaceBasicAttack(char: MyeongseokState, target) {
     const angle = Math.atan2(target.y - char.y, target.x - char.x);
+    const { damage, critical } = rollBasicAttack(getBasicAttackStats(char));
     char.basicBalls ??= [];
     char.basicBalls.push({
       x: char.x,
@@ -254,7 +257,8 @@ export const myeongseokConfig: CharacterConfig = {
       directionY: Math.sin(angle),
       remainingDistance: char.baseAttackRange,
       radius: SKILL_CONSTANTS.BASIC_BALL_RADIUS,
-      damage: char.attackPower,
+      damage,
+      critical,
     });
   },
   // #endregion BASIC_ATTACK
