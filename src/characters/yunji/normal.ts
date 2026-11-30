@@ -1,3 +1,5 @@
+import { formatCombatNumber } from '../../formatCombatNumber';
+import { getAttackPower } from '../../maingame/battleItems';
 import type { DamageSource } from '../damageMatchups';
 import type { CharacterConfig, CharacterState } from '../character.interface';
 import { isEnemy } from '../targeting';
@@ -6,6 +8,7 @@ import { isEnemy } from '../targeting';
 interface CutMark {
   target: CharacterState;
   stacks: number;
+  damage: number;
   lastContactAt: number;
 }
 
@@ -28,9 +31,7 @@ const SKILL_CONSTANTS = {
   ATTACK_RANGE: 44,
   CHARGE_SECONDS: 8.5,
   IMMUNITY_SECONDS: 5,
-  DAMAGE_PER_STACK: 14,
   SPEED_PER_STACK: 0.05,
-  ATTACK_PER_STACK: 2,
   CONTACT_INTERVAL: 0.3,
 };
 // #endregion CONSTANTS
@@ -49,8 +50,8 @@ export const yunjiConfig: CharacterConfig = {
   baseAttackRange: SKILL_CONSTANTS.ATTACK_RANGE,
   skillChargeRate: 100 / SKILL_CONSTANTS.CHARGE_SECONDS,
   skillName: '초승달 참수',
-  skillDescription: `기본 충전 시간은 ${SKILL_CONSTANTS.CHARGE_SECONDS}초입니다. ${SKILL_CONSTANTS.IMMUNITY_SECONDS}초 동안 피해 면역이 되고, 부딪힌 적에게 검흔을 남깁니다. 종료 시 적마다 검흔 하나당 ${SKILL_CONSTANTS.DAMAGE_PER_STACK} 피해를 한꺼번에 줍니다.`,
-  detailedDescription: `적에게 검흔을 남기거나 벽에 부딪힐 때마다 스킬이 끝날 때까지 이동속도 +${SKILL_CONSTANTS.SPEED_PER_STACK * 100}%, 평타 피해 +${SKILL_CONSTANTS.ATTACK_PER_STACK}를 얻습니다. 검흔과 강화는 중첩 상한이 없습니다.`,
+  skillDescription: `기본 충전 시간은 ${SKILL_CONSTANTS.CHARGE_SECONDS}초입니다. ${SKILL_CONSTANTS.IMMUNITY_SECONDS}초 동안 피해 면역이 되고, 벽에 부딪힐 때마다 강화 1중첩과 이동속도 +${SKILL_CONSTANTS.SPEED_PER_STACK * 100}%를 얻습니다. 강화 상태에서 적에게 닿으면 그 순간의 강화 중첩 × 공격력을 검흔 피해로 기록합니다. 스킬 종료 시 적마다 기록한 피해를 합산해 줍니다.`,
+  detailedDescription: `검흔 피해에는 장비의 공격력 보너스가 반영됩니다. 같은 적에게는 최소 ${SKILL_CONSTANTS.CONTACT_INTERVAL}초 간격으로 검흔을 쌓을 수 있습니다. 검흔과 강화는 중첩 상한이 없습니다.`,
   // #endregion CONFIG
 
   // #region SKILL_TRIGGER
@@ -75,7 +76,7 @@ export const yunjiConfig: CharacterConfig = {
     for (const mark of marks?.values() ?? []) {
       if (!isEnemy(char, mark.target)) continue;
       ctx.createExplosion(mark.target.x, mark.target.y, char.color, 18);
-      ctx.dealDamage(char, mark.target, mark.stacks * SKILL_CONSTANTS.DAMAGE_PER_STACK, { kind: DAMAGE_SOURCES.marks.kind, fromSkill: true, text: '🌙 검흔 폭발' });
+      ctx.dealDamage(char, mark.target, mark.damage, { kind: DAMAGE_SOURCES.marks.kind, fromSkill: true, text: '🌙 검흔 폭발' });
     }
   },
   getMovementMultiplier(source: YunjiState, target) {
@@ -87,14 +88,16 @@ export const yunjiConfig: CharacterConfig = {
   // #region COLLISION
   onCollisionWithTarget(char: YunjiState, target, ctx) {
     if (ctx.isGameOver || char.isDead || !char.skillActive || !char.cutMarks || !isEnemy(char, target) || target.isTargetable?.(target) === false) return;
+    const chargedDamage = (char.frenzyStacks ?? 0) * getAttackPower(char);
+    if (chargedDamage <= 0) return;
     const elapsed = SKILL_CONSTANTS.IMMUNITY_SECONDS - char.skillDurationLeft;
     const previous = char.cutMarks.get(target.id);
     if (previous && elapsed - previous.lastContactAt < SKILL_CONSTANTS.CONTACT_INTERVAL) return;
 
     const stacks = (previous?.stacks ?? 0) + 1;
-    char.cutMarks.set(target.id, { target, stacks, lastContactAt: elapsed });
-    char.frenzyStacks = (char.frenzyStacks ?? 0) + 1;
-    ctx.addFloatingText(target.x, target.y - target.radius - 14, `🌙 검흔 ×${stacks}`, char.color);
+    const damage = (previous?.damage ?? 0) + chargedDamage;
+    char.cutMarks.set(target.id, { target, stacks, damage, lastContactAt: elapsed });
+    ctx.addFloatingText(target.x, target.y - target.radius - 14, `🌙 검흔 +${formatCombatNumber(chargedDamage)}`, char.color);
   },
   onWallCollision(char: YunjiState) {
     if (char.skillActive) char.frenzyStacks = (char.frenzyStacks ?? 0) + 1;
@@ -104,9 +107,6 @@ export const yunjiConfig: CharacterConfig = {
   // #region DAMAGE
   onTakeDamage(char, _attacker, damage) {
     return { finalDamage: damage, blocked: char.skillActive };
-  },
-  onDealDamage(char: YunjiState, _target, damage) {
-    return char.skillActive ? damage + (char.frenzyStacks ?? 0) * SKILL_CONSTANTS.ATTACK_PER_STACK : damage;
   },
   // #endregion DAMAGE
 
@@ -138,9 +138,10 @@ export const yunjiConfig: CharacterConfig = {
     ctx.lineWidth = 3;
     ctx.font = 'bold 14px sans-serif';
     ctx.textAlign = 'center';
-    for (const { target, stacks } of char.cutMarks?.values() ?? []) {
+    for (const { target, stacks, damage } of char.cutMarks?.values() ?? []) {
       if (target.isDead) continue;
-      const label = `☾ ×${stacks}`;
+      // Older duel recordings contain the mark count alone.
+      const label = typeof damage === 'number' ? `☾ ×${stacks} · ${formatCombatNumber(damage)}` : `☾ ×${stacks}`;
       const y = target.y + target.radius + 18;
       ctx.strokeText(label, target.x, y);
       ctx.fillText(label, target.x, y);

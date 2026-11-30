@@ -222,7 +222,7 @@ blockedCageInterrupt.attacker.isCcImmune = true;
 assert.equal(blockedCageInterrupt.dispatch.applyStun(blockedCageInterrupt.target, blockedCageInterrupt.attacker, 1), false);
 assert.equal(blockedCageInterrupt.target.restrainedBy, blockedCageInterrupt.attacker);
 
-const yunji = makeDuel(config('yunji'), { ...config('jiho'), maxHp: 1000 });
+const yunji = makeDuel(config('yunji'), { ...config('jiho'), maxHp: 1000, damageTakenPercent: undefined });
 const { arena: yunjiArena, attacker: swordswoman, target: markedOpponent } = yunji;
 yunjiArena['isPrepared'] = true;
 swordswoman.baseAttackCooldown = markedOpponent.baseAttackCooldown = 100;
@@ -234,34 +234,49 @@ function collideYunjiWithOpponent() {
   yunjiArena['update'](1 / 60);
 }
 
-collideYunjiWithOpponent();
-collideYunjiWithOpponent();
-assert.equal(swordswoman.getMovementMultiplier?.(swordswoman, swordswoman), 1.05, 'Repeated contact still has a per-target interval');
-for (let contact = 0; contact < 5; contact++) {
-  Object.assign(swordswoman, { x: 320, y: 300, vx: 0, vy: 0 });
-  Object.assign(markedOpponent, { x: 620, y: 300, vx: 0, vy: 0 });
-  yunjiArena['update'](0.35);
-  collideYunjiWithOpponent();
-}
-assert.equal(swordswoman.getMovementMultiplier?.(swordswoman, swordswoman), 1.3);
-
-for (let bounce = 0; bounce < 5; bounce++) {
+function bounceYunjiOffWall() {
   Object.assign(swordswoman, { x: swordswoman.radius + 1, y: 300, vx: -5, vy: 0 });
   yunjiArena['update'](1 / 60);
   assert.ok(swordswoman.vx > 0);
 }
-assert.equal(swordswoman.getMovementMultiplier?.(swordswoman, swordswoman), 1.55);
+
+collideYunjiWithOpponent();
+assert.equal(swordswoman.getMovementMultiplier?.(swordswoman, swordswoman), 1, 'Enemy contact cannot charge Yunji');
+for (let bounce = 0; bounce < 3; bounce++) bounceYunjiOffWall();
+assert.equal(swordswoman.getMovementMultiplier?.(swordswoman, swordswoman), 1.15);
+collideYunjiWithOpponent();
+collideYunjiWithOpponent(); // A repeat before the per-target interval cannot add damage.
+Object.assign(swordswoman, { x: 320, y: 300, vx: 0, vy: 0 });
+Object.assign(markedOpponent, { x: 620, y: 300, vx: 0, vy: 0 });
+yunjiArena['update'](0.35);
+collideYunjiWithOpponent();
+assert.equal(markedOpponent.hp, markedOpponent.maxHp, 'Marks deal damage at detonation');
+assert.equal(swordswoman.getMovementMultiplier?.(swordswoman, swordswoman), 1.15);
+
+for (let bounce = 0; bounce < 5; bounce++) bounceYunjiOffWall();
+assert.equal(swordswoman.getMovementMultiplier?.(swordswoman, swordswoman), 1.4, 'Wall charge is uncapped');
 yunjiArena['performBasicAttack'](swordswoman, markedOpponent);
-assert.ok(Math.abs(markedOpponent.maxHp - markedOpponent.hp - 39.6) < 1e-8);
+assert.equal(markedOpponent.maxHp - markedOpponent.hp, 14, 'Wall charge is stored in marks');
 
 const hpBeforeDetonation = markedOpponent.hp;
 swordswoman.onUpdate?.(swordswoman, swordswoman.skillDurationLeft, yunji.dispatch);
-assert.ok(Math.abs(hpBeforeDetonation - markedOpponent.hp - 92.4) < 1e-8, 'Only enemy contacts create marks');
+assert.equal(hpBeforeDetonation - markedOpponent.hp, 84, 'Two contacts at three wall charges store 42 damage each');
 assert.equal(swordswoman.skillActive, false);
 assert.equal(swordswoman.getMovementMultiplier?.(swordswoman, swordswoman), 1);
 const hpAfterDetonation = markedOpponent.hp;
 yunjiArena['performBasicAttack'](swordswoman, markedOpponent);
-assert.ok(Math.abs(hpAfterDetonation - markedOpponent.hp - 15.4) < 1e-8);
+assert.equal(hpAfterDetonation - markedOpponent.hp, 14);
+
+const mixedMarks = makeDuel(config('yunji'), { ...config('jiho'), maxHp: 1000 });
+const mixedYunji = mixedMarks.attacker;
+mixedMarks.arena['triggerSkill'](mixedYunji);
+mixedYunji.onWallCollision?.(mixedYunji, mixedMarks.dispatch);
+mixedYunji.onCollisionWithTarget?.(mixedYunji, mixedMarks.target, mixedMarks.dispatch);
+mixedYunji.onUpdate?.(mixedYunji, 0.35, mixedMarks.dispatch);
+mixedYunji.onWallCollision?.(mixedYunji, mixedMarks.dispatch);
+mixedYunji.onCollisionWithTarget?.(mixedYunji, mixedMarks.target, mixedMarks.dispatch);
+mixedYunji.onUpdate?.(mixedYunji, mixedYunji.skillDurationLeft, mixedMarks.dispatch);
+assert.ok(Math.abs(mixedMarks.target.maxHp - mixedMarks.target.hp - 46.2) < 1e-8, '14 + 28 stored damage takes the 110% melee matchup once');
 
 const allies = makeDuel(config('yoji'), config('su'));
 allies.attacker.teamId = allies.target.teamId = 1;

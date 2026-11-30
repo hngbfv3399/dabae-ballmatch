@@ -305,16 +305,18 @@ assert.equal(leaper.battleItems.consumables.rune, undefined);
 
 const crescentArena = makeArena(false, [createCharacterState(yunjiConfig, 0, 2, size.width, size.height), fighter('foe', 1)]);
 const [yunji, markedFighter] = crescentArena['characters'];
-yunji.battleItems = inventory([skillAmp], { rune: 1 });
+yunji.battleItems = inventory([knuckle, skillAmp], { rune: 1 });
 const crescentContext = crescentArena['getBehaviorContext']();
 crescentArena['triggerSkill'](yunji);
+for (let bounce = 0; bounce < 3; bounce++) yunji.onWallCollision?.(yunji, crescentContext);
 yunji.onCollisionWithTarget?.(yunji, markedFighter, crescentContext);
 crescentArena['performBasicAttack'](yunji, markedFighter);
-assert.equal(markedFighter.hp, 84, 'A buffed basic attack is still a basic attack');
+assert.equal(markedFighter.hp, 84, 'Wall charge leaves equipment-adjusted basic attack damage at 16');
 assert.equal(yunji.battleItems.consumables.rune, 1);
+yunji.battleItems = inventory([skillAmp], { rune: 1 });
 yunji.onUpdate?.(yunji, yunji.skillDurationLeft, crescentContext);
 assert.equal(yunji.skillActive, false);
-assert.ok(Math.abs(markedFighter.hp - 63.1) < 1e-8, 'Delayed skill damage still benefits from skill items');
+assert.ok(Math.abs(markedFighter.hp - 25.7) < 1e-8, 'Detonation uses the stored attack power and current skill items');
 assert.equal(yunji.battleItems.consumables.rune, undefined);
 
 console.log('Battle items verified: 57 equipment, 8 consumables, heroic starting loadouts, drop timing, and combat stats.');

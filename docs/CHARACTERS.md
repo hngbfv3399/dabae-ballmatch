@@ -185,11 +185,11 @@ See [전체 캐릭터 상성표](MATCHUPS.md) for offensive damage types and eac
 - **File**: `src/characters/yunji/normal.ts`
 - **Role**: Nuker
 - **Region Map**:
-  - `CONSTANTS`: Immunity duration, contact interval, damage per mark, and speed and damage per stack.
-  - `UPDATE`: Apply accumulated damage, expire immunity, and calculate the movement bonus.
-  - `COLLISION`: Add uncapped marks and buffs on enemy contact and add buff stacks on wall bounces.
-  - `DAMAGE`: Block damage and boost basic attack damage while the skill is active.
-  - `RENDER`: Draw the crescent ring and each target's mark count.
+  - `CONSTANTS`: Immunity duration, contact interval, and speed per wall bounce.
+  - `UPDATE`: Detonate accumulated damage, expire immunity, and calculate the movement bonus.
+  - `COLLISION`: Stack speed and charge on wall bounces and record current charge × attack power on enemy contact.
+  - `DAMAGE`: Block incoming damage while the skill is active.
+  - `RENDER`: Draw the crescent ring and each target's mark count and stored damage.
 
 ## 16. Seunghwan (seunghwan)
 - **File**: `src/characters/seunghwan/normal.ts`
