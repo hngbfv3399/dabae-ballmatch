@@ -11,7 +11,6 @@ const DAMAGE_SOURCES = {
 } as const satisfies Record<string, DamageSource>;
 
 const SKILL_CONSTANTS = {
-  DEFENSE: 1,
   DAMAGE_TAKEN_PERCENT: { melee: 90, projectile: 95, precision: 110, impact: 90, area: 100, disruption: 110, attrition: 110 },
   COOLDOWN: 5,
   SPLASH_RADIUS: 100,
@@ -29,7 +28,6 @@ export const doyunConfig: CharacterConfig = {
   id: 'doyun',
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
-  defense: SKILL_CONSTANTS.DEFENSE,
   name: '도윤',
   maxHp: 150,
   speed: 1.2,

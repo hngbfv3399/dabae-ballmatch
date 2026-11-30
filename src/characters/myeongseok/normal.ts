@@ -44,7 +44,6 @@ const DAMAGE_SOURCES = {
 } as const satisfies Record<string, DamageSource>;
 
 const SKILL_CONSTANTS = {
-  DEFENSE: 1,
   DAMAGE_TAKEN_PERCENT: { melee: 90, projectile: 90, precision: 105, impact: 90, area: 105, disruption: 115, attrition: 110 },
   COOLDOWN: 5,
   BALL_DURATION: 3.0,          // reduced from 5s to 3s (nerf)
@@ -65,7 +64,6 @@ export const myeongseokConfig: CharacterConfig = {
   id: 'myeongseok',
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
-  defense: SKILL_CONSTANTS.DEFENSE,
   name: '명석',
   maxHp: 145,
   speed: 1.2,

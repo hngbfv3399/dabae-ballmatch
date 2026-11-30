@@ -175,13 +175,6 @@ assert.equal(statAttacker.attackPower, 10);
 assert.equal(getBasicAttackStats(statAttacker).attackPower, 10);
 assert.equal(getBasicAttackStats(statAttacker).criticalChance, 0);
 
-const defenseStackArena = makeArena(true, [fighter('first', 0), createCharacterState(doyunConfig, 1, 2, size.width, size.height)]);
-const [defenseStackAttacker, defenderWithArmor] = defenseStackArena['characters'];
-defenderWithArmor.battleItems = inventory([armor]);
-assert.equal(getDefense(defenderWithArmor), 3);
-defenseStackArena['getBehaviorContext']().dealDamage(defenseStackAttacker, defenderWithArmor, 20, { kind: 'melee' });
-assert.equal(defenderWithArmor.hp, defenderWithArmor.maxHp - 15);
-
 const sniper = createCharacterState(suConfig, 0, 2, size.width, size.height);
 sniper.battleItems = inventory([knuckle, hilt]);
 assert.equal(getBasicAttackStats(sniper).attackPower, 0);
