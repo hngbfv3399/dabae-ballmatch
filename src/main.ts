@@ -1082,6 +1082,11 @@ function updateHUD(characters: CharacterState[]) {
       </div>
     `).join("") : "";
     const battleStats = inventory?.equipment.length ? getBasicAttackStats(char) : undefined;
+    const defense = char.isDead ? 0 : getDefense(char);
+    const defenseLabel = `방어력 ${formatCombatNumber(defense)}`;
+    const combatStats = battleStats
+      ? `공격력 ${formatCombatNumber(battleStats.attackPower)} · ${defenseLabel} · 평타 치명타율 ${formatCombatNumber(battleStats.criticalChance * 100)}%`
+      : defense > 0 ? defenseLabel : "";
     const sprintBadge = inventory && inventory.sprintTimeLeft > 0
       ? `<span class="hud-status-chip" style="--status-color: #9aead0">질주 <strong>${inventory.sprintTimeLeft.toFixed(1)}s</strong></span>`
       : "";
@@ -1119,7 +1124,7 @@ function updateHUD(characters: CharacterState[]) {
           <div class="bar bar-skill" style="width: ${skillPercent}%; background: ${char.isDead ? "#333" : isSkillReady ? "#ffd700" : ""};"></div>
         </div>
         ${statusBadges || sprintBadge ? `<div class="hud-status-list">${statusBadges}${sprintBadge}</div>` : ""}
-        ${battleStats ? `<div class="hud-equipment-stats">공격력 ${formatCombatNumber(battleStats.attackPower)} · 방어력 ${formatCombatNumber(getDefense(char))} · 평타 치명타율 ${formatCombatNumber(battleStats.criticalChance * 100)}%</div>` : ""}
+        ${combatStats ? `<div class="hud-equipment-stats">${combatStats}</div>` : ""}
         ${itemDetails ? `<dl class="hud-item-details" aria-label="전투 아이템">${itemDetails}</dl>` : ""}
       </div>
       ${isSkillReady && !char.isDead ? '<div class="skill-indicator">READY</div>' : ""}

@@ -21,6 +21,7 @@ const DAMAGE_SOURCES = {
 } as const satisfies Record<string, DamageSource>;
 
 const SKILL_CONSTANTS = {
+  DEFENSE: 1,
   DAMAGE_TAKEN_PERCENT: { melee: 95, projectile: 100, precision: 105, impact: 105, area: 90, disruption: 95, attrition: 105 },
   RECRUIT_ATTACK_POWER: 13,
   PROMOTION_COOLDOWN: 5,        // Auto promotion roll every 5s
@@ -43,6 +44,7 @@ export const dongjunConfig: CharacterConfig = {
   id: 'dongjun',
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
+  defense: SKILL_CONSTANTS.DEFENSE,
   name: '동준',
   maxHp: 150, // Fixed max HP
   speed: 1.0, // Recruit base speed

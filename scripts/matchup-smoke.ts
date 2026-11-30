@@ -13,6 +13,7 @@ const arenaSize = { width: 800, height: 600 };
 const configs = new Map(availableCharacters.map((character) => [character.id, character]));
 const kinds = Object.keys(MATCHUP_DAMAGE_LABELS) as MatchupDamageKind[];
 const matchupGuide = readFileSync('docs/MATCHUPS.md', 'utf8');
+const baseDefenseByFighter = new Map([['doyun', 1], ['dongjun', 1], ['myeongseok', 1]]);
 
 function makeDuel(source: CharacterConfig, opponent: CharacterConfig) {
   const arena = new GameLounge(arenaSize, () => {}, () => {}, () => {});
@@ -53,6 +54,7 @@ dance.attacker.onUpdate?.(dance.attacker, 1, dance.dispatch);
 assert.ok(Math.abs(dance.target.maxHp - dance.target.hp - 5.7) < 1e-8, 'Dance applies 6 base damage with 95% attrition matchup');
 
 for (const defender of availableCharacters) {
+  const baseDefense = baseDefenseByFighter.get(defender.id) ?? 0;
   assert.ok(defender.damageSources?.length, `${defender.name} damage source display`);
   assert.ok(defender.damageSources.every(({ label, kind }) => label && DAMAGE_SOURCE_LABELS[kind]), defender.name);
   assert.equal(createCharacterState(defender, 0, 2, arenaSize.width, arenaSize.height).damageSources, undefined);
@@ -64,16 +66,24 @@ for (const defender of availableCharacters) {
     const source = defender.id === 'yoji' ? config('junseok') : config('yoji');
     const { dispatch, attacker, target } = makeDuel(source, defender);
     const percent = getDamageTakenPercent(defender.damageTakenPercent, kind);
+    assert.equal(target.defense, baseDefense, defender.name);
+    assert.equal(target.battleItems, undefined);
     assert.equal(dispatch.dealDamage(attacker, target, 20, { kind }), true);
-    assert.ok(Math.abs(target.hp - (target.maxHp - percent / 5)) < 1e-8, `${defender.name} ${kind}`);
+    assert.ok(Math.abs(target.hp - (target.maxHp - percent / 5 + baseDefense)) < 1e-8, `${defender.name} ${kind}`);
   }
 }
 
 const shield = makeDuel(config('yoji'), config('doyun'));
 shield.target.doyunShield = 6;
 shield.dispatch.dealDamage(shield.attacker, shield.target, 20, { kind: 'melee' });
-assert.equal(shield.target.hp, shield.target.maxHp - 12);
+assert.equal(shield.target.hp, shield.target.maxHp - 11);
 assert.equal(shield.target.doyunShield, 0);
+
+for (const kind of ['fixedHp', 'reflection', 'gossip', 'self'] as const) {
+  const { dispatch, attacker, target } = makeDuel(config('yoji'), config('doyun'));
+  dispatch.dealDamage(kind === 'self' ? target : attacker, target, 20, { kind });
+  assert.equal(target.hp, target.maxHp - 20, kind);
+}
 
 const reflection = makeDuel(config('hyeonkun'), config('jiwoo'));
 reflection.target.skillActive = true;
@@ -158,7 +168,7 @@ landing.attacker.onUpdate?.(landing.attacker, 0.6, landing.dispatch);
 assert.equal(landing.dispatch.dealDamage(landing.target, landing.attacker, 20, { kind: 'area' }), false);
 landing.attacker.onUpdate?.(landing.attacker, 0.6, landing.dispatch);
 assert.equal(landing.target.maxHp - landing.target.hp, 21);
-assert.equal(nearby.maxHp - nearby.hp, 18);
+assert.equal(nearby.maxHp - nearby.hp, 17);
 assert.equal(landing.attacker.hp, landing.attacker.maxHp);
 assert.equal(landing.attacker.airborneHeight, 0);
 assert.equal(landing.dispatch.dealDamage(landing.target, landing.attacker, 20, { kind: 'area' }), true);
