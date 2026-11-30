@@ -12,8 +12,8 @@ import { checkWallCollision, resolveCollision, limitMinSpeed } from "./physics";
 import { finalizeMatchResults } from "./matchResults";
 import { getCharacterStatusEffects } from "./statusEffects";
 import {
-  EQUIPMENT_INTERVAL, CONSUMABLE_DROP_INTERVAL, CONSUMABLE_DROP_RADIUS, CONSUMABLE_ITEMS, ITEM_GRADES,
-  advanceBattleItems, consumeBattleItem, createConsumableDrop, equipmentBonus, grantEquipment,
+  CONSUMABLE_DROP_INTERVAL, CONSUMABLE_DROP_RADIUS, CONSUMABLE_ITEMS, ITEM_GRADES,
+  advanceBattleItems, consumeBattleItem, createConsumableDrop, equipmentBonus, equipStartingItems,
   getBasicAttackStats, getDefense, hasConsumable, isItemDamage, itemDamageMultiplier, itemMovementMultiplier,
   rollBasicAttack, takeConsumableDrop,
 } from "./battleItems";
@@ -26,7 +26,6 @@ interface RelicGem {
 }
 
 interface ItemSupply {
-  equipmentTimeLeft: number;
   dropTimeLeft: number;
   drop?: ConsumableDrop;
 }
@@ -150,21 +149,9 @@ export class GameLounge {
     this.showBattleItem(fighter, `${name} 사용`, "#a6f5d4", 50);
   };
 
-  private updateItemSupply(dt: number, fighters: CharacterState[]) {
+  private updateItemSupply(dt: number) {
     const supply = this.itemSupply;
     if (!supply || this.isGameOver) return;
-
-    supply.equipmentTimeLeft -= dt;
-    while (supply.equipmentTimeLeft <= 1e-9) {
-      supply.equipmentTimeLeft += EQUIPMENT_INTERVAL;
-      for (const fighter of fighters) {
-        if (!canReceiveBattleItem(fighter)) continue;
-        const item = grantEquipment(fighter);
-        const label = `${ITEM_GRADES[item.grade].label} · ${item.name}`;
-        const text = item.replaced ? `${label} 장착 · ${item.replaced} 교체` : `${label} 장착`;
-        this.showBattleItem(fighter, text, "#ffe4a0", 28);
-      }
-    }
 
     supply.dropTimeLeft -= dt;
     if (supply.dropTimeLeft <= 1e-9) {
@@ -524,7 +511,7 @@ export class GameLounge {
     this.gameOverTimer = 0;
     this.winnerCharacter = null;
     this.roundTimer = 90.0;
-    this.itemSupply = options.battleItems ? { equipmentTimeLeft: EQUIPMENT_INTERVAL, dropTimeLeft: CONSUMABLE_DROP_INTERVAL } : undefined;
+    this.itemSupply = options.battleItems ? { dropTimeLeft: CONSUMABLE_DROP_INTERVAL } : undefined;
     this.eliminationOrder = [];
     this.eliminationCount = 0;
     this.teamGameType = teamGameType;
@@ -541,6 +528,7 @@ export class GameLounge {
     // 원본 selectedCharacters 리스트에서 함수들을 다시 찾아와 연결 복원
     this.characters.forEach((char) => {
       delete char.battleItems;
+      if (options.battleItems && canReceiveBattleItem(char)) equipStartingItems(char);
       char.kills = 0;
       char.rank = 0;
       char.isMvp = false;
@@ -912,7 +900,7 @@ export class GameLounge {
     }
 
     this.updateTeamObjective(dt);
-    this.updateItemSupply(dt, aliveCharacters);
+    this.updateItemSupply(dt);
 
     const context = this.getBehaviorContext();
     const movementSources = aliveCharacters.filter((char) => char.getMovementMultiplier);
@@ -1663,7 +1651,7 @@ export class GameLounge {
       this.ctx.textBaseline = "top";
       this.ctx.fillText(
         this.itemSupply
-          ? `장착 ${Math.ceil(this.itemSupply.equipmentTimeLeft)}초 · 드롭 ${Math.ceil(this.itemSupply.dropTimeLeft)}초`
+          ? `소모품 드롭 ${Math.ceil(this.itemSupply.dropTimeLeft)}초`
           : `${Math.ceil(this.roundTimer)}s`,
         this.canvas.width / 2,
         20,

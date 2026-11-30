@@ -1,9 +1,7 @@
 import type { CharacterState } from '../characters/character.interface';
 import { MATCHUP_DAMAGE_LABELS, type DamageKind, type MatchupDamageKind } from '../characters/damageMatchups';
 
-export const EQUIPMENT_INTERVAL = 15;
 export const CONSUMABLE_DROP_INTERVAL = 20;
-export const EQUIPMENT_SLOTS = 2;
 export const CONSUMABLE_DROP_RADIUS = 15;
 export const DEFAULT_CRITICAL_MULTIPLIER = 1.5;
 
@@ -11,11 +9,11 @@ export const ITEM_GRADES = {
   common: { label: '일반', weight: 50 },
   uncommon: { label: '고급', weight: 30 },
   rare: { label: '희귀', weight: 15 },
-  heroic: { label: '영웅', weight: 5 },
+  heroic: { label: '영웅' },
 } as const;
 
 export type ItemGrade = keyof typeof ITEM_GRADES;
-const EQUIPMENT_GRADES = Object.keys(ITEM_GRADES) as ItemGrade[];
+const OTHER_EQUIPMENT_GRADES = ['common', 'uncommon', 'rare'] as const;
 
 type EquipmentStat = 'speed' | 'damage' | 'guard' | 'wallCharge' | 'attackRate' | 'passiveCharge' | 'combatCharge'
   | 'lowHealthSpeed' | 'lowHealthDamage' | 'lowHealthGuard' | 'closeDamage' | 'distantDamage' | 'knockoutCharge'
@@ -78,7 +76,20 @@ export const EQUIPMENT_ITEMS: readonly EquipmentItem[] = [
   { name: '승전 코일', grade: 'rare', description: '적 본체 처치 시 게이지 +10%p, 스킬 게이지 자동 충전 속도 +6%', stats: { knockoutCharge: 10, passiveCharge: 0.06 } },
   { name: '생존 휘장', grade: 'heroic', description: '체력 50% 이하에서 방어력 +2, 이동속도 +12%', stats: { lowHealthDefense: 2, lowHealthSpeed: 0.12 } },
   { name: '역전의 불씨', grade: 'heroic', description: '체력 50% 이하에서 이동속도 +8%, 주는 일반 피해 +12%', stats: { lowHealthSpeed: 0.08, lowHealthDamage: 0.12 } },
+  { name: '연습용 건틀릿', grade: 'common', description: '방어력 +1, 평타 재사용 시간 −4%', stats: { defense: 1, attackRate: 0.04 } },
+  { name: '균형 깔창', grade: 'common', description: '이동속도 +4%, 받는 일반 피해 −3%', stats: { speed: 0.04, guard: 0.03 } },
+  { name: '쇄도 버클', grade: 'uncommon', description: '이동속도 +5%, 충돌 피해 +7%', stats: { speed: 0.05 }, outgoing: { impact: 0.07 } },
+  { name: '응축 전지', grade: 'uncommon', description: '스킬 게이지 자동 충전 속도 +5%, 주는 일반 스킬 피해 +5%', stats: { passiveCharge: 0.05, skillDamage: 0.05 } },
+  { name: '비산물 방호복', grade: 'uncommon', description: '방어력 +1, 받는 투사체 피해 −7%', stats: { defense: 1 }, incoming: { projectile: 0.07 } },
+  { name: '검투사 장갑', grade: 'rare', description: '공격력 +1, 평타 재사용 시간 −8%, 평타 치명타율 +3%p', stats: { attackPower: 1, attackRate: 0.08, criticalChance: 0.03 } },
+  { name: '접전 투구', grade: 'rare', description: '방어력 +1, 90px 이내 적에게 주는 일반 피해 +7%, 받는 근접 피해 −6%', stats: { defense: 1, closeDamage: 0.07 }, incoming: { melee: 0.06 } },
+  { name: '폭풍 심장', grade: 'heroic', description: '스킬 게이지 자동 충전 속도 +10%, 주는 일반 스킬 피해 +8%', stats: { passiveCharge: 0.10, skillDamage: 0.08 } },
+  { name: '철벽 인장', grade: 'heroic', description: '방어력 +1, 받는 일반 스킬 피해 −9%, 체력 50% 이하에서 방어력 추가 +1', stats: { defense: 1, skillGuard: 0.09, lowHealthDefense: 1 } },
+  { name: '돌격 군화', grade: 'heroic', description: '이동속도 +8%, 90px 이내 적에게 주는 일반 피해 +8%', stats: { speed: 0.08, closeDamage: 0.08 } },
 ];
+
+const HEROIC_EQUIPMENT = EQUIPMENT_ITEMS.filter((item) => item.grade === 'heroic');
+const OTHER_EQUIPMENT = EQUIPMENT_ITEMS.filter((item) => item.grade !== 'heroic');
 
 export const CONSUMABLE_ITEMS = {
   medkit: { name: '응급 키트', grade: 'rare', description: '체력 35% 이하일 때 체력 12 회복', threshold: 0.35, amount: 12 },
@@ -115,20 +126,22 @@ function getBattleInventory(fighter: CharacterState): BattleInventory {
   return fighter.battleItems ??= { equipment: [], consumables: {}, sprintTimeLeft: 0 };
 }
 
-export function grantEquipment(fighter: CharacterState, random = Math.random) {
-  const inventory = getBattleInventory(fighter);
-  const availableItems = EQUIPMENT_ITEMS.filter((item) => !inventory.equipment.includes(item));
-  const availableGrades = EQUIPMENT_GRADES.filter((grade) => availableItems.some((item) => item.grade === grade));
+function drawEquipmentByGrade(availableItems: readonly EquipmentItem[], random: () => number) {
+  const availableGrades = OTHER_EQUIPMENT_GRADES.filter((grade) => availableItems.some((item) => item.grade === grade));
   let ticket = random() * availableGrades.reduce((sum, grade) => sum + ITEM_GRADES[grade].weight, 0);
   const grade = availableGrades.find((grade) => {
     ticket -= ITEM_GRADES[grade].weight;
     return ticket < 0;
   });
   const candidates = availableItems.filter((item) => item.grade === grade);
-  const item = candidates[Math.floor(random() * candidates.length)];
-  const replaced = inventory.equipment.length >= EQUIPMENT_SLOTS ? inventory.equipment.shift() : undefined;
-  inventory.equipment.push(item);
-  return { name: item.name, grade: item.grade, replaced: replaced?.name };
+  return candidates[Math.floor(random() * candidates.length)];
+}
+
+export function equipStartingItems(fighter: CharacterState, random = Math.random) {
+  const heroicItem = HEROIC_EQUIPMENT[Math.floor(random() * HEROIC_EQUIPMENT.length)];
+  const firstItem = drawEquipmentByGrade(OTHER_EQUIPMENT, random);
+  const secondItem = drawEquipmentByGrade(OTHER_EQUIPMENT.filter((item) => item !== firstItem), random);
+  getBattleInventory(fighter).equipment = [heroicItem, firstItem, secondItem];
 }
 
 export function createConsumableDrop(width: number, height: number, random = Math.random): ConsumableDrop {
