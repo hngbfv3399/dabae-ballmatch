@@ -9,7 +9,7 @@ const { values } = parseArgs({
   options: {
     rounds: { type: "string" }, seed: { type: "string" }, output: { type: "string" },
     scenario: { type: "string" }, arena: { type: "string" }, "no-gear": { type: "boolean" }, smoke: { type: "boolean" },
-    fighters: { type: "string" }, drops: { type: "boolean" }, roster: { type: "boolean" }, hz: { type: "string" },
+    fighters: { type: "string" }, unconstrained: { type: "boolean" }, roster: { type: "boolean" }, hz: { type: "string" },
     compare: { type: "string" }, matrix: { type: "string" },
   },
 });
@@ -26,10 +26,11 @@ const scenario = values.scenario ?? "duel";
 assert.ok(scenario === "duel" || scenario === "mirror" || scenario === "teams");
 const arena = values.arena ? BALANCE_ARENAS[values.arena as keyof typeof BALANCE_ARENAS] : undefined;
 assert.ok(!values.arena || arena, "Use --arena standard, large, or team");
+assert.ok(!values["no-gear"] || !values.unconstrained, "Unarmed and unconstrained are different conditions");
 const options = {
   roundsPerPair: Number(values.rounds ?? (values.smoke ? "2" : "100")),
   seed: Number(values.seed ?? "20261201"),
-  scenario, arena, stepHz: Number(values.hz ?? "60"), startingEquipment: !values["no-gear"], consumableDrops: values.drops ?? false,
+  scenario, arena, stepHz: Number(values.hz ?? "60"), startingEquipment: !values["no-gear"], equipmentRule: values.unconstrained ? "unconstrained" : "constrained",
 } as const;
 const requestedIds = values.fighters?.split(",");
 const roster = requestedIds ? availableCharacters.filter(({ id }) => requestedIds.includes(id)) : availableCharacters;
@@ -60,8 +61,9 @@ if (values.matrix) {
   writeFileSync(values.matrix, rows.map((row) => `| ${row.join(" | ")} |`).join("\n") + "\n");
 }
 if (values.compare) {
-  const previous = JSON.parse(readFileSync(values.compare, "utf8")) as typeof report;
-  for (const field of ["seed", "scenario", "roundsPerPair", "stepHz", "arena", "startingEquipment", "consumableDrops"] as const) {
+  const previous = JSON.parse(readFileSync(values.compare, "utf8")) as typeof report & { consumableDrops?: boolean };
+  assert.ok(!previous.consumableDrops, "A historical baseline with drops is a different arena rule");
+  for (const field of ["seed", "scenario", "roundsPerPair", "stepHz", "arena", "startingEquipment"] as const) {
     assert.deepEqual(previous[field], report[field], `Comparison requires identical ${field}`);
   }
   const baseline = new Map(previous.results.map((result) => [result.id, result.winRate]));

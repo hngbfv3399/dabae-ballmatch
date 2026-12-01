@@ -1,6 +1,8 @@
 import { createCharacterState } from "../characterManager";
 import type { CharacterConfig, CharacterState } from "../characters/character.interface";
 import { summonOwnerId } from "../characters/targeting";
+import { drawStartingEquipment, EQUIPMENT_RULES_VERSION, isLegalLoadout, loadoutPowerBudget, supportsEquipment } from "../maingame/battleItems";
+import type { EquipmentItem } from "../maingame/equipmentCatalog";
 import { GameLounge, type BattleObservation } from "../maingame/gameLounge";
 import { defaultArena } from "../maps";
 import { soloLargeArena } from "../maps/soloLargeArena";
@@ -23,7 +25,9 @@ export interface BalanceOptions {
   seed?: number;
   roundsPerPair?: number;
   startingEquipment?: boolean;
-  consumableDrops?: boolean;
+  equipmentRule?: "constrained" | "unconstrained";
+  equipmentAssignments?: ReadonlyMap<string, readonly EquipmentItem[]>;
+  onlyPairsWith?: string;
   arena?: Arena;
   scenario?: Scenario;
   stepHz?: number;
@@ -38,6 +42,18 @@ function counters() {
 }
 
 type Totals = ReturnType<typeof counters>;
+
+function equipmentCounters() {
+  return {
+    games: 0, wins: 0, draws: 0, seconds: 0, contacts: 0, activations: 0, bonusDamage: 0,
+    mitigated: 0, absorbed: 0, healed: 0, activeSeconds: 0, gauge: 0,
+  };
+}
+
+function reportEquipment<T extends ReturnType<typeof equipmentCounters>>(totals: T) {
+  const winRate = totals.wins / totals.games;
+  return { ...totals, winRate, winVariance: winRate * (1 - winRate), meanSeconds: totals.seconds / totals.games, meanContacts: totals.contacts / totals.games };
+}
 
 function seedFor(seed: number, label: string, round: number) {
   let hash = seed ^ round;
@@ -105,17 +121,29 @@ export function runBalanceSimulation(configs: readonly CharacterConfig[], option
   const roundsPerPair = options.roundsPerPair ?? 100;
   const scenario = options.scenario ?? "duel";
   const startingEquipment = options.startingEquipment ?? true;
-  const consumableDrops = options.consumableDrops ?? false;
+  const equipmentRule = options.equipmentRule ?? "constrained";
   const arenaSize = options.arena ?? (scenario === "teams" ? teamDeathmatchArena : defaultArena);
   if (configs.length < (scenario === "teams" ? 4 : 2) || new Set(configs.map(({ id }) => id)).size !== configs.length) {
     throw new Error("Expected distinct roster characters");
   }
   if (!Number.isInteger(roundsPerPair) || roundsPerPair < 1 || !Number.isInteger(seed)) throw new Error("Expected integer seed and positive rounds");
+  if (options.onlyPairsWith && (scenario !== "duel" || !configs.some(({ id }) => id === options.onlyPairsWith))) {
+    throw new Error("A focal fighter must belong to a duel roster");
+  }
+  if (options.equipmentAssignments) {
+    for (const [id, items] of options.equipmentAssignments) {
+      const config = configs.find((character) => character.id === id);
+      if (!config || items.some((item) => !supportsEquipment(config, item))) throw new Error(`Incompatible assigned equipment for ${id}`);
+      if (items.length > 1 && !isLegalLoadout(items)) throw new Error(`Invalid fixed loadout for ${id}`);
+    }
+  }
   const stepHz = options.stepHz ?? 60;
   if (!Number.isInteger(stepHz) || stepHz < 15 || stepHz > 240) throw new Error("Step frequency must be an integer from 15 to 240 Hz");
   const dt = 1 / stepHz;
   const maxSteps = 100 * stepHz;
   const totals = new Map(configs.map((config) => [config.id, counters()]));
+  const equipmentTotals = new Map<string, ReturnType<typeof equipmentCounters> & { id: string; name: string }>();
+  const loadoutTotals = new Map<string, { ids: string[]; budget: number; legal: boolean; games: number; wins: number; draws: number }>();
   const pairs: { left: string; right: string; leftWins: number; rightWins: number; draws: number }[] = [];
   let games = 0;
   let timeouts = 0;
@@ -138,7 +166,12 @@ export function runBalanceSimulation(configs: readonly CharacterConfig[], option
       return state;
     });
     counts = new Map(input.map(({ id }) => [id, counters()]));
-    match.init(input, 1, "deathmatch", { startingEquipment, consumableDrops });
+    match.init(input, 1, "deathmatch", {
+      startingEquipment,
+      equipmentFor: (fighter) => options.equipmentAssignments
+        ? options.equipmentAssignments.get(fighter.characterId ?? fighter.id) ?? []
+        : drawStartingEquipment(fighter, createSeededRandom(seedFor(matchSeed, fighter.id, 0)), equipmentRule === "constrained"),
+    });
     const tracks = players.map((fighter, index) => ({
       fighter, entry: entries[index], hp: fighter.hp, x: fighter.x, y: fighter.y, alive: !fighter.isDead,
       count: counts.get(fighter.id)!,
@@ -179,6 +212,31 @@ export function runBalanceSimulation(configs: readonly CharacterConfig[], option
       count.winningHp = count.wins ? fighter.hp : 0;
       count.winTime = count.wins ? count.seconds : 0;
       for (const key of Object.keys(total) as (keyof Totals)[]) total[key] += count[key];
+      const inventory = fighter.battleItems;
+      if (!inventory?.equipment.length) continue;
+      for (const item of inventory.equipment) {
+        const aggregate = equipmentTotals.get(item.id) ?? { id: item.id, name: item.name, ...equipmentCounters() };
+        aggregate.games++;
+        aggregate.wins += count.wins;
+        aggregate.draws += count.draws;
+        aggregate.seconds += count.seconds;
+        aggregate.contacts += count.contacts;
+        const state = inventory.effects[item.id];
+        for (const key of ["activations", "bonusDamage", "mitigated", "absorbed", "healed", "activeSeconds", "gauge"] as const) {
+          aggregate[key] += state[key];
+        }
+        equipmentTotals.set(item.id, aggregate);
+      }
+      const ids = inventory.equipment.map(({ id }) => id).sort();
+      const key = ids.join(":");
+      const loadout = loadoutTotals.get(key) ?? {
+        ids, budget: loadoutPowerBudget(inventory.equipment), legal: isLegalLoadout(inventory.equipment), games: 0, wins: 0, draws: 0,
+      };
+      loadout.games++;
+      loadout.wins += count.wins;
+      loadout.draws += count.draws;
+      loadoutTotals.set(key, loadout);
+
     }
     return winnerSide;
   }
@@ -206,6 +264,7 @@ export function runBalanceSimulation(configs: readonly CharacterConfig[], option
       for (const [index, left] of configs.entries()) {
         const opponents = scenario === "mirror" ? [left] : configs.slice(index + 1);
         for (const right of opponents) {
+          if (options.onlyPairsWith && left.id !== options.onlyPairsWith && right.id !== options.onlyPairsWith) continue;
           const pair = { left: left.id, right: right.id, leftWins: 0, rightWins: 0, draws: 0 };
           for (let round = 0; round < roundsPerPair; round++) {
             const entries = [{ config: left, side: 0 }, { config: right, side: 1 }];
@@ -225,8 +284,13 @@ export function runBalanceSimulation(configs: readonly CharacterConfig[], option
     console.log = originalLog;
   }
   return {
-    seed, scenario, roundsPerPair, stepHz, startingEquipment, consumableDrops, arena: { width: arenaSize.width, height: arenaSize.height },
+    seed, scenario, roundsPerPair, stepHz, startingEquipment, equipmentRule: !startingEquipment ? "none" : options.equipmentAssignments ? "fixed" : equipmentRule, equipmentRulesVersion: EQUIPMENT_RULES_VERSION, arena: { width: arenaSize.width, height: arenaSize.height },
     games, timeouts, pairs,
+    equipment: [...equipmentTotals.values()].map(reportEquipment),
+    loadouts: [...loadoutTotals.values()].map((loadout) => {
+      const winRate = loadout.wins / loadout.games;
+      return { ...loadout, winRate, winVariance: winRate * (1 - winRate) };
+    }),
     results: configs.filter(({ id }) => totals.get(id)!.games).map((config) => describe(config, totals.get(config.id)!)),
   };
 }

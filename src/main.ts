@@ -20,9 +20,13 @@ import {
   type TeamGameType,
 } from "./maps";
 import { GameLounge } from "./maingame/gameLounge";
+import { getBattleBaseStatEntries } from "./battleStatDisplay";
 import { formatCombatNumber } from "./formatCombatNumber";
-import { CONSUMABLE_ITEMS, getBasicAttackStats, getDefense, ITEM_GRADES, type ConsumableId } from "./maingame/battleItems";
+import { getBasicAttackStats, getDefense, supportsEquipment } from "./maingame/battleItems";
+import { describeEquipment, EQUIPMENT_CATEGORIES, EQUIPMENT_ITEMS, ITEM_GRADES } from "./maingame/equipmentCatalog";
+import { CHARACTER_EQUIPMENT_FIT } from "./maingame/equipmentFit";
 import { getBaseCharacterStats, SKILL_TRIGGER_LABELS } from "./characters/characterStats";
+import { rosterId, summonOwnerId } from "./characters/targeting";
 import { getCharacterStatusEffects } from "./maingame/statusEffects";
 import { initPatchNotesSubscription, convexClient } from "./convexClient";
 import { api } from "../convex/_generated/api";
@@ -81,9 +85,7 @@ const totalCountEl = document.getElementById("total-count") as HTMLElement;
 const hudSidebar = document.getElementById("hud") as HTMLElement;
 const hudList = document.getElementById("hud-list") as HTMLElement;
 const hudToggleBtn = document.getElementById("hud-toggle-btn") as HTMLButtonElement;
-const arenaDropInfo = document.getElementById("arena-drop-info") as HTMLElement;
-const arenaDropName = document.getElementById("arena-drop-name") as HTMLElement;
-const arenaDropDescription = document.getElementById("arena-drop-description") as HTMLElement;
+const battleBaseStatCards = new WeakMap<CharacterState, HTMLDivElement>();
 const randomStartBtn = document.getElementById(
   "random-start-btn",
 ) as HTMLButtonElement;
@@ -190,6 +192,8 @@ const LARGE_SOLO_CHARACTER_RADIUS = 53;
 const registeredCharacters = new Map(
   availableCharacters.map((character) => [character.id, character]),
 );
+
+const equipmentDescriptions = new Map(EQUIPMENT_ITEMS.map((item) => [item.id, describeEquipment(item)]));
 
 function updateTeamGameTypeVisibility() {
   teamGameTypeSetting.classList.toggle("hidden", currentMode !== "team");
@@ -815,7 +819,7 @@ function updateStartButtonState() {
 }
 
 // Start Simulator
-function startGame(consumableDrops = false) {
+function startGame() {
   if (selectedIds.size < 2) return;
 
   isPracticeMode = false; // 표준 대전 모드로 보정
@@ -826,7 +830,7 @@ function startGame(consumableDrops = false) {
   lobbyView.classList.add("hidden");
   gameView.classList.remove("hidden");
   gameView.dataset.mode = currentMode;
-  setHudCollapsed(true);
+  setHudCollapsed(false);
 
   document.getElementById("team-battle-header")?.classList.toggle("hidden", currentMode !== "team");
 
@@ -889,7 +893,6 @@ function startGame(consumableDrops = false) {
     initialStates,
     speedMultiplier,
     currentMode === "team" ? teamGameType : "deathmatch",
-    { consumableDrops },
   );
 }
 
@@ -902,6 +905,7 @@ function startPracticeGame() {
 
   lobbyView.classList.add("hidden");
   gameView.classList.remove("hidden");
+  setHudCollapsed(false);
 
   const selectedConfigs = availableCharacters.filter((char) =>
     selectedIds.has(char.id),
@@ -969,19 +973,27 @@ function formatHp(hp: number): string {
   return Math.max(0, Math.round(hp)).toString();
 }
 
+function getBattleBaseStatCard(fighter: CharacterState) {
+  const cachedCard = battleBaseStatCards.get(fighter);
+  if (cachedCard) return cachedCard;
+
+  const character = registeredCharacters.get(rosterId(fighter));
+  if (!character) return;
+
+  const card = document.createElement("div");
+  card.className = "hud-base-stats";
+  card.innerHTML = `
+    <div class="battle-stat-heading">기본 스탯</div>
+    <dl class="battle-stat-list" aria-label="${character.name} 기본 스탯">
+      ${getBattleBaseStatEntries(character).map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join("")}
+    </dl>
+  `;
+  battleBaseStatCards.set(fighter, card);
+  return card;
+}
+
 // Update HUD lists
 function updateHUD(characters: CharacterState[]) {
-  const droppedItem = gameLounge?.getDroppedConsumable();
-  arenaDropInfo.classList.toggle("hidden", !droppedItem);
-  if (droppedItem) {
-    const name = `${ITEM_GRADES[droppedItem.grade].label} · ${droppedItem.name}`;
-    if (arenaDropName.textContent !== name) {
-      arenaDropInfo.dataset.itemGrade = droppedItem.grade;
-      arenaDropName.textContent = name;
-      arenaDropDescription.textContent = droppedItem.description;
-    }
-  }
-
   // 분신(eunsu_clone)은 플레이어가 아니므로 생존자 수 카운트에서 제외
   const aliveCount = characters.filter(
     (c) => !c.isDead && !c.id.includes("eunsu_clone"),
@@ -1047,9 +1059,9 @@ function updateHUD(characters: CharacterState[]) {
     }
   }
 
-  // 분신(eunsu_clone)은 HUD 목록에서도 제외
+  // 소환물은 참가자 상태 목록에서 제외한다.
   const sorted = [...characters]
-    .filter((c) => !c.id.includes("eunsu_clone"))
+    .filter((char) => !summonOwnerId(char))
     .sort((a, b) => {
       if (a.isDead && !b.isDead) return 1;
       if (!a.isDead && b.isDead) return -1;
@@ -1072,20 +1084,23 @@ function updateHUD(characters: CharacterState[]) {
         <strong>${Math.max(0, effect.timeLeft).toFixed(1)}s</strong>
       </span>
     `).join("");
-    const inventory = char.isDead ? undefined : char.battleItems;
-    const itemDetails = inventory ? [
-      ...inventory.equipment.map(({ name, description, grade }) => ({ name, description, grade, count: undefined })),
-      ...(Object.keys(inventory.consumables) as ConsumableId[]).map((id) => ({ ...CONSUMABLE_ITEMS[id], count: inventory.consumables[id] })),
-    ].map(({ name, description, grade, count }) => `
-      <div class="hud-item-detail" data-item-grade="${grade}">
-        <dt>${ITEM_GRADES[grade].label} · ${name}${count ? ` <span>×${count}</span>` : ""}</dt>
-        <dd>${description}</dd>
-      </div>
-    `).join("") : "";
-    const battleStats = inventory?.equipment.length ? getBasicAttackStats(char) : undefined;
-    const sprintBadge = inventory && inventory.sprintTimeLeft > 0
-      ? `<span class="hud-status-chip" style="--status-color: #9aead0">질주 <strong>${inventory.sprintTimeLeft.toFixed(1)}s</strong></span>`
-      : "";
+    const inventory = char.battleItems;
+    const itemDetails = (inventory?.equipment ?? []).map((item) => {
+      const effect = item.effect;
+      const state = inventory?.effects[item.id];
+      const condition = char.isDead || !effect || !state ? "" : [
+        state.remaining > 0 && `활성 ${state.remaining.toFixed(1)}초`,
+        effect.type === "contactCharge" && state.contacts > 0 && `충돌 ${state.contacts}/${effect.contacts}`,
+        state.activations >= effect.activationLimit ? "재발동 종료"
+          : state.cooldown > 0 && `재사용 ${state.cooldown.toFixed(1)}초`,
+      ].filter(Boolean).join(" · ");
+      return `
+        <div class="hud-item-detail" data-item-grade="${item.grade}">
+          <dt>${item.name} <span class="equipment-tag">${ITEM_GRADES[item.grade].label} · ${EQUIPMENT_CATEGORIES[item.category]}</span></dt>
+          <dd>${equipmentDescriptions.get(item.id)}${condition ? ` <strong class="equipment-live-state">${condition}</strong>` : ""}</dd>
+        </div>`;
+    }).join("");
+    const battleStats = !char.isDead && inventory?.equipment.length ? getBasicAttackStats(char) : undefined;
 
     const item = document.createElement("div");
     item.className = `hud-item ${char.isDead ? "dead" : ""}`;
@@ -1119,14 +1134,18 @@ function updateHUD(characters: CharacterState[]) {
         <div class="bar-container">
           <div class="bar bar-skill" style="width: ${skillPercent}%; background: ${char.isDead ? "#333" : isSkillReady ? "#ffd700" : ""};"></div>
         </div>
-        ${statusBadges || sprintBadge ? `<div class="hud-status-list">${statusBadges}${sprintBadge}</div>` : ""}
-        ${battleStats ? `<div class="hud-equipment-stats">공격력 ${formatCombatNumber(battleStats.attackPower)} · 방어력 ${formatCombatNumber(getDefense(char))} · 평타 치명타율 ${formatCombatNumber(battleStats.criticalChance * 100)}%</div>` : ""}
-        ${itemDetails ? `<dl class="hud-item-details" aria-label="전투 아이템">${itemDetails}</dl>` : ""}
       </div>
+      ${statusBadges || battleStats || itemDetails ? `<div class="hud-effects">
+        ${statusBadges ? `<div class="hud-status-list">${statusBadges}</div>` : ""}
+        ${battleStats ? `<div class="hud-equipment-stats"><strong>장비 적용</strong> 공격력 ${formatCombatNumber(battleStats.attackPower)} · 방어력 ${formatCombatNumber(getDefense(char))} · 평타 치명타율 ${formatCombatNumber(battleStats.criticalChance * 100)}%</div>` : ""}
+        ${itemDetails ? `<dl class="hud-item-details" aria-label="시작 장비">${itemDetails}</dl>` : ""}
+      </div>` : ""}
       ${isSkillReady && !char.isDead ? '<div class="skill-indicator">READY</div>' : ""}
       ${char.skillActive && !char.isDead ? '<div class="skill-indicator" style="color: #ff3366;">ACTIVE</div>' : ""}
     `;
 
+    const baseStatCard = getBattleBaseStatCard(char);
+    if (baseStatCard) item.querySelector(".hud-info")?.after(baseStatCard);
     hudList.appendChild(item);
   });
 }
@@ -1141,6 +1160,29 @@ function updateCountdown(seconds: number) {
     countdownOverlay.classList.add("hidden");
     gameStatusText.textContent = "BATTLE!";
   }
+}
+
+function renderEquipmentResults(fighters: CharacterState[]) {
+  const rows = fighters.flatMap((fighter) => (fighter.battleItems?.equipment ?? []).flatMap((item) => {
+    const state = fighter.battleItems?.effects[item.id];
+    if (!state) return [];
+    const values = [
+      state.activations > 0 && `발동 ${state.activations}회`,
+      state.bonusDamage > 0 && `추가 피해 ${formatCombatNumber(state.bonusDamage)}`,
+      state.mitigated > 0 && `피해 감소 ${formatCombatNumber(state.mitigated)}`,
+      state.absorbed > 0 && `흡수 ${formatCombatNumber(state.absorbed)}`,
+      state.healed > 0 && `회복 ${formatCombatNumber(state.healed)}`,
+      state.gauge > 0 && `충전 ${formatCombatNumber(state.gauge)}%p`,
+      state.activeSeconds > 0 && `활성 ${formatCombatNumber(state.activeSeconds)}초`,
+    ].filter(Boolean);
+    if (!values.length) return [];
+    return [`<div class="hud-item-detail" data-item-grade="${item.grade}">
+      <dt>${fighter.name} · ${item.name}</dt><dd>${values.join(" · ")}</dd>
+    </div>`];
+  }));
+  return rows.length ? `<details class="battle-equipment-results">
+    <summary>장비 발동 및 기여</summary><dl class="hud-item-details">${rows.join("")}</dl>
+  </details>` : "";
 }
 
 // Game End & Show Winner
@@ -1168,6 +1210,7 @@ function showWinner(winner: CharacterState | null, allChars: CharacterState[], e
             <span class="stat-val" style="color: var(--neon-cyan);">${formatCombatNumber(player.totalDamageDealt ?? 0)}</span>
           </div>
         </div>
+        ${renderEquipmentResults([player])}
       `;
     }
     winnerModal.classList.remove("hidden");
@@ -1262,6 +1305,8 @@ function showWinner(winner: CharacterState | null, allChars: CharacterState[], e
       <div class="standings-header">📊 전투 하이라이트</div>
       <div class="battle-highlight-grid">${highlights}</div>
     </div>
+
+    ${renderEquipmentResults(sorted)}
 
     <!-- Rankings Section -->
     <div class="standings-container">
@@ -1366,7 +1411,7 @@ function startRandomGame() {
 
   initLobby(true);
   updateStartButtonState();
-  startGame(randomMatchHasConsumableDrops());
+  startGame();
 }
 
 // Listeners
@@ -1747,6 +1792,21 @@ function openCharacterDetail(charId: string) {
     damageSourcesEl.replaceChildren(entries);
   }
 
+  const fit = CHARACTER_EQUIPMENT_FIT[char.id];
+  const equipmentNote = document.getElementById("detail-equipment-note");
+  const equipmentList = document.getElementById("detail-equipment-list");
+  if (equipmentNote && equipmentList) {
+    const excluded = EQUIPMENT_ITEMS.filter((item) => !supportsEquipment(char, item)).map(({ name }) => name);
+    equipmentNote.textContent = [fit?.note, excluded.length && `추첨 제외 · ${excluded.join(", ")}`].filter(Boolean).join(" ");
+    equipmentList.innerHTML = (fit?.featured ?? []).map((id) => {
+      const item = EQUIPMENT_ITEMS.find((equipment) => equipment.id === id);
+      if (!item) return "";
+      return `<div class="hud-item-detail" data-item-grade="${item.grade}">
+        <dt>${item.name}</dt><dd>${equipmentDescriptions.get(id)}</dd>
+      </div>`;
+    }).join("");
+  }
+
   const damageKinds = Object.keys(MATCHUP_DAMAGE_LABELS) as MatchupDamageKind[];
   const resistances: string[] = [];
   const weaknesses: string[] = [];
@@ -1897,12 +1957,7 @@ function updateStatsModeControls(mode: GameMode) {
   updateRandomMatchButtonLabel();
 }
 
-function randomMatchHasConsumableDrops() {
-  return currentMode === "solo" || teamGameType === "deathmatch";
-}
-
 function updateRandomMatchButtonLabel() {
-  document.getElementById("random-item-rules")?.classList.toggle("hidden", !randomMatchHasConsumableDrops());
   if (currentMode === "solo") {
     const count = /^[2-6]$/.test(selectedStatsMode) ? selectedStatsMode : "2";
     randomStartBtn.textContent = `🎲 ${count}인 랜덤전 시작`;

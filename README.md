@@ -87,3 +87,5 @@ npx convex deploy
 Vercel에 GitHub 레포지토리를 연동하여 배포할 때, 환경 변수(Environment Variables) 탭에 다음 설정을 반드시 추가해 줍니다:
 - **Key**: `VITE_CONVEX_URL`
 - **Value**: `npx convex deploy`에서 획득한 운영계 Convex API 주소
+
+[전투 장비 및 캐릭터 장비 궁합](docs/BATTLE_ITEMS.md)

@@ -126,7 +126,7 @@
             <button id="random-start-btn" class="btn random-match-button" type="button" aria-describedby="random-item-rules">
               🎲 현재 모드 랜덤전 시작
             </button>
-            <p id="random-item-rules" class="random-item-rules">경기는 최대 90초이며, 소모품은 전장에 20초마다 떨어집니다.</p>
+            <p id="random-item-rules" class="random-item-rules">경기는 최대 90초이며, 영웅 장비 1개를 포함한 무작위 장비 3개로 시작합니다.</p>
 
             <details class="practice-tools">
               <summary>🏋️ 연습 도구 열기</summary>
@@ -181,10 +181,6 @@
               <canvas id="game-canvas" width="800" height="600"></canvas>
               <div class="arena-effects" aria-hidden="true"></div>
             </div>
-            <div id="arena-drop-info" class="arena-drop-info hidden" role="status">
-              <strong id="arena-drop-name"></strong>
-              <span id="arena-drop-description"></span>
-            </div>
             <!-- 3초 카운트다운 오버레이 -->
             <div id="countdown-overlay" class="countdown-overlay hidden">
               <span id="countdown-number">3</span>
@@ -195,7 +191,7 @@
           <aside id="hud" class="hud-sidebar card">
              <div class="hud-title-row">
                <h3>전투 상태</h3>
-               <button id="hud-toggle-btn" class="hud-toggle-btn" type="button" aria-expanded="false">상태 보기</button>
+               <button id="hud-toggle-btn" class="hud-toggle-btn" type="button" aria-expanded="true" aria-controls="hud-list">접기</button>
              </div>
              <div id="hud-list" class="hud-list" style="margin-bottom: 0.8rem;">
                <!-- JS에서 동적으로 갱신됨 -->
@@ -335,6 +331,12 @@
             <section aria-labelledby="detail-damage-heading">
               <h3 id="detail-damage-heading" class="detail-damage-heading">주는 피해 유형</h3>
               <dl id="detail-damage-sources" class="detail-damage-sources"></dl>
+            </section>
+
+            <section aria-labelledby="detail-equipment-heading">
+              <h3 id="detail-equipment-heading" class="detail-damage-heading">장비 궁합</h3>
+              <p id="detail-equipment-note" class="detail-equipment-note"></p>
+              <dl id="detail-equipment-list" class="hud-item-details"></dl>
             </section>
 
             <!-- 스탯 그래프 부문 -->

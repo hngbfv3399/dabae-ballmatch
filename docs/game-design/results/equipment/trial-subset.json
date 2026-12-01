@@ -1,0 +1,53 @@
+{
+  "barrier-crest": {
+    "metric": "absorbed",
+    "before": [
+      {
+        "seed": 20261201,
+        "games": 1728,
+        "average": 12.019097222222221,
+        "winRateDeltaPp": 5.8449074074074066
+      },
+      {
+        "seed": 20261207,
+        "games": 864,
+        "average": 12.096064814814815,
+        "winRateDeltaPp": 5.671296296296297
+      }
+    ]
+  },
+  "precision-sight": {
+    "metric": "bonusDamage",
+    "before": [
+      {
+        "seed": 20261201,
+        "games": 288,
+        "average": 12.197130681818196,
+        "winRateDeltaPp": 6.25
+      },
+      {
+        "seed": 20261207,
+        "games": 144,
+        "average": 12.200959595959603,
+        "winRateDeltaPp": 7.638888888888889
+      }
+    ]
+  },
+  "pressure-seal": {
+    "metric": "bonusDamage",
+    "before": [
+      {
+        "seed": 20261201,
+        "games": 1728,
+        "average": 1.7270091188600796,
+        "winRateDeltaPp": 0.6365740740740748
+      },
+      {
+        "seed": 20261207,
+        "games": 864,
+        "average": 1.6833829551227975,
+        "winRateDeltaPp": 0.9259259259259252
+      }
+    ]
+  }
+}

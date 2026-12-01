@@ -1,0 +1,21 @@
+// Design hypotheses shown in character details. The automatic draw uses compatibility rules only.
+export const CHARACTER_EQUIPMENT_FIT: Record<string, { featured: readonly string[]; limited: readonly string[]; note: string }> = {
+  doyun: { featured: ['iron-knuckle', 'arc-amplifier', 'reactor-heart'], limited: ['pressure-seal'], note: '공격력은 덩크에도 반영됩니다. 도약 중에는 몸통 접촉으로 압력 봉인을 충전하기 어렵습니다.' },
+  jiho: { featured: ['duel-hilt', 'reactor-heart', 'impact-pad'], limited: ['comeback-ember'], note: '짧아진 평타 간격은 버그 발동 기회를 늘립니다. 자신의 컴파일 실패 피해에는 피격 장비가 발동하지 않습니다.' },
+  su: { featured: ['precision-sight', 'wall-generator', 'barrier-crest'], limited: ['close-ring', 'pressure-seal'], note: '정밀 조준기는 일반 저격 피해에 적용됩니다. 체력 비례 헤드샷에는 피해 보너스가 적용되지 않습니다.' },
+  chanik: { featured: ['arc-amplifier', 'wall-generator', 'ballistic-plate'], limited: ['close-ring'], note: '비전 증폭기는 포격에 적용됩니다. 접전 고리는 먼 표적에 떨어지는 포격을 증폭하지 않습니다.' },
+  chanhwi: { featured: ['charge-coil', 'barrier-crest', 'emergency-core'], limited: ['arc-amplifier', 'pressure-seal'], note: '충전 장비는 시전 준비에 도움을 줍니다. 체력 비례 방출에는 스킬 피해 증폭이 적용되지 않습니다.' },
+  dongjun: { featured: ['arc-amplifier', 'barrier-crest', 'field-dressing'], limited: ['close-ring'], note: '축하포의 일반 광역 피해는 강화할 수 있습니다. 계급 전환 자체는 유지되며, 먼 축하포에는 거리 보너스가 없습니다.' },
+  seyeon: { featured: ['arc-amplifier', 'close-ring', 'impact-pad'], limited: ['reactor-heart'], note: '접전 고리는 가까운 상대의 춤 피해에도 적용됩니다. 매혹으로 막힌 피해에는 피격 변환로가 작동하지 않습니다.' },
+  eunsu: { featured: ['pressure-seal', 'duel-hilt', 'impact-pad'], limited: ['arc-amplifier'], note: '접촉에서 발동하는 일반 연타는 활용할 수 있습니다. 분신은 본체 장비를 물려받지 않습니다.' },
+  myeongseok: { featured: ['precision-sight', 'arc-amplifier', 'ricochet-engine'], limited: ['close-ring'], note: '정밀 조준기는 볼링공에 적용됩니다. 공의 벽 반사는 본체의 반동 추진기를 발동시키지 않습니다.' },
+  juju: { featured: ['arc-amplifier', 'charge-coil', 'barrier-crest'], limited: ['pressure-seal'], note: '블랙홀 붕괴의 일반 광역 피해를 강화할 수 있습니다. 위치 교환 자체는 몸통 충돌로 계산하지 않습니다.' },
+  mongshil: { featured: ['duel-hilt', 'close-ring', 'reactor-heart'], limited: ['pressure-seal'], note: '결전 칼자루는 가위질 치명타와 평타 간격에 적용됩니다. 몸통 접촉보다 가위 사거리가 먼저 닿을 수 있습니다.' },
+  jiwoo: { featured: ['duel-hilt', 'wall-generator', 'impact-pad'], limited: ['arc-amplifier', 'reactor-heart'], note: '평타는 현실 균열을 쌓습니다. 허식으로 반사하거나 무효화한 피해는 피격 충전 및 장비 피해 증폭의 대상이 아닙니다.' },
+  junseok: { featured: ['arc-amplifier', 'barrier-crest', 'retreat-boots'], limited: ['close-ring'], note: '일반 스킬 피해 강화는 차단·포위 폭발에 적용됩니다. 원거리 폭발은 접전 보너스가 제한됩니다.' },
+  gaeun: { featured: ['arc-amplifier', 'close-ring', 'impact-pad'], limited: ['pressure-seal'], note: '가까운 착지 충격은 일반 스킬 피해와 접전 조건을 충족할 수 있습니다. 공중에 있는 동안 몸통 충돌을 세지 않습니다.' },
+  yunji: { featured: ['iron-knuckle', 'ricochet-engine', 'close-ring'], limited: ['wall-generator'], note: '검흔에 기록하는 공격력은 장비를 포함합니다. 반사 발전기는 참수가 이미 진행 중이면 게이지를 올리지 않습니다.' },
+  seunghwan: { featured: ['arc-amplifier', 'close-ring', 'shrouding-coat'], limited: ['pressure-seal'], note: '철장 난타의 일반 충돌 피해는 스킬 장비와 연계됩니다. 철장 내부의 스킬 연타 자체는 몸통 충돌 중첩을 만들지 않습니다.' },
+  hyeonkun: { featured: ['precision-sight', 'duel-hilt', 'barrier-crest'], limited: ['close-ring'], note: '재떨이 평타의 공격력과 치명타는 발사 시점에 정해집니다. 원거리 적중에서는 접전 고리가 제한됩니다.' },
+  yoji: { featured: ['charge-coil', 'impact-pad', 'emergency-core'], limited: ['arc-amplifier', 'pressure-seal'], note: '자동 충전으로 포획 준비를 앞당길 수 있습니다. 순수도 비례 내상에는 스킬 피해 증폭과 압력 봉인이 적용되지 않습니다.' },
+};

@@ -496,33 +496,7 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.arena-timer-drop { border-color: #3c7465; color: #a6f5d4; }
 .arena-timer-warning { border-color: #c85a73; color: #ff9ab0; }
-
-.arena-drop-info {
-  position: absolute;
-  inset-inline: 0.65rem;
-  bottom: 0.65rem;
-  z-index: 1;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.15rem 0.5rem;
-  width: fit-content;
-  max-width: min(30rem, calc(100% - 1.3rem));
-  margin-inline: auto;
-  padding: 0.4rem 0.65rem;
-  border: 1px solid rgba(123, 242, 204, 0.45);
-  border-radius: 8px;
-  background: #0a1c1a;
-  color: #e8fbf6;
-  font-size: 0.8rem;
-  line-height: 1.35;
-  text-align: center;
-  pointer-events: none;
-}
-
-.arena-drop-info strong { color: var(--item-color, #9aead0); }
 
 /* 3초 카운트다운 오버레이 */
 .countdown-overlay {
@@ -625,7 +599,8 @@ body {
   border: 1px solid rgba(255,255,255,0.12);
   border-radius: 12px;
   padding: 0.65rem;
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 0.8rem;
   position: relative;
@@ -646,7 +621,6 @@ body {
 }
 
 .hud-info {
-  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 0.42rem;
@@ -663,6 +637,54 @@ body {
 .hud-hp-text {
   font-size: 0.8rem;
   color: var(--text-secondary);
+}
+
+.hud-base-stats,
+.hud-effects {
+  grid-column: 1 / -1;
+}
+
+.hud-base-stats {
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--border-color);
+}
+
+.battle-stat-heading {
+  margin: 0 0 0.25rem;
+  color: #b9c8ef;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.battle-stat-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.18rem 0.65rem;
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+
+.battle-stat-list > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.24rem;
+}
+
+.battle-stat-list dt { color: #b7bdd6; }
+.battle-stat-list dd {
+  margin: 0;
+  color: #f1f5ff;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hud-effects {
+  display: grid;
+  min-width: 0;
+  gap: 0.35rem;
 }
 
 .bar-container {
@@ -736,12 +758,17 @@ body {
   line-height: 1.35;
 }
 
-.hud-item-detail[data-item-grade="common"], .arena-drop-info[data-item-grade="common"] { --item-color: #dae2ee; }
-.hud-item-detail[data-item-grade="uncommon"], .arena-drop-info[data-item-grade="uncommon"] { --item-color: #9aead0; }
-.hud-item-detail[data-item-grade="rare"], .arena-drop-info[data-item-grade="rare"] { --item-color: #8dc8ff; }
-.hud-item-detail[data-item-grade="heroic"], .arena-drop-info[data-item-grade="heroic"] { --item-color: #ffd479; }
+.hud-item-detail[data-item-grade="common"] { --item-color: #dae2ee; }
+.hud-item-detail[data-item-grade="uncommon"] { --item-color: #9aead0; }
+.hud-item-detail[data-item-grade="rare"] { --item-color: #8dc8ff; }
+.hud-item-detail[data-item-grade="heroic"] { --item-color: #ffd479; }
 .hud-item-detail dt { color: var(--item-color); font-weight: 700; }
 .hud-item-detail dd { margin: 0; color: #e2e5f2; }
+.equipment-tag { color: #b7bdd6; font-size: 0.67rem; font-weight: 500; }
+.equipment-live-state { display: block; color: #9aead0; font-size: 0.68rem; }
+.battle-equipment-results { width: 100%; text-align: left; }
+.battle-equipment-results summary { cursor: pointer; font-weight: 700; margin-bottom: 0.45rem; }
+.detail-equipment-note { margin-bottom: 0.6rem; color: var(--text-secondary); font-size: 0.8rem; }
 .hud-equipment-stats { color: #e2e5f2; font-size: 0.72rem; line-height: 1.4; }
 
 .detail-damage-sources.detail-extra-stats { padding: 0; background: transparent; border: 0; }

@@ -3,8 +3,10 @@ import { useQuery } from "convex/react";
 import { gunzipSync, strFromU8 } from "fflate/browser";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
+import { getBattleBaseStatEntries } from "./battleStatDisplay";
 import { availableCharacters } from "./characterManager";
-import { ITEM_GRADES } from "./maingame/battleItems";
+import { summonOwnerId } from "./characters/targeting";
+import { describeRecordedEquipment, ITEM_GRADES } from "./maingame/equipmentCatalog";
 import { DUEL_FRAME_RATE, restoreDuelReferences } from "./maingame/duelPlayback";
 import type { DuelFrame } from "./maingame/duelPlayback";
 import { GameLounge } from "./maingame/gameLounge";
@@ -16,7 +18,7 @@ export function PredictionArena({ roundId, startsAt }: { roundId: Id<"prediction
   const url = useQuery(api.predictions.getPlayback, { roundId });
   const canvas = useRef<HTMLCanvasElement>(null);
   const [countdown, setCountdown] = useState<number>();
-  const [equippedFighters, setEquippedFighters] = useState<DuelFrame["characters"]>([]);
+  const [startingFighters, setStartingFighters] = useState<DuelFrame["characters"]>([]);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
@@ -34,7 +36,7 @@ export function PredictionArena({ roundId, startsAt }: { roundId: Id<"prediction
       if (controller.signal.aborted) return;
       const frames: DuelFrame[] = JSON.parse(strFromU8(gunzipSync(data)));
       if (!frames.length) throw new Error("The match has no frames");
-      setEquippedFighters(frames[0].characters.filter(({ battleItems }) => battleItems?.equipment.length));
+      setStartingFighters(frames[0].characters.filter((fighter) => !summonOwnerId(fighter)));
       arena = new GameLounge(surface, () => {}, () => {}, () => {});
       let lastFrame = -1;
       let lastCountdown: number | undefined;
@@ -93,23 +95,41 @@ export function PredictionArena({ roundId, startsAt }: { roundId: Id<"prediction
             {error && <button type="button" className="prediction-secondary" onClick={() => {
               setError(false);
               setCountdown(undefined);
+              setStartingFighters([]);
               setAttempt((count) => count + 1);
             }}>다시 불러오기</button>}
           </div>
         )}
       </div>
-      {!error && url && equippedFighters.length > 0 && (
+      {!error && url && startingFighters.length > 0 && (
+        <section aria-label="참가자 기본 스탯">
+          <h3 className="battle-stat-heading">기본 스탯</h3>
+          <div className="prediction-battle-stats">
+            {startingFighters.map((fighter) => (
+              <div key={fighter.id}>
+                <strong>{fighter.name}</strong>
+                <dl className="battle-stat-list" aria-label={`${fighter.name} 기본 스탯`}>
+                  {getBattleBaseStatEntries(fighter).map(([label, value]) => (
+                    <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+                  ))}
+                </dl>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+      {!error && url && startingFighters.some(({ battleItems }) => battleItems?.equipment.length) && (
         <details className="prediction-equipment">
           <summary>시작 장비 보기</summary>
           <div className="prediction-equipment-fighters">
-            {equippedFighters.map(({ id, name, battleItems }) => (
+            {startingFighters.filter(({ battleItems }) => battleItems?.equipment.length).map(({ id, name, battleItems }) => (
               <div key={id}>
                 <strong>{name}</strong>
                 <dl className="hud-item-details" aria-label={`${name} 시작 장비`}>
                   {battleItems?.equipment.map((item) => (
                     <div className="hud-item-detail" data-item-grade={item.grade} key={item.name}>
                       <dt>{ITEM_GRADES[item.grade].label} · {item.name}</dt>
-                      <dd>{item.description}</dd>
+                      <dd>{describeRecordedEquipment(item)}</dd>
                     </div>
                   ))}
                 </dl>

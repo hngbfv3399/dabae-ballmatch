@@ -112,6 +112,7 @@ export interface PlayableCharacterConfig extends CharacterConfig {
 export interface CharacterState extends CharacterConfig {
   characterId?: string; // Stable roster identity when a match uses a distinct instance ID.
   ownerId?: string; // Match instance that owns this summon.
+  hasProjectileOrPrecisionDamage?: boolean; // Derived once from the configured damage sources for equipment selection.
   battleItems?: BattleInventory;
   x: number;
   y: number;

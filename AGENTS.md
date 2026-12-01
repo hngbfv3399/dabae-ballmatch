@@ -45,3 +45,13 @@ Convex agent skills for common tasks can be installed by running
 - 스킬은 중첩 상한 또는 유한한 종료 조건, 죽음·부활·팀·소환자·면역·반사·동시 적용을 검증한다. 피해·상태이상과 표적 규칙을 구분한다.
 - 수치 또는 메커니즘 변경 전후에는 [밸런스 테스트](docs/BALANCE_TESTING.md)를 동일 조건으로 실행하고, 신규 캐릭터의 모든 상대 조합과 미러전은 별도 시드로도 확인한다. 통과한 테스트와 실패·미실행 항목을 구분하고 승률을 조작하거나 추정치를 실측으로 표시하지 않는다.
 - 변경 후 로스터, [피해 유형 상성](docs/MATCHUPS.md), [실측 상성](docs/game-design/MATCHUP_MATRIX.md), [변경 이력](docs/game-design/BALANCE_CHANGELOG.md) 중 영향을 받은 문서를 갱신한다.
+
+## 장착형 장비 개발 및 검증 규칙
+
+- 장비를 생성·수정·삭제하기 전에 [아이템 시스템](docs/game-design/ITEM_SYSTEM.md), [전체 카탈로그](docs/game-design/ITEM_CATALOG.md), [추첨 규칙](docs/game-design/ITEM_RANDOMIZATION.md), [장비 생성 절차](docs/game-design/ITEM_CREATION_GUIDE.md)를 읽는다.
+- 플레이 캐릭터당 장착 슬롯 3개를 유지한다. 소모성 아이템, 전투 중 주기적 장비 드롭 및 그 전용 타이머를 도입하지 않는다.
+- 공통 `EquipmentItem` 스키마와 전투 훅을 사용한다. 아이템 설명·등급·발동 조건·수치는 카탈로그에서 파생한다. 해당 캐릭터의 고유 스킬이나 기본 능력치를 아이템으로 대체하지 않는다.
+- 기존 장비 전체와 모든 캐릭터의 시너지를 확인하고, 불발 자격·배타 계열·중복과 조합 파워 버짓을 검증한다. 새로운 장비 ID는 다른 아이템에 재사용하지 않는다.
+- 내부 재사용 시간·발동 한도·신체 접촉/아군/피격 무효·반사·사망/부활·종료 경계를 검증한다. 무한 발동, 재귀 피해 및 무한 중첩을 금지한다.
+- [장비 검증 절차](docs/game-design/ITEM_BALANCE_TESTING.md)에 따라 동일 시드에서 무장 해제·단독·위험 조합·실제 추첨을 비교하고 독립 시드로 재검증한다. 장비 데이터 및 UI를 같이 갱신하고, 실행한 조건과 미실행 범위를 기록한다.
+- [캐릭터 장비 매트릭스](docs/game-design/CHARACTER_ITEM_MATRIX.md), [조합 표](docs/game-design/ITEM_SYNERGY_MATRIX.md), [장비 변경 이력](docs/game-design/ITEM_CHANGELOG.md)을 영향을 받는 범위에서 갱신한다.

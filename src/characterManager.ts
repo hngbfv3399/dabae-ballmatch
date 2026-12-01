@@ -1,5 +1,6 @@
 import type { CharacterConfig, CharacterState, PlayableCharacterConfig } from './characters/character.interface';
 import { getBaseCharacterStats } from './characters/characterStats';
+import { hasProjectileOrPrecisionDamage } from './maingame/battleItems';
 import { doyunConfig } from './characters/doyun/normal';
 import { jihoConfig } from './characters/jiho/normal';
 import { suConfig } from './characters/su/normal';
@@ -67,6 +68,7 @@ export function createCharacterState(
   return {
     ...combatConfig,
     ...stats,
+    hasProjectileOrPrecisionDamage: hasProjectileOrPrecisionDamage(config),
     id: instanceId,
     ...(instanceId === config.id ? {} : { characterId: config.id }),
     x,

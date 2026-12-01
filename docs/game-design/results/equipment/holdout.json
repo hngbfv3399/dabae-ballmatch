@@ -1,0 +1,6832 @@
+{
+  "seed": 20261207,
+  "scenario": "duel",
+  "roundsPerPair": 100,
+  "stepHz": 60,
+  "startingEquipment": true,
+  "equipmentRule": "constrained",
+  "equipmentRulesVersion": 2,
+  "arena": {
+    "width": 800,
+    "height": 600
+  },
+  "games": 15300,
+  "timeouts": 303,
+  "pairs": [
+    {
+      "left": "doyun",
+      "right": "jiho",
+      "leftWins": 80,
+      "rightWins": 20,
+      "draws": 0
+    },
+    {
+      "left": "doyun",
+      "right": "su",
+      "leftWins": 82,
+      "rightWins": 18,
+      "draws": 0
+    },
+    {
+      "left": "doyun",
+      "right": "chanik",
+      "leftWins": 98,
+      "rightWins": 2,
+      "draws": 0
+    },
+    {
+      "left": "doyun",
+      "right": "chanhwi",
+      "leftWins": 42,
+      "rightWins": 58,
+      "draws": 0
+    },
+    {
+      "left": "doyun",
+      "right": "dongjun",
+      "leftWins": 82,
+      "rightWins": 18,
+      "draws": 0
+    },
+    {
+      "left": "doyun",
+      "right": "seyeon",
+      "leftWins": 64,
+      "rightWins": 36,
+      "draws": 0
+    },
+    {
+      "left": "doyun",
+      "right": "eunsu",
+      "leftWins": 66,
+      "rightWins": 34,
+      "draws": 0
+    },
+    {
+      "left": "doyun",
+      "right": "myeongseok",
+      "leftWins": 37,
+      "rightWins": 63,
+      "draws": 0
+    },
+    {
+      "left": "doyun",
+      "right": "juju",
+      "leftWins": 24,
+      "rightWins": 76,
+      "draws": 0
+    },
+    {
+      "left": "doyun",
+      "right": "mongshil",
+      "leftWins": 66,
+      "rightWins": 34,
+      "draws": 0
+    },
+    {
+      "left": "doyun",
+      "right": "jiwoo",
+      "leftWins": 1,
+      "rightWins": 99,
+      "draws": 0
+    },
+    {
+      "left": "doyun",
+      "right": "junseok",
+      "leftWins": 100,
+      "rightWins": 0,
+      "draws": 0
+    },
+    {
+      "left": "doyun",
+      "right": "gaeun",
+      "leftWins": 100,
+      "rightWins": 0,
+      "draws": 0
+    },
+    {
+      "left": "doyun",
+      "right": "yunji",
+      "leftWins": 3,
+      "rightWins": 97,
+      "draws": 0
+    },
+    {
+      "left": "doyun",
+      "right": "seunghwan",
+      "leftWins": 26,
+      "rightWins": 74,
+      "draws": 0
+    },
+    {
+      "left": "doyun",
+      "right": "hyeonkun",
+      "leftWins": 100,
+      "rightWins": 0,
+      "draws": 0
+    },
+    {
+      "left": "doyun",
+      "right": "yoji",
+      "leftWins": 100,
+      "rightWins": 0,
+      "draws": 0
+    },
+    {
+      "left": "jiho",
+      "right": "su",
+      "leftWins": 22,
+      "rightWins": 78,
+      "draws": 0
+    },
+    {
+      "left": "jiho",
+      "right": "chanik",
+      "leftWins": 58,
+      "rightWins": 42,
+      "draws": 0
+    },
+    {
+      "left": "jiho",
+      "right": "chanhwi",
+      "leftWins": 18,
+      "rightWins": 82,
+      "draws": 0
+    },
+    {
+      "left": "jiho",
+      "right": "dongjun",
+      "leftWins": 54,
+      "rightWins": 46,
+      "draws": 0
+    },
+    {
+      "left": "jiho",
+      "right": "seyeon",
+      "leftWins": 15,
+      "rightWins": 85,
+      "draws": 0
+    },
+    {
+      "left": "jiho",
+      "right": "eunsu",
+      "leftWins": 28,
+      "rightWins": 72,
+      "draws": 0
+    },
+    {
+      "left": "jiho",
+      "right": "myeongseok",
+      "leftWins": 23,
+      "rightWins": 77,
+      "draws": 0
+    },
+    {
+      "left": "jiho",
+      "right": "juju",
+      "leftWins": 39,
+      "rightWins": 61,
+      "draws": 0
+    },
+    {
+      "left": "jiho",
+      "right": "mongshil",
+      "leftWins": 32,
+      "rightWins": 68,
+      "draws": 0
+    },
+    {
+      "left": "jiho",
+      "right": "jiwoo",
+      "leftWins": 63,
+      "rightWins": 37,
+      "draws": 0
+    },
+    {
+      "left": "jiho",
+      "right": "junseok",
+      "leftWins": 36,
+      "rightWins": 64,
+      "draws": 0
+    },
+    {
+      "left": "jiho",
+      "right": "gaeun",
+      "leftWins": 55,
+      "rightWins": 45,
+      "draws": 0
+    },
+    {
+      "left": "jiho",
+      "right": "yunji",
+      "leftWins": 50,
+      "rightWins": 50,
+      "draws": 0
+    },
+    {
+      "left": "jiho",
+      "right": "seunghwan",
+      "leftWins": 16,
+      "rightWins": 84,
+      "draws": 0
+    },
+    {
+      "left": "jiho",
+      "right": "hyeonkun",
+      "leftWins": 41,
+      "rightWins": 59,
+      "draws": 0
+    },
+    {
+      "left": "jiho",
+      "right": "yoji",
+      "leftWins": 71,
+      "rightWins": 29,
+      "draws": 0
+    },
+    {
+      "left": "su",
+      "right": "chanik",
+      "leftWins": 60,
+      "rightWins": 40,
+      "draws": 0
+    },
+    {
+      "left": "su",
+      "right": "chanhwi",
+      "leftWins": 50,
+      "rightWins": 50,
+      "draws": 0
+    },
+    {
+      "left": "su",
+      "right": "dongjun",
+      "leftWins": 84,
+      "rightWins": 16,
+      "draws": 0
+    },
+    {
+      "left": "su",
+      "right": "seyeon",
+      "leftWins": 50,
+      "rightWins": 50,
+      "draws": 0
+    },
+    {
+      "left": "su",
+      "right": "eunsu",
+      "leftWins": 38,
+      "rightWins": 62,
+      "draws": 0
+    },
+    {
+      "left": "su",
+      "right": "myeongseok",
+      "leftWins": 74,
+      "rightWins": 26,
+      "draws": 0
+    },
+    {
+      "left": "su",
+      "right": "juju",
+      "leftWins": 21,
+      "rightWins": 79,
+      "draws": 0
+    },
+    {
+      "left": "su",
+      "right": "mongshil",
+      "leftWins": 74,
+      "rightWins": 26,
+      "draws": 0
+    },
+    {
+      "left": "su",
+      "right": "jiwoo",
+      "leftWins": 91,
+      "rightWins": 9,
+      "draws": 0
+    },
+    {
+      "left": "su",
+      "right": "junseok",
+      "leftWins": 44,
+      "rightWins": 56,
+      "draws": 0
+    },
+    {
+      "left": "su",
+      "right": "gaeun",
+      "leftWins": 26,
+      "rightWins": 74,
+      "draws": 0
+    },
+    {
+      "left": "su",
+      "right": "yunji",
+      "leftWins": 77,
+      "rightWins": 23,
+      "draws": 0
+    },
+    {
+      "left": "su",
+      "right": "seunghwan",
+      "leftWins": 38,
+      "rightWins": 62,
+      "draws": 0
+    },
+    {
+      "left": "su",
+      "right": "hyeonkun",
+      "leftWins": 64,
+      "rightWins": 36,
+      "draws": 0
+    },
+    {
+      "left": "su",
+      "right": "yoji",
+      "leftWins": 89,
+      "rightWins": 11,
+      "draws": 0
+    },
+    {
+      "left": "chanik",
+      "right": "chanhwi",
+      "leftWins": 4,
+      "rightWins": 96,
+      "draws": 0
+    },
+    {
+      "left": "chanik",
+      "right": "dongjun",
+      "leftWins": 37,
+      "rightWins": 63,
+      "draws": 0
+    },
+    {
+      "left": "chanik",
+      "right": "seyeon",
+      "leftWins": 12,
+      "rightWins": 88,
+      "draws": 0
+    },
+    {
+      "left": "chanik",
+      "right": "eunsu",
+      "leftWins": 58,
+      "rightWins": 42,
+      "draws": 0
+    },
+    {
+      "left": "chanik",
+      "right": "myeongseok",
+      "leftWins": 31,
+      "rightWins": 69,
+      "draws": 0
+    },
+    {
+      "left": "chanik",
+      "right": "juju",
+      "leftWins": 3,
+      "rightWins": 97,
+      "draws": 0
+    },
+    {
+      "left": "chanik",
+      "right": "mongshil",
+      "leftWins": 20,
+      "rightWins": 80,
+      "draws": 0
+    },
+    {
+      "left": "chanik",
+      "right": "jiwoo",
+      "leftWins": 0,
+      "rightWins": 100,
+      "draws": 0
+    },
+    {
+      "left": "chanik",
+      "right": "junseok",
+      "leftWins": 44,
+      "rightWins": 56,
+      "draws": 0
+    },
+    {
+      "left": "chanik",
+      "right": "gaeun",
+      "leftWins": 31,
+      "rightWins": 69,
+      "draws": 0
+    },
+    {
+      "left": "chanik",
+      "right": "yunji",
+      "leftWins": 8,
+      "rightWins": 92,
+      "draws": 0
+    },
+    {
+      "left": "chanik",
+      "right": "seunghwan",
+      "leftWins": 10,
+      "rightWins": 90,
+      "draws": 0
+    },
+    {
+      "left": "chanik",
+      "right": "hyeonkun",
+      "leftWins": 51,
+      "rightWins": 49,
+      "draws": 0
+    },
+    {
+      "left": "chanik",
+      "right": "yoji",
+      "leftWins": 83,
+      "rightWins": 17,
+      "draws": 0
+    },
+    {
+      "left": "chanhwi",
+      "right": "dongjun",
+      "leftWins": 83,
+      "rightWins": 17,
+      "draws": 0
+    },
+    {
+      "left": "chanhwi",
+      "right": "seyeon",
+      "leftWins": 45,
+      "rightWins": 55,
+      "draws": 0
+    },
+    {
+      "left": "chanhwi",
+      "right": "eunsu",
+      "leftWins": 91,
+      "rightWins": 9,
+      "draws": 0
+    },
+    {
+      "left": "chanhwi",
+      "right": "myeongseok",
+      "leftWins": 74,
+      "rightWins": 26,
+      "draws": 0
+    },
+    {
+      "left": "chanhwi",
+      "right": "juju",
+      "leftWins": 35,
+      "rightWins": 65,
+      "draws": 0
+    },
+    {
+      "left": "chanhwi",
+      "right": "mongshil",
+      "leftWins": 69,
+      "rightWins": 31,
+      "draws": 0
+    },
+    {
+      "left": "chanhwi",
+      "right": "jiwoo",
+      "leftWins": 37,
+      "rightWins": 63,
+      "draws": 0
+    },
+    {
+      "left": "chanhwi",
+      "right": "junseok",
+      "leftWins": 55,
+      "rightWins": 45,
+      "draws": 0
+    },
+    {
+      "left": "chanhwi",
+      "right": "gaeun",
+      "leftWins": 93,
+      "rightWins": 7,
+      "draws": 0
+    },
+    {
+      "left": "chanhwi",
+      "right": "yunji",
+      "leftWins": 65,
+      "rightWins": 35,
+      "draws": 0
+    },
+    {
+      "left": "chanhwi",
+      "right": "seunghwan",
+      "leftWins": 69,
+      "rightWins": 31,
+      "draws": 0
+    },
+    {
+      "left": "chanhwi",
+      "right": "hyeonkun",
+      "leftWins": 48,
+      "rightWins": 52,
+      "draws": 0
+    },
+    {
+      "left": "chanhwi",
+      "right": "yoji",
+      "leftWins": 95,
+      "rightWins": 5,
+      "draws": 0
+    },
+    {
+      "left": "dongjun",
+      "right": "seyeon",
+      "leftWins": 17,
+      "rightWins": 83,
+      "draws": 0
+    },
+    {
+      "left": "dongjun",
+      "right": "eunsu",
+      "leftWins": 22,
+      "rightWins": 78,
+      "draws": 0
+    },
+    {
+      "left": "dongjun",
+      "right": "myeongseok",
+      "leftWins": 17,
+      "rightWins": 83,
+      "draws": 0
+    },
+    {
+      "left": "dongjun",
+      "right": "juju",
+      "leftWins": 30,
+      "rightWins": 70,
+      "draws": 0
+    },
+    {
+      "left": "dongjun",
+      "right": "mongshil",
+      "leftWins": 20,
+      "rightWins": 80,
+      "draws": 0
+    },
+    {
+      "left": "dongjun",
+      "right": "jiwoo",
+      "leftWins": 45,
+      "rightWins": 55,
+      "draws": 0
+    },
+    {
+      "left": "dongjun",
+      "right": "junseok",
+      "leftWins": 50,
+      "rightWins": 50,
+      "draws": 0
+    },
+    {
+      "left": "dongjun",
+      "right": "gaeun",
+      "leftWins": 52,
+      "rightWins": 48,
+      "draws": 0
+    },
+    {
+      "left": "dongjun",
+      "right": "yunji",
+      "leftWins": 34,
+      "rightWins": 66,
+      "draws": 0
+    },
+    {
+      "left": "dongjun",
+      "right": "seunghwan",
+      "leftWins": 10,
+      "rightWins": 90,
+      "draws": 0
+    },
+    {
+      "left": "dongjun",
+      "right": "hyeonkun",
+      "leftWins": 31,
+      "rightWins": 69,
+      "draws": 0
+    },
+    {
+      "left": "dongjun",
+      "right": "yoji",
+      "leftWins": 75,
+      "rightWins": 25,
+      "draws": 0
+    },
+    {
+      "left": "seyeon",
+      "right": "eunsu",
+      "leftWins": 85,
+      "rightWins": 15,
+      "draws": 0
+    },
+    {
+      "left": "seyeon",
+      "right": "myeongseok",
+      "leftWins": 49,
+      "rightWins": 51,
+      "draws": 0
+    },
+    {
+      "left": "seyeon",
+      "right": "juju",
+      "leftWins": 60,
+      "rightWins": 40,
+      "draws": 0
+    },
+    {
+      "left": "seyeon",
+      "right": "mongshil",
+      "leftWins": 76,
+      "rightWins": 24,
+      "draws": 0
+    },
+    {
+      "left": "seyeon",
+      "right": "jiwoo",
+      "leftWins": 87,
+      "rightWins": 13,
+      "draws": 0
+    },
+    {
+      "left": "seyeon",
+      "right": "junseok",
+      "leftWins": 71,
+      "rightWins": 29,
+      "draws": 0
+    },
+    {
+      "left": "seyeon",
+      "right": "gaeun",
+      "leftWins": 100,
+      "rightWins": 0,
+      "draws": 0
+    },
+    {
+      "left": "seyeon",
+      "right": "yunji",
+      "leftWins": 90,
+      "rightWins": 10,
+      "draws": 0
+    },
+    {
+      "left": "seyeon",
+      "right": "seunghwan",
+      "leftWins": 34,
+      "rightWins": 66,
+      "draws": 0
+    },
+    {
+      "left": "seyeon",
+      "right": "hyeonkun",
+      "leftWins": 64,
+      "rightWins": 36,
+      "draws": 0
+    },
+    {
+      "left": "seyeon",
+      "right": "yoji",
+      "leftWins": 100,
+      "rightWins": 0,
+      "draws": 0
+    },
+    {
+      "left": "eunsu",
+      "right": "myeongseok",
+      "leftWins": 3,
+      "rightWins": 97,
+      "draws": 0
+    },
+    {
+      "left": "eunsu",
+      "right": "juju",
+      "leftWins": 3,
+      "rightWins": 97,
+      "draws": 0
+    },
+    {
+      "left": "eunsu",
+      "right": "mongshil",
+      "leftWins": 6,
+      "rightWins": 94,
+      "draws": 0
+    },
+    {
+      "left": "eunsu",
+      "right": "jiwoo",
+      "leftWins": 52,
+      "rightWins": 48,
+      "draws": 0
+    },
+    {
+      "left": "eunsu",
+      "right": "junseok",
+      "leftWins": 54,
+      "rightWins": 46,
+      "draws": 0
+    },
+    {
+      "left": "eunsu",
+      "right": "gaeun",
+      "leftWins": 75,
+      "rightWins": 25,
+      "draws": 0
+    },
+    {
+      "left": "eunsu",
+      "right": "yunji",
+      "leftWins": 56,
+      "rightWins": 44,
+      "draws": 0
+    },
+    {
+      "left": "eunsu",
+      "right": "seunghwan",
+      "leftWins": 31,
+      "rightWins": 69,
+      "draws": 0
+    },
+    {
+      "left": "eunsu",
+      "right": "hyeonkun",
+      "leftWins": 25,
+      "rightWins": 75,
+      "draws": 0
+    },
+    {
+      "left": "eunsu",
+      "right": "yoji",
+      "leftWins": 97,
+      "rightWins": 3,
+      "draws": 0
+    },
+    {
+      "left": "myeongseok",
+      "right": "juju",
+      "leftWins": 22,
+      "rightWins": 78,
+      "draws": 0
+    },
+    {
+      "left": "myeongseok",
+      "right": "mongshil",
+      "leftWins": 60,
+      "rightWins": 40,
+      "draws": 0
+    },
+    {
+      "left": "myeongseok",
+      "right": "jiwoo",
+      "leftWins": 26,
+      "rightWins": 74,
+      "draws": 0
+    },
+    {
+      "left": "myeongseok",
+      "right": "junseok",
+      "leftWins": 51,
+      "rightWins": 49,
+      "draws": 0
+    },
+    {
+      "left": "myeongseok",
+      "right": "gaeun",
+      "leftWins": 51,
+      "rightWins": 49,
+      "draws": 0
+    },
+    {
+      "left": "myeongseok",
+      "right": "yunji",
+      "leftWins": 58,
+      "rightWins": 42,
+      "draws": 0
+    },
+    {
+      "left": "myeongseok",
+      "right": "seunghwan",
+      "leftWins": 43,
+      "rightWins": 57,
+      "draws": 0
+    },
+    {
+      "left": "myeongseok",
+      "right": "hyeonkun",
+      "leftWins": 61,
+      "rightWins": 39,
+      "draws": 0
+    },
+    {
+      "left": "myeongseok",
+      "right": "yoji",
+      "leftWins": 95,
+      "rightWins": 5,
+      "draws": 0
+    },
+    {
+      "left": "juju",
+      "right": "mongshil",
+      "leftWins": 67,
+      "rightWins": 33,
+      "draws": 0
+    },
+    {
+      "left": "juju",
+      "right": "jiwoo",
+      "leftWins": 81,
+      "rightWins": 19,
+      "draws": 0
+    },
+    {
+      "left": "juju",
+      "right": "junseok",
+      "leftWins": 92,
+      "rightWins": 8,
+      "draws": 0
+    },
+    {
+      "left": "juju",
+      "right": "gaeun",
+      "leftWins": 99,
+      "rightWins": 1,
+      "draws": 0
+    },
+    {
+      "left": "juju",
+      "right": "yunji",
+      "leftWins": 93,
+      "rightWins": 7,
+      "draws": 0
+    },
+    {
+      "left": "juju",
+      "right": "seunghwan",
+      "leftWins": 44,
+      "rightWins": 56,
+      "draws": 0
+    },
+    {
+      "left": "juju",
+      "right": "hyeonkun",
+      "leftWins": 85,
+      "rightWins": 15,
+      "draws": 0
+    },
+    {
+      "left": "juju",
+      "right": "yoji",
+      "leftWins": 98,
+      "rightWins": 2,
+      "draws": 0
+    },
+    {
+      "left": "mongshil",
+      "right": "jiwoo",
+      "leftWins": 24,
+      "rightWins": 76,
+      "draws": 0
+    },
+    {
+      "left": "mongshil",
+      "right": "junseok",
+      "leftWins": 67,
+      "rightWins": 33,
+      "draws": 0
+    },
+    {
+      "left": "mongshil",
+      "right": "gaeun",
+      "leftWins": 58,
+      "rightWins": 42,
+      "draws": 0
+    },
+    {
+      "left": "mongshil",
+      "right": "yunji",
+      "leftWins": 61,
+      "rightWins": 39,
+      "draws": 0
+    },
+    {
+      "left": "mongshil",
+      "right": "seunghwan",
+      "leftWins": 11,
+      "rightWins": 89,
+      "draws": 0
+    },
+    {
+      "left": "mongshil",
+      "right": "hyeonkun",
+      "leftWins": 37,
+      "rightWins": 63,
+      "draws": 0
+    },
+    {
+      "left": "mongshil",
+      "right": "yoji",
+      "leftWins": 99,
+      "rightWins": 1,
+      "draws": 0
+    },
+    {
+      "left": "jiwoo",
+      "right": "junseok",
+      "leftWins": 91,
+      "rightWins": 9,
+      "draws": 0
+    },
+    {
+      "left": "jiwoo",
+      "right": "gaeun",
+      "leftWins": 68,
+      "rightWins": 32,
+      "draws": 0
+    },
+    {
+      "left": "jiwoo",
+      "right": "yunji",
+      "leftWins": 95,
+      "rightWins": 5,
+      "draws": 0
+    },
+    {
+      "left": "jiwoo",
+      "right": "seunghwan",
+      "leftWins": 10,
+      "rightWins": 90,
+      "draws": 0
+    },
+    {
+      "left": "jiwoo",
+      "right": "hyeonkun",
+      "leftWins": 69,
+      "rightWins": 31,
+      "draws": 0
+    },
+    {
+      "left": "jiwoo",
+      "right": "yoji",
+      "leftWins": 88,
+      "rightWins": 12,
+      "draws": 0
+    },
+    {
+      "left": "junseok",
+      "right": "gaeun",
+      "leftWins": 2,
+      "rightWins": 98,
+      "draws": 0
+    },
+    {
+      "left": "junseok",
+      "right": "yunji",
+      "leftWins": 9,
+      "rightWins": 91,
+      "draws": 0
+    },
+    {
+      "left": "junseok",
+      "right": "seunghwan",
+      "leftWins": 2,
+      "rightWins": 98,
+      "draws": 0
+    },
+    {
+      "left": "junseok",
+      "right": "hyeonkun",
+      "leftWins": 72,
+      "rightWins": 28,
+      "draws": 0
+    },
+    {
+      "left": "junseok",
+      "right": "yoji",
+      "leftWins": 73,
+      "rightWins": 27,
+      "draws": 0
+    },
+    {
+      "left": "gaeun",
+      "right": "yunji",
+      "leftWins": 56,
+      "rightWins": 44,
+      "draws": 0
+    },
+    {
+      "left": "gaeun",
+      "right": "seunghwan",
+      "leftWins": 0,
+      "rightWins": 100,
+      "draws": 0
+    },
+    {
+      "left": "gaeun",
+      "right": "hyeonkun",
+      "leftWins": 95,
+      "rightWins": 5,
+      "draws": 0
+    },
+    {
+      "left": "gaeun",
+      "right": "yoji",
+      "leftWins": 57,
+      "rightWins": 43,
+      "draws": 0
+    },
+    {
+      "left": "yunji",
+      "right": "seunghwan",
+      "leftWins": 1,
+      "rightWins": 99,
+      "draws": 0
+    },
+    {
+      "left": "yunji",
+      "right": "hyeonkun",
+      "leftWins": 29,
+      "rightWins": 71,
+      "draws": 0
+    },
+    {
+      "left": "yunji",
+      "right": "yoji",
+      "leftWins": 80,
+      "rightWins": 20,
+      "draws": 0
+    },
+    {
+      "left": "seunghwan",
+      "right": "hyeonkun",
+      "leftWins": 83,
+      "rightWins": 17,
+      "draws": 0
+    },
+    {
+      "left": "seunghwan",
+      "right": "yoji",
+      "leftWins": 100,
+      "rightWins": 0,
+      "draws": 0
+    },
+    {
+      "left": "hyeonkun",
+      "right": "yoji",
+      "leftWins": 100,
+      "rightWins": 0,
+      "draws": 0
+    }
+  ],
+  "equipment": [
+    {
+      "id": "barrier-crest",
+      "name": "역장 인장",
+      "games": 4986,
+      "wins": 2630,
+      "draws": 0,
+      "seconds": 175345.84999999075,
+      "contacts": 34605,
+      "activations": 8366,
+      "bonusDamage": 0,
+      "mitigated": 0,
+      "absorbed": 41830,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.5274769354191737,
+      "winVariance": 0.24924501801997057,
+      "meanSeconds": 35.167639390290965,
+      "meanContacts": 6.94043321299639
+    },
+    {
+      "id": "wall-generator",
+      "name": "반사 발전기",
+      "games": 3300,
+      "wins": 1634,
+      "draws": 0,
+      "seconds": 113617.48333332727,
+      "contacts": 21387,
+      "activations": 20240,
+      "bonusDamage": 0,
+      "mitigated": 0,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 59835.80964447328,
+      "winRate": 0.4951515151515152,
+      "winVariance": 0.24997649219467405,
+      "meanSeconds": 34.42954040403857,
+      "meanContacts": 6.4809090909090905
+    },
+    {
+      "id": "close-ring",
+      "name": "접전 고리",
+      "games": 3206,
+      "wins": 1667,
+      "draws": 0,
+      "seconds": 108875.21666666048,
+      "contacts": 21563,
+      "activations": 0,
+      "bonusDamage": 21683.578605224717,
+      "mitigated": 0,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.5199625701809107,
+      "winVariance": 0.2496014957917722,
+      "meanSeconds": 33.95983052609497,
+      "meanContacts": 6.725826575171554
+    },
+    {
+      "id": "ricochet-engine",
+      "name": "반동 추진기",
+      "games": 4936,
+      "wins": 2382,
+      "draws": 0,
+      "seconds": 170689.1166666577,
+      "contacts": 31979,
+      "activations": 27450,
+      "bonusDamage": 0,
+      "mitigated": 0,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 58766.58333333397,
+      "gauge": 0,
+      "winRate": 0.48257698541329014,
+      "winVariance": 0.24969643856271126,
+      "meanSeconds": 34.58045313343957,
+      "meanContacts": 6.478727714748785
+    },
+    {
+      "id": "duel-hilt",
+      "name": "결전 칼자루",
+      "games": 5040,
+      "wins": 2406,
+      "draws": 0,
+      "seconds": 175793.56666665763,
+      "contacts": 32941,
+      "activations": 0,
+      "bonusDamage": 0,
+      "mitigated": 0,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.4773809523809524,
+      "winVariance": 0.24948837868480722,
+      "meanSeconds": 34.87967592592413,
+      "meanContacts": 6.535912698412698
+    },
+    {
+      "id": "field-dressing",
+      "name": "현장 붕대",
+      "games": 2896,
+      "wins": 1479,
+      "draws": 0,
+      "seconds": 105810.64999999445,
+      "contacts": 20208,
+      "activations": 2271,
+      "bonusDamage": 0,
+      "mitigated": 0,
+      "absorbed": 0,
+      "healed": 11355,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.5107044198895028,
+      "winVariance": 0.24988541539482922,
+      "meanSeconds": 36.53682665745665,
+      "meanContacts": 6.9779005524861875
+    },
+    {
+      "id": "comeback-ember",
+      "name": "역전의 불씨",
+      "games": 5184,
+      "wins": 2646,
+      "draws": 0,
+      "seconds": 177570.23333332344,
+      "contacts": 34923,
+      "activations": 0,
+      "bonusDamage": 18961.042794403562,
+      "mitigated": 0,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.5104166666666666,
+      "winVariance": 0.24989149305555555,
+      "meanSeconds": 34.25351723250838,
+      "meanContacts": 6.736689814814815
+    },
+    {
+      "id": "impact-pad",
+      "name": "완충 패드",
+      "games": 3148,
+      "wins": 1661,
+      "draws": 0,
+      "seconds": 112578.63333332718,
+      "contacts": 20857,
+      "activations": 0,
+      "bonusDamage": 0,
+      "mitigated": 26132.32770000007,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.5276365946632783,
+      "winVariance": 0.24923621863541767,
+      "meanSeconds": 35.76195468021829,
+      "meanContacts": 6.625476493011436
+    },
+    {
+      "id": "anchor-boots",
+      "name": "닻 밑창",
+      "games": 4528,
+      "wins": 2275,
+      "draws": 0,
+      "seconds": 156899.18333332473,
+      "contacts": 30974,
+      "activations": 0,
+      "bonusDamage": 0,
+      "mitigated": 0,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.5024293286219081,
+      "winVariance": 0.24999409836244676,
+      "meanSeconds": 34.65087971142331,
+      "meanContacts": 6.840547703180212
+    },
+    {
+      "id": "twin-bracer",
+      "name": "교전 손목띠",
+      "games": 3388,
+      "wins": 1723,
+      "draws": 0,
+      "seconds": 121075.74999999373,
+      "contacts": 23714,
+      "activations": 0,
+      "bonusDamage": 0,
+      "mitigated": 18348.54288000009,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.5085596221959858,
+      "winVariance": 0.249926732867862,
+      "meanSeconds": 35.736644037778554,
+      "meanContacts": 6.9994096812278634
+    },
+    {
+      "id": "emergency-core",
+      "name": "응급 코어",
+      "games": 5166,
+      "wins": 2681,
+      "draws": 0,
+      "seconds": 183156.93333332348,
+      "contacts": 35883,
+      "activations": 3895,
+      "bonusDamage": 0,
+      "mitigated": 0,
+      "absorbed": 0,
+      "healed": 35055,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.518970189701897,
+      "winVariance": 0.24964013190267403,
+      "meanSeconds": 35.454303781131145,
+      "meanContacts": 6.945993031358885
+    },
+    {
+      "id": "shrouding-coat",
+      "name": "차폐 외투",
+      "games": 3240,
+      "wins": 1554,
+      "draws": 0,
+      "seconds": 112882.28333332697,
+      "contacts": 21591,
+      "activations": 0,
+      "bonusDamage": 0,
+      "mitigated": 7587.107550000006,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.47962962962962963,
+      "winVariance": 0.24958504801097395,
+      "meanSeconds": 34.84021090534783,
+      "meanContacts": 6.663888888888889
+    },
+    {
+      "id": "arc-amplifier",
+      "name": "비전 증폭기",
+      "games": 4822,
+      "wins": 2410,
+      "draws": 0,
+      "seconds": 162060.3999999913,
+      "contacts": 32440,
+      "activations": 0,
+      "bonusDamage": 16709.93668861867,
+      "mitigated": 0,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.4997926171712982,
+      "winVariance": 0.24999995699236235,
+      "meanSeconds": 33.60854417254071,
+      "meanContacts": 6.727498963085856
+    },
+    {
+      "id": "reactor-heart",
+      "name": "피격 변환로",
+      "games": 5198,
+      "wins": 2540,
+      "draws": 0,
+      "seconds": 182587.13333332338,
+      "contacts": 34355,
+      "activations": 13107,
+      "bonusDamage": 0,
+      "mitigated": 0,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 89332.3979648782,
+      "winRate": 0.4886494805694498,
+      "winVariance": 0.2498711657086567,
+      "meanSeconds": 35.126420418107614,
+      "meanContacts": 6.609272797229703
+    },
+    {
+      "id": "spell-coat",
+      "name": "술식 외투",
+      "games": 3904,
+      "wins": 1943,
+      "draws": 0,
+      "seconds": 138593.43333332587,
+      "contacts": 25816,
+      "activations": 0,
+      "bonusDamage": 0,
+      "mitigated": 20011.62350000001,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.49769467213114754,
+      "winVariance": 0.24999468546341713,
+      "meanSeconds": 35.50036714480683,
+      "meanContacts": 6.612704918032787
+    },
+    {
+      "id": "ballistic-plate",
+      "name": "방탄판",
+      "games": 3114,
+      "wins": 1535,
+      "draws": 0,
+      "seconds": 111780.56666666045,
+      "contacts": 21560,
+      "activations": 0,
+      "bonusDamage": 0,
+      "mitigated": 7464.741099999996,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.4929351316634554,
+      "winVariance": 0.24995008763538729,
+      "meanSeconds": 35.896135731104835,
+      "meanContacts": 6.923570969813745
+    },
+    {
+      "id": "iron-knuckle",
+      "name": "연철 너클",
+      "games": 3326,
+      "wins": 1713,
+      "draws": 0,
+      "seconds": 115920.34999999338,
+      "contacts": 22609,
+      "activations": 0,
+      "bonusDamage": 0,
+      "mitigated": 0,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.5150330727600722,
+      "winVariance": 0.24977400672339037,
+      "meanSeconds": 34.85278111845862,
+      "meanContacts": 6.797654840649429
+    },
+    {
+      "id": "charge-coil",
+      "name": "충전 코일",
+      "games": 3152,
+      "wins": 1646,
+      "draws": 0,
+      "seconds": 109471.76666666071,
+      "contacts": 21192,
+      "activations": 0,
+      "bonusDamage": 0,
+      "mitigated": 0,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.5222081218274112,
+      "winVariance": 0.24950679932489886,
+      "meanSeconds": 34.73089043993043,
+      "meanContacts": 6.723350253807107
+    },
+    {
+      "id": "breathing-loop",
+      "name": "호흡 순환기",
+      "games": 5630,
+      "wins": 2774,
+      "draws": 0,
+      "seconds": 197200.41666665606,
+      "contacts": 40096,
+      "activations": 3308,
+      "bonusDamage": 0,
+      "mitigated": 0,
+      "absorbed": 0,
+      "healed": 13232,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.4927175843694494,
+      "winVariance": 0.24994696642258393,
+      "meanSeconds": 35.02671699230125,
+      "meanContacts": 7.121847246891652
+    },
+    {
+      "id": "light-shoes",
+      "name": "가벼운 신발",
+      "games": 3342,
+      "wins": 1618,
+      "draws": 0,
+      "seconds": 116216.74999999386,
+      "contacts": 22905,
+      "activations": 0,
+      "bonusDamage": 0,
+      "mitigated": 0,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.4841412327947337,
+      "winVariance": 0.2497484995027292,
+      "meanSeconds": 34.7746110113686,
+      "meanContacts": 6.853680430879713
+    },
+    {
+      "id": "emergency-lining",
+      "name": "긴급 안감",
+      "games": 1396,
+      "wins": 692,
+      "draws": 0,
+      "seconds": 48470.266666664094,
+      "contacts": 9232,
+      "activations": 0,
+      "bonusDamage": 0,
+      "mitigated": 4770,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.49570200573065903,
+      "winVariance": 0.2499815272452607,
+      "meanSeconds": 34.72082139445852,
+      "meanContacts": 6.613180515759312
+    },
+    {
+      "id": "pressure-seal",
+      "name": "압력 봉인",
+      "games": 5130,
+      "wins": 2421,
+      "draws": 0,
+      "seconds": 178274.53333332407,
+      "contacts": 34735,
+      "activations": 8381,
+      "bonusDamage": 12028.213033844902,
+      "mitigated": 0,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 21478.30000000003,
+      "gauge": 0,
+      "winRate": 0.47192982456140353,
+      "winVariance": 0.2492120652508464,
+      "meanSeconds": 34.75137102014114,
+      "meanContacts": 6.7709551656920075
+    },
+    {
+      "id": "retreat-boots",
+      "name": "도주 부츠",
+      "games": 3234,
+      "wins": 1551,
+      "draws": 0,
+      "seconds": 113100.51666666045,
+      "contacts": 21782,
+      "activations": 0,
+      "bonusDamage": 0,
+      "mitigated": 0,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.47959183673469385,
+      "winVariance": 0.2495835068721366,
+      "meanSeconds": 34.972330447328524,
+      "meanContacts": 6.735312306740878
+    },
+    {
+      "id": "precision-sight",
+      "name": "정밀 조준기",
+      "games": 534,
+      "wins": 319,
+      "draws": 0,
+      "seconds": 14900.366666665825,
+      "contacts": 2093,
+      "activations": 0,
+      "bonusDamage": 4828.319339990178,
+      "mitigated": 0,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.5973782771535581,
+      "winVariance": 0.24051747113860483,
+      "meanSeconds": 27.90330836454274,
+      "meanContacts": 3.9194756554307117
+    }
+  ],
+  "loadouts": [
+    {
+      "ids": [
+        "barrier-crest",
+        "close-ring",
+        "wall-generator"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 54,
+      "wins": 26,
+      "draws": 0,
+      "winRate": 0.48148148148148145,
+      "winVariance": 0.24965706447187933
+    },
+    {
+      "ids": [
+        "duel-hilt",
+        "field-dressing",
+        "ricochet-engine"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 120,
+      "wins": 61,
+      "draws": 0,
+      "winRate": 0.5083333333333333,
+      "winVariance": 0.24993055555555554
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "comeback-ember",
+        "impact-pad"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 126,
+      "wins": 73,
+      "draws": 0,
+      "winRate": 0.5793650793650794,
+      "winVariance": 0.24370118417737466
+    },
+    {
+      "ids": [
+        "duel-hilt",
+        "ricochet-engine",
+        "twin-bracer"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 150,
+      "wins": 62,
+      "draws": 0,
+      "winRate": 0.41333333333333333,
+      "winVariance": 0.2424888888888889
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "emergency-core",
+        "shrouding-coat"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 46,
+      "wins": 31,
+      "draws": 0,
+      "winRate": 0.6739130434782609,
+      "winVariance": 0.21975425330812853
+    },
+    {
+      "ids": [
+        "duel-hilt",
+        "reactor-heart",
+        "spell-coat"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 62,
+      "wins": 32,
+      "draws": 0,
+      "winRate": 0.5161290322580645,
+      "winVariance": 0.2497398543184183
+    },
+    {
+      "ids": [
+        "impact-pad",
+        "ricochet-engine",
+        "spell-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 142,
+      "wins": 78,
+      "draws": 0,
+      "winRate": 0.5492957746478874,
+      "winVariance": 0.2475699266018647
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "ballistic-plate",
+        "comeback-ember"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 110,
+      "wins": 55,
+      "draws": 0,
+      "winRate": 0.5,
+      "winVariance": 0.25
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "charge-coil",
+        "iron-knuckle"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 144,
+      "wins": 70,
+      "draws": 0,
+      "winRate": 0.4861111111111111,
+      "winVariance": 0.24980709876543208
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "charge-coil",
+        "close-ring"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 142,
+      "wins": 78,
+      "draws": 0,
+      "winRate": 0.5492957746478874,
+      "winVariance": 0.2475699266018647
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "reactor-heart",
+        "twin-bracer"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 156,
+      "wins": 70,
+      "draws": 0,
+      "winRate": 0.44871794871794873,
+      "winVariance": 0.2473701512163051
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "field-dressing",
+        "iron-knuckle"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 130,
+      "wins": 73,
+      "draws": 0,
+      "winRate": 0.5615384615384615,
+      "winVariance": 0.2462130177514793
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "barrier-crest",
+        "field-dressing"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 68,
+      "wins": 43,
+      "draws": 0,
+      "winRate": 0.6323529411764706,
+      "winVariance": 0.2324826989619377
+    },
+    {
+      "ids": [
+        "field-dressing",
+        "ricochet-engine",
+        "spell-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 192,
+      "wins": 95,
+      "draws": 0,
+      "winRate": 0.4947916666666667,
+      "winVariance": 0.24997287326388887
+    },
+    {
+      "ids": [
+        "close-ring",
+        "duel-hilt",
+        "reactor-heart"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 128,
+      "wins": 65,
+      "draws": 0,
+      "winRate": 0.5078125,
+      "winVariance": 0.24993896484375
+    },
+    {
+      "ids": [
+        "ballistic-plate",
+        "breathing-loop",
+        "reactor-heart"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 168,
+      "wins": 85,
+      "draws": 0,
+      "winRate": 0.5059523809523809,
+      "winVariance": 0.24996456916099774
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "iron-knuckle",
+        "ricochet-engine"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 150,
+      "wins": 76,
+      "draws": 0,
+      "winRate": 0.5066666666666667,
+      "winVariance": 0.24995555555555554
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "comeback-ember",
+        "light-shoes"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 102,
+      "wins": 39,
+      "draws": 0,
+      "winRate": 0.38235294117647056,
+      "winVariance": 0.236159169550173
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "ballistic-plate",
+        "comeback-ember"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 122,
+      "wins": 60,
+      "draws": 0,
+      "winRate": 0.4918032786885246,
+      "winVariance": 0.249932813759742
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "ballistic-plate",
+        "emergency-core"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 48,
+      "wins": 29,
+      "draws": 0,
+      "winRate": 0.6041666666666666,
+      "winVariance": 0.23914930555555555
+    },
+    {
+      "ids": [
+        "duel-hilt",
+        "emergency-lining",
+        "reactor-heart"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 166,
+      "wins": 78,
+      "draws": 0,
+      "winRate": 0.46987951807228917,
+      "winVariance": 0.24909275656844243
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "iron-knuckle",
+        "pressure-seal"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 118,
+      "wins": 50,
+      "draws": 0,
+      "winRate": 0.423728813559322,
+      "winVariance": 0.24418270611893134
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "comeback-ember",
+        "emergency-lining"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 108,
+      "wins": 60,
+      "draws": 0,
+      "winRate": 0.5555555555555556,
+      "winVariance": 0.24691358024691357
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "iron-knuckle",
+        "twin-bracer"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 128,
+      "wins": 63,
+      "draws": 0,
+      "winRate": 0.4921875,
+      "winVariance": 0.24993896484375
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "impact-pad",
+        "pressure-seal"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 130,
+      "wins": 66,
+      "draws": 0,
+      "winRate": 0.5076923076923077,
+      "winVariance": 0.24994082840236687
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "iron-knuckle",
+        "reactor-heart"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 144,
+      "wins": 57,
+      "draws": 0,
+      "winRate": 0.3958333333333333,
+      "winVariance": 0.23914930555555558
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "barrier-crest",
+        "duel-hilt"
+      ],
+      "budget": 11,
+      "legal": true,
+      "games": 32,
+      "wins": 15,
+      "draws": 0,
+      "winRate": 0.46875,
+      "winVariance": 0.2490234375
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "ricochet-engine",
+        "twin-bracer"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 200,
+      "wins": 102,
+      "draws": 0,
+      "winRate": 0.51,
+      "winVariance": 0.2499
+    },
+    {
+      "ids": [
+        "duel-hilt",
+        "pressure-seal",
+        "retreat-boots"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 138,
+      "wins": 52,
+      "draws": 0,
+      "winRate": 0.37681159420289856,
+      "winVariance": 0.23482461667716867
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "close-ring",
+        "reactor-heart"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 148,
+      "wins": 68,
+      "draws": 0,
+      "winRate": 0.4594594594594595,
+      "winVariance": 0.24835646457268082
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "charge-coil",
+        "ricochet-engine"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 164,
+      "wins": 79,
+      "draws": 0,
+      "winRate": 0.4817073170731707,
+      "winVariance": 0.24966537775133849
+    },
+    {
+      "ids": [
+        "duel-hilt",
+        "emergency-lining",
+        "pressure-seal"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 104,
+      "wins": 49,
+      "draws": 0,
+      "winRate": 0.47115384615384615,
+      "winVariance": 0.24916789940828402
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "comeback-ember",
+        "shrouding-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 110,
+      "wins": 63,
+      "draws": 0,
+      "winRate": 0.5727272727272728,
+      "winVariance": 0.2447107438016529
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "close-ring",
+        "iron-knuckle"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 118,
+      "wins": 73,
+      "draws": 0,
+      "winRate": 0.6186440677966102,
+      "winVariance": 0.23592358517667336
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "comeback-ember",
+        "twin-bracer"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 122,
+      "wins": 63,
+      "draws": 0,
+      "winRate": 0.5163934426229508,
+      "winVariance": 0.249731255038968
+    },
+    {
+      "ids": [
+        "duel-hilt",
+        "light-shoes",
+        "pressure-seal"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 116,
+      "wins": 54,
+      "draws": 0,
+      "winRate": 0.46551724137931033,
+      "winVariance": 0.24881093935790727
+    },
+    {
+      "ids": [
+        "iron-knuckle",
+        "ricochet-engine",
+        "spell-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 154,
+      "wins": 68,
+      "draws": 0,
+      "winRate": 0.44155844155844154,
+      "winVariance": 0.24658458424692192
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "emergency-core",
+        "spell-coat"
+      ],
+      "budget": 11,
+      "legal": true,
+      "games": 30,
+      "wins": 13,
+      "draws": 0,
+      "winRate": 0.43333333333333335,
+      "winVariance": 0.24555555555555555
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "close-ring",
+        "reactor-heart"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 156,
+      "wins": 74,
+      "draws": 0,
+      "winRate": 0.47435897435897434,
+      "winVariance": 0.24934253780407625
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "field-dressing",
+        "light-shoes"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 170,
+      "wins": 83,
+      "draws": 0,
+      "winRate": 0.48823529411764705,
+      "winVariance": 0.2498615916955017
+    },
+    {
+      "ids": [
+        "charge-coil",
+        "emergency-core",
+        "impact-pad"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 70,
+      "wins": 38,
+      "draws": 0,
+      "winRate": 0.5428571428571428,
+      "winVariance": 0.24816326530612245
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "charge-coil",
+        "comeback-ember"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 112,
+      "wins": 60,
+      "draws": 0,
+      "winRate": 0.5357142857142857,
+      "winVariance": 0.24872448979591838
+    },
+    {
+      "ids": [
+        "emergency-core",
+        "light-shoes",
+        "twin-bracer"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 92,
+      "wins": 46,
+      "draws": 0,
+      "winRate": 0.5,
+      "winVariance": 0.25
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "field-dressing",
+        "pressure-seal"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 140,
+      "wins": 65,
+      "draws": 0,
+      "winRate": 0.4642857142857143,
+      "winVariance": 0.24872448979591838
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "close-ring",
+        "light-shoes"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 126,
+      "wins": 64,
+      "draws": 0,
+      "winRate": 0.5079365079365079,
+      "winVariance": 0.24993701184177375
+    },
+    {
+      "ids": [
+        "emergency-core",
+        "impact-pad",
+        "wall-generator"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 58,
+      "wins": 27,
+      "draws": 0,
+      "winRate": 0.46551724137931033,
+      "winVariance": 0.24881093935790727
+    },
+    {
+      "ids": [
+        "comeback-ember",
+        "spell-coat",
+        "wall-generator"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 56,
+      "wins": 25,
+      "draws": 0,
+      "winRate": 0.44642857142857145,
+      "winVariance": 0.24713010204081634
+    },
+    {
+      "ids": [
+        "emergency-core",
+        "retreat-boots",
+        "twin-bracer"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 102,
+      "wins": 52,
+      "draws": 0,
+      "winRate": 0.5098039215686274,
+      "winVariance": 0.2499038831218762
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "retreat-boots",
+        "wall-generator"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 40,
+      "wins": 16,
+      "draws": 0,
+      "winRate": 0.4,
+      "winVariance": 0.24
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "impact-pad",
+        "pressure-seal"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 134,
+      "wins": 74,
+      "draws": 0,
+      "winRate": 0.5522388059701493,
+      "winVariance": 0.2472711071508131
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "emergency-core",
+        "twin-bracer"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 52,
+      "wins": 35,
+      "draws": 0,
+      "winRate": 0.6730769230769231,
+      "winVariance": 0.22004437869822482
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "comeback-ember",
+        "light-shoes"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 98,
+      "wins": 47,
+      "draws": 0,
+      "winRate": 0.47959183673469385,
+      "winVariance": 0.2495835068721366
+    },
+    {
+      "ids": [
+        "close-ring",
+        "emergency-core",
+        "iron-knuckle"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 92,
+      "wins": 58,
+      "draws": 0,
+      "winRate": 0.6304347826086957,
+      "winVariance": 0.2329867674858223
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "comeback-ember",
+        "impact-pad"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 118,
+      "wins": 63,
+      "draws": 0,
+      "winRate": 0.5338983050847458,
+      "winVariance": 0.2488509049123815
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "breathing-loop",
+        "comeback-ember"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 60,
+      "wins": 27,
+      "draws": 0,
+      "winRate": 0.45,
+      "winVariance": 0.24750000000000003
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "emergency-core",
+        "iron-knuckle"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 46,
+      "wins": 26,
+      "draws": 0,
+      "winRate": 0.5652173913043478,
+      "winVariance": 0.2457466918714556
+    },
+    {
+      "ids": [
+        "comeback-ember",
+        "shrouding-coat",
+        "wall-generator"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 118,
+      "wins": 54,
+      "draws": 0,
+      "winRate": 0.4576271186440678,
+      "winVariance": 0.2482045389255961
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "ballistic-plate",
+        "pressure-seal"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 130,
+      "wins": 69,
+      "draws": 0,
+      "winRate": 0.5307692307692308,
+      "winVariance": 0.24905325443786983
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "impact-pad",
+        "reactor-heart"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 162,
+      "wins": 78,
+      "draws": 0,
+      "winRate": 0.48148148148148145,
+      "winVariance": 0.24965706447187933
+    },
+    {
+      "ids": [
+        "charge-coil",
+        "close-ring",
+        "emergency-core"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 118,
+      "wins": 68,
+      "draws": 0,
+      "winRate": 0.576271186440678,
+      "winVariance": 0.24418270611893134
+    },
+    {
+      "ids": [
+        "emergency-core",
+        "shrouding-coat",
+        "twin-bracer"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 88,
+      "wins": 49,
+      "draws": 0,
+      "winRate": 0.5568181818181818,
+      "winVariance": 0.24677169421487605
+    },
+    {
+      "ids": [
+        "ballistic-plate",
+        "close-ring",
+        "emergency-core"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 74,
+      "wins": 33,
+      "draws": 0,
+      "winRate": 0.44594594594594594,
+      "winVariance": 0.2470781592403214
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "twin-bracer",
+        "wall-generator"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 56,
+      "wins": 30,
+      "draws": 0,
+      "winRate": 0.5357142857142857,
+      "winVariance": 0.24872448979591838
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "duel-hilt",
+        "retreat-boots"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 62,
+      "wins": 28,
+      "draws": 0,
+      "winRate": 0.45161290322580644,
+      "winVariance": 0.2476586888657648
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "comeback-ember",
+        "shrouding-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 112,
+      "wins": 54,
+      "draws": 0,
+      "winRate": 0.48214285714285715,
+      "winVariance": 0.24968112244897955
+    },
+    {
+      "ids": [
+        "emergency-core",
+        "iron-knuckle",
+        "retreat-boots"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 106,
+      "wins": 47,
+      "draws": 0,
+      "winRate": 0.44339622641509435,
+      "winVariance": 0.24679601281594873
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "comeback-ember",
+        "twin-bracer"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 110,
+      "wins": 48,
+      "draws": 0,
+      "winRate": 0.43636363636363634,
+      "winVariance": 0.2459504132231405
+    },
+    {
+      "ids": [
+        "iron-knuckle",
+        "pressure-seal",
+        "wall-generator"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 118,
+      "wins": 66,
+      "draws": 0,
+      "winRate": 0.559322033898305,
+      "winVariance": 0.24648089629416836
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "pressure-seal",
+        "wall-generator"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 52,
+      "wins": 21,
+      "draws": 0,
+      "winRate": 0.40384615384615385,
+      "winVariance": 0.24075443786982248
+    },
+    {
+      "ids": [
+        "ballistic-plate",
+        "breathing-loop",
+        "ricochet-engine"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 160,
+      "wins": 79,
+      "draws": 0,
+      "winRate": 0.49375,
+      "winVariance": 0.2499609375
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "ricochet-engine",
+        "spell-coat"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 68,
+      "wins": 37,
+      "draws": 0,
+      "winRate": 0.5441176470588235,
+      "winVariance": 0.2480536332179931
+    },
+    {
+      "ids": [
+        "emergency-core",
+        "impact-pad",
+        "light-shoes"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 98,
+      "wins": 51,
+      "draws": 0,
+      "winRate": 0.5204081632653061,
+      "winVariance": 0.2495835068721366
+    },
+    {
+      "ids": [
+        "ballistic-plate",
+        "pressure-seal",
+        "wall-generator"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 136,
+      "wins": 67,
+      "draws": 0,
+      "winRate": 0.49264705882352944,
+      "winVariance": 0.24994593425605535
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "retreat-boots",
+        "twin-bracer"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 164,
+      "wins": 78,
+      "draws": 0,
+      "winRate": 0.47560975609756095,
+      "winVariance": 0.24940511600237952
+    },
+    {
+      "ids": [
+        "duel-hilt",
+        "pressure-seal",
+        "wall-generator"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 72,
+      "wins": 31,
+      "draws": 0,
+      "winRate": 0.4305555555555556,
+      "winVariance": 0.24517746913580246
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "impact-pad",
+        "pressure-seal"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 108,
+      "wins": 54,
+      "draws": 0,
+      "winRate": 0.5,
+      "winVariance": 0.25
+    },
+    {
+      "ids": [
+        "close-ring",
+        "duel-hilt",
+        "emergency-core"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 52,
+      "wins": 33,
+      "draws": 0,
+      "winRate": 0.6346153846153846,
+      "winVariance": 0.23187869822485208
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "comeback-ember",
+        "spell-coat"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 54,
+      "wins": 30,
+      "draws": 0,
+      "winRate": 0.5555555555555556,
+      "winVariance": 0.24691358024691357
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "pressure-seal",
+        "retreat-boots"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 130,
+      "wins": 50,
+      "draws": 0,
+      "winRate": 0.38461538461538464,
+      "winVariance": 0.2366863905325444
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "iron-knuckle",
+        "ricochet-engine"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 142,
+      "wins": 69,
+      "draws": 0,
+      "winRate": 0.4859154929577465,
+      "winVariance": 0.2498016266613767
+    },
+    {
+      "ids": [
+        "duel-hilt",
+        "pressure-seal",
+        "shrouding-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 100,
+      "wins": 44,
+      "draws": 0,
+      "winRate": 0.44,
+      "winVariance": 0.24640000000000004
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "comeback-ember",
+        "emergency-lining"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 120,
+      "wins": 60,
+      "draws": 0,
+      "winRate": 0.5,
+      "winVariance": 0.25
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "emergency-core",
+        "shrouding-coat"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 44,
+      "wins": 24,
+      "draws": 0,
+      "winRate": 0.5454545454545454,
+      "winVariance": 0.24793388429752067
+    },
+    {
+      "ids": [
+        "emergency-core",
+        "retreat-boots",
+        "shrouding-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 104,
+      "wins": 50,
+      "draws": 0,
+      "winRate": 0.4807692307692308,
+      "winVariance": 0.24963017751479288
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "duel-hilt",
+        "ricochet-engine"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 56,
+      "wins": 22,
+      "draws": 0,
+      "winRate": 0.39285714285714285,
+      "winVariance": 0.23852040816326534
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "field-dressing",
+        "reactor-heart"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 138,
+      "wins": 74,
+      "draws": 0,
+      "winRate": 0.5362318840579711,
+      "winVariance": 0.24868725057760974
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "reactor-heart",
+        "shrouding-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 156,
+      "wins": 73,
+      "draws": 0,
+      "winRate": 0.46794871794871795,
+      "winVariance": 0.24897271531886916
+    },
+    {
+      "ids": [
+        "comeback-ember",
+        "retreat-boots",
+        "spell-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 128,
+      "wins": 57,
+      "draws": 0,
+      "winRate": 0.4453125,
+      "winVariance": 0.24700927734375
+    },
+    {
+      "ids": [
+        "ballistic-plate",
+        "breathing-loop",
+        "pressure-seal"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 118,
+      "wins": 54,
+      "draws": 0,
+      "winRate": 0.4576271186440678,
+      "winVariance": 0.2482045389255961
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "charge-coil",
+        "comeback-ember"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 138,
+      "wins": 72,
+      "draws": 0,
+      "winRate": 0.5217391304347826,
+      "winVariance": 0.2495274102079395
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "pressure-seal",
+        "shrouding-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 148,
+      "wins": 60,
+      "draws": 0,
+      "winRate": 0.40540540540540543,
+      "winVariance": 0.24105186267348427
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "field-dressing",
+        "ricochet-engine"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 158,
+      "wins": 74,
+      "draws": 0,
+      "winRate": 0.46835443037974683,
+      "winVariance": 0.2489985579234097
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "pressure-seal",
+        "retreat-boots"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 154,
+      "wins": 64,
+      "draws": 0,
+      "winRate": 0.4155844155844156,
+      "winVariance": 0.24287400910777535
+    },
+    {
+      "ids": [
+        "duel-hilt",
+        "reactor-heart",
+        "shrouding-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 174,
+      "wins": 83,
+      "draws": 0,
+      "winRate": 0.47701149425287354,
+      "winVariance": 0.24947152860351432
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "emergency-lining",
+        "pressure-seal"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 120,
+      "wins": 60,
+      "draws": 0,
+      "winRate": 0.5,
+      "winVariance": 0.25
+    },
+    {
+      "ids": [
+        "reactor-heart",
+        "retreat-boots",
+        "spell-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 134,
+      "wins": 63,
+      "draws": 0,
+      "winRate": 0.4701492537313433,
+      "winVariance": 0.2491089329472043
+    },
+    {
+      "ids": [
+        "iron-knuckle",
+        "reactor-heart",
+        "spell-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 130,
+      "wins": 70,
+      "draws": 0,
+      "winRate": 0.5384615384615384,
+      "winVariance": 0.2485207100591716
+    },
+    {
+      "ids": [
+        "comeback-ember",
+        "emergency-lining",
+        "wall-generator"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 136,
+      "wins": 77,
+      "draws": 0,
+      "winRate": 0.5661764705882353,
+      "winVariance": 0.24562067474048443
+    },
+    {
+      "ids": [
+        "light-shoes",
+        "pressure-seal",
+        "wall-generator"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 128,
+      "wins": 73,
+      "draws": 0,
+      "winRate": 0.5703125,
+      "winVariance": 0.24505615234375
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "close-ring",
+        "comeback-ember"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 142,
+      "wins": 68,
+      "draws": 0,
+      "winRate": 0.4788732394366197,
+      "winVariance": 0.24955365998809756
+    },
+    {
+      "ids": [
+        "ballistic-plate",
+        "breathing-loop",
+        "comeback-ember"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 112,
+      "wins": 56,
+      "draws": 0,
+      "winRate": 0.5,
+      "winVariance": 0.25
+    },
+    {
+      "ids": [
+        "impact-pad",
+        "reactor-heart",
+        "spell-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 152,
+      "wins": 77,
+      "draws": 0,
+      "winRate": 0.506578947368421,
+      "winVariance": 0.24995671745152354
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "barrier-crest",
+        "field-dressing"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 60,
+      "wins": 27,
+      "draws": 0,
+      "winRate": 0.45,
+      "winVariance": 0.24750000000000003
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "light-shoes",
+        "pressure-seal"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 94,
+      "wins": 42,
+      "draws": 0,
+      "winRate": 0.44680851063829785,
+      "winVariance": 0.24717066545948393
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "light-shoes",
+        "twin-bracer"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 118,
+      "wins": 67,
+      "draws": 0,
+      "winRate": 0.5677966101694916,
+      "winVariance": 0.245403619649526
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "reactor-heart",
+        "shrouding-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 138,
+      "wins": 64,
+      "draws": 0,
+      "winRate": 0.463768115942029,
+      "winVariance": 0.2486872505776097
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "impact-pad",
+        "reactor-heart"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 142,
+      "wins": 72,
+      "draws": 0,
+      "winRate": 0.5070422535211268,
+      "winVariance": 0.24995040666534418
+    },
+    {
+      "ids": [
+        "emergency-core",
+        "precision-sight",
+        "shrouding-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 22,
+      "wins": 16,
+      "draws": 0,
+      "winRate": 0.7272727272727273,
+      "winVariance": 0.1983471074380165
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "barrier-crest",
+        "close-ring"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 72,
+      "wins": 45,
+      "draws": 0,
+      "winRate": 0.625,
+      "winVariance": 0.234375
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "impact-pad",
+        "ricochet-engine"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 148,
+      "wins": 81,
+      "draws": 0,
+      "winRate": 0.5472972972972973,
+      "winVariance": 0.24776296566837108
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "light-shoes",
+        "wall-generator"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 82,
+      "wins": 41,
+      "draws": 0,
+      "winRate": 0.5,
+      "winVariance": 0.25
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "charge-coil",
+        "pressure-seal"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 114,
+      "wins": 45,
+      "draws": 0,
+      "winRate": 0.39473684210526316,
+      "winVariance": 0.2389196675900277
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "light-shoes",
+        "reactor-heart"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 170,
+      "wins": 78,
+      "draws": 0,
+      "winRate": 0.4588235294117647,
+      "winVariance": 0.24830449826989623
+    },
+    {
+      "ids": [
+        "ballistic-plate",
+        "emergency-core",
+        "wall-generator"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 52,
+      "wins": 27,
+      "draws": 0,
+      "winRate": 0.5192307692307693,
+      "winVariance": 0.2496301775147929
+    },
+    {
+      "ids": [
+        "pressure-seal",
+        "retreat-boots",
+        "wall-generator"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 118,
+      "wins": 43,
+      "draws": 0,
+      "winRate": 0.3644067796610169,
+      "winVariance": 0.231614478598104
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "comeback-ember",
+        "retreat-boots"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 104,
+      "wins": 48,
+      "draws": 0,
+      "winRate": 0.46153846153846156,
+      "winVariance": 0.2485207100591716
+    },
+    {
+      "ids": [
+        "emergency-core",
+        "light-shoes",
+        "shrouding-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 108,
+      "wins": 37,
+      "draws": 0,
+      "winRate": 0.3425925925925926,
+      "winVariance": 0.2252229080932785
+    },
+    {
+      "ids": [
+        "comeback-ember",
+        "light-shoes",
+        "wall-generator"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 132,
+      "wins": 53,
+      "draws": 0,
+      "winRate": 0.4015151515151515,
+      "winVariance": 0.24030073461891643
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "ballistic-plate",
+        "reactor-heart"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 118,
+      "wins": 61,
+      "draws": 0,
+      "winRate": 0.5169491525423728,
+      "winVariance": 0.24971272622809537
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "impact-pad",
+        "ricochet-engine"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 146,
+      "wins": 76,
+      "draws": 0,
+      "winRate": 0.5205479452054794,
+      "winVariance": 0.24957778194783262
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "field-dressing",
+        "precision-sight"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 16,
+      "wins": 7,
+      "draws": 0,
+      "winRate": 0.4375,
+      "winVariance": 0.24609375
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "emergency-lining",
+        "reactor-heart"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 114,
+      "wins": 58,
+      "draws": 0,
+      "winRate": 0.5087719298245614,
+      "winVariance": 0.24992305324715297
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "charge-coil",
+        "retreat-boots"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 156,
+      "wins": 75,
+      "draws": 0,
+      "winRate": 0.4807692307692308,
+      "winVariance": 0.24963017751479288
+    },
+    {
+      "ids": [
+        "light-shoes",
+        "reactor-heart",
+        "spell-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 166,
+      "wins": 71,
+      "draws": 0,
+      "winRate": 0.42771084337349397,
+      "winVariance": 0.24477427783422848
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "duel-hilt",
+        "pressure-seal"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 46,
+      "wins": 28,
+      "draws": 0,
+      "winRate": 0.6086956521739131,
+      "winVariance": 0.2381852551984877
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "precision-sight",
+        "ricochet-engine"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 24,
+      "wins": 12,
+      "draws": 0,
+      "winRate": 0.5,
+      "winVariance": 0.25
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "close-ring",
+        "retreat-boots"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 158,
+      "wins": 78,
+      "draws": 0,
+      "winRate": 0.4936708860759494,
+      "winVariance": 0.2499599423169364
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "reactor-heart",
+        "spell-coat"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 82,
+      "wins": 32,
+      "draws": 0,
+      "winRate": 0.3902439024390244,
+      "winVariance": 0.2379535990481856
+    },
+    {
+      "ids": [
+        "field-dressing",
+        "reactor-heart",
+        "spell-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 180,
+      "wins": 96,
+      "draws": 0,
+      "winRate": 0.5333333333333333,
+      "winVariance": 0.24888888888888888
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "precision-sight",
+        "ricochet-engine"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 20,
+      "wins": 6,
+      "draws": 0,
+      "winRate": 0.3,
+      "winVariance": 0.21
+    },
+    {
+      "ids": [
+        "charge-coil",
+        "duel-hilt",
+        "emergency-core"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 44,
+      "wins": 18,
+      "draws": 0,
+      "winRate": 0.4090909090909091,
+      "winVariance": 0.24173553719008262
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "emergency-core",
+        "light-shoes"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 48,
+      "wins": 26,
+      "draws": 0,
+      "winRate": 0.5416666666666666,
+      "winVariance": 0.2482638888888889
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "duel-hilt",
+        "reactor-heart"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 58,
+      "wins": 32,
+      "draws": 0,
+      "winRate": 0.5517241379310345,
+      "winVariance": 0.2473246135552913
+    },
+    {
+      "ids": [
+        "comeback-ember",
+        "impact-pad",
+        "spell-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 116,
+      "wins": 76,
+      "draws": 0,
+      "winRate": 0.6551724137931034,
+      "winVariance": 0.2259215219976219
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "close-ring",
+        "emergency-core"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 34,
+      "wins": 20,
+      "draws": 0,
+      "winRate": 0.5882352941176471,
+      "winVariance": 0.2422145328719723
+    },
+    {
+      "ids": [
+        "ricochet-engine",
+        "shrouding-coat",
+        "spell-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 138,
+      "wins": 56,
+      "draws": 0,
+      "winRate": 0.4057971014492754,
+      "winVariance": 0.24112581390464188
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "charge-coil",
+        "light-shoes"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 148,
+      "wins": 82,
+      "draws": 0,
+      "winRate": 0.5540540540540541,
+      "winVariance": 0.2470781592403214
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "comeback-ember",
+        "field-dressing"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 126,
+      "wins": 65,
+      "draws": 0,
+      "winRate": 0.5158730158730159,
+      "winVariance": 0.249748047367095
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "ballistic-plate",
+        "ricochet-engine"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 164,
+      "wins": 73,
+      "draws": 0,
+      "winRate": 0.4451219512195122,
+      "winVariance": 0.24698839976204642
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "breathing-loop",
+        "charge-coil"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 58,
+      "wins": 35,
+      "draws": 0,
+      "winRate": 0.603448275862069,
+      "winVariance": 0.23929845422116527
+    },
+    {
+      "ids": [
+        "emergency-lining",
+        "pressure-seal",
+        "wall-generator"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 118,
+      "wins": 59,
+      "draws": 0,
+      "winRate": 0.5,
+      "winVariance": 0.25
+    },
+    {
+      "ids": [
+        "duel-hilt",
+        "impact-pad",
+        "reactor-heart"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 154,
+      "wins": 81,
+      "draws": 0,
+      "winRate": 0.525974025974026,
+      "winVariance": 0.24932534997470063
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "breathing-loop",
+        "close-ring"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 72,
+      "wins": 37,
+      "draws": 0,
+      "winRate": 0.5138888888888888,
+      "winVariance": 0.2498070987654321
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "field-dressing",
+        "retreat-boots"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 110,
+      "wins": 64,
+      "draws": 0,
+      "winRate": 0.5818181818181818,
+      "winVariance": 0.24330578512396694
+    },
+    {
+      "ids": [
+        "comeback-ember",
+        "field-dressing",
+        "wall-generator"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 116,
+      "wins": 61,
+      "draws": 0,
+      "winRate": 0.5258620689655172,
+      "winVariance": 0.24933115338882283
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "emergency-lining",
+        "pressure-seal"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 122,
+      "wins": 58,
+      "draws": 0,
+      "winRate": 0.47540983606557374,
+      "winVariance": 0.24939532383767804
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "duel-hilt",
+        "ricochet-engine"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 70,
+      "wins": 32,
+      "draws": 0,
+      "winRate": 0.45714285714285713,
+      "winVariance": 0.24816326530612248
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "barrier-crest",
+        "light-shoes"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 78,
+      "wins": 40,
+      "draws": 0,
+      "winRate": 0.5128205128205128,
+      "winVariance": 0.24983563445101906
+    },
+    {
+      "ids": [
+        "ballistic-plate",
+        "comeback-ember",
+        "spell-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 116,
+      "wins": 60,
+      "draws": 0,
+      "winRate": 0.5172413793103449,
+      "winVariance": 0.2497027348394768
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "barrier-crest",
+        "breathing-loop"
+      ],
+      "budget": 11,
+      "legal": true,
+      "games": 28,
+      "wins": 15,
+      "draws": 0,
+      "winRate": 0.5357142857142857,
+      "winVariance": 0.24872448979591838
+    },
+    {
+      "ids": [
+        "emergency-core",
+        "light-shoes",
+        "spell-coat"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 50,
+      "wins": 29,
+      "draws": 0,
+      "winRate": 0.58,
+      "winVariance": 0.2436
+    },
+    {
+      "ids": [
+        "charge-coil",
+        "emergency-core",
+        "shrouding-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 84,
+      "wins": 42,
+      "draws": 0,
+      "winRate": 0.5,
+      "winVariance": 0.25
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "ricochet-engine",
+        "shrouding-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 168,
+      "wins": 95,
+      "draws": 0,
+      "winRate": 0.5654761904761905,
+      "winVariance": 0.24571286848072563
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "field-dressing",
+        "pressure-seal"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 124,
+      "wins": 56,
+      "draws": 0,
+      "winRate": 0.45161290322580644,
+      "winVariance": 0.2476586888657648
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "pressure-seal",
+        "shrouding-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 126,
+      "wins": 54,
+      "draws": 0,
+      "winRate": 0.42857142857142855,
+      "winVariance": 0.24489795918367344
+    },
+    {
+      "ids": [
+        "duel-hilt",
+        "impact-pad",
+        "ricochet-engine"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 158,
+      "wins": 82,
+      "draws": 0,
+      "winRate": 0.5189873417721519,
+      "winVariance": 0.2496394808524275
+    },
+    {
+      "ids": [
+        "comeback-ember",
+        "retreat-boots",
+        "wall-generator"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 106,
+      "wins": 55,
+      "draws": 0,
+      "winRate": 0.5188679245283019,
+      "winVariance": 0.24964400142399432
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "emergency-core",
+        "iron-knuckle"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 48,
+      "wins": 23,
+      "draws": 0,
+      "winRate": 0.4791666666666667,
+      "winVariance": 0.2495659722222222
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "comeback-ember",
+        "impact-pad"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 110,
+      "wins": 62,
+      "draws": 0,
+      "winRate": 0.5636363636363636,
+      "winVariance": 0.2459504132231405
+    },
+    {
+      "ids": [
+        "close-ring",
+        "emergency-core",
+        "shrouding-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 112,
+      "wins": 59,
+      "draws": 0,
+      "winRate": 0.5267857142857143,
+      "winVariance": 0.24928252551020408
+    },
+    {
+      "ids": [
+        "reactor-heart",
+        "shrouding-coat",
+        "spell-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 130,
+      "wins": 52,
+      "draws": 0,
+      "winRate": 0.4,
+      "winVariance": 0.24
+    },
+    {
+      "ids": [
+        "ballistic-plate",
+        "comeback-ember",
+        "wall-generator"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 86,
+      "wins": 37,
+      "draws": 0,
+      "winRate": 0.43023255813953487,
+      "winVariance": 0.24513250405624662
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "ricochet-engine",
+        "spell-coat"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 82,
+      "wins": 35,
+      "draws": 0,
+      "winRate": 0.4268292682926829,
+      "winVariance": 0.24464604402141585
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "close-ring",
+        "comeback-ember"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 88,
+      "wins": 47,
+      "draws": 0,
+      "winRate": 0.5340909090909091,
+      "winVariance": 0.24883780991735538
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "comeback-ember",
+        "retreat-boots"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 130,
+      "wins": 57,
+      "draws": 0,
+      "winRate": 0.43846153846153846,
+      "winVariance": 0.2462130177514793
+    },
+    {
+      "ids": [
+        "duel-hilt",
+        "emergency-core",
+        "light-shoes"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 54,
+      "wins": 28,
+      "draws": 0,
+      "winRate": 0.5185185185185185,
+      "winVariance": 0.2496570644718793
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "barrier-crest",
+        "wall-generator"
+      ],
+      "budget": 11,
+      "legal": true,
+      "games": 42,
+      "wins": 23,
+      "draws": 0,
+      "winRate": 0.5476190476190477,
+      "winVariance": 0.24773242630385486
+    },
+    {
+      "ids": [
+        "ballistic-plate",
+        "duel-hilt",
+        "pressure-seal"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 98,
+      "wins": 52,
+      "draws": 0,
+      "winRate": 0.5306122448979592,
+      "winVariance": 0.24906289046230737
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "iron-knuckle",
+        "pressure-seal"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 114,
+      "wins": 63,
+      "draws": 0,
+      "winRate": 0.5526315789473685,
+      "winVariance": 0.24722991689750692
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "ricochet-engine",
+        "twin-bracer"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 166,
+      "wins": 75,
+      "draws": 0,
+      "winRate": 0.45180722891566266,
+      "winVariance": 0.24767745681521264
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "barrier-crest",
+        "close-ring"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 78,
+      "wins": 34,
+      "draws": 0,
+      "winRate": 0.4358974358974359,
+      "winVariance": 0.24589086127547666
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "emergency-core",
+        "impact-pad"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 58,
+      "wins": 30,
+      "draws": 0,
+      "winRate": 0.5172413793103449,
+      "winVariance": 0.2497027348394768
+    },
+    {
+      "ids": [
+        "emergency-core",
+        "light-shoes",
+        "wall-generator"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 52,
+      "wins": 26,
+      "draws": 0,
+      "winRate": 0.5,
+      "winVariance": 0.25
+    },
+    {
+      "ids": [
+        "duel-hilt",
+        "emergency-lining",
+        "ricochet-engine"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 148,
+      "wins": 61,
+      "draws": 0,
+      "winRate": 0.41216216216216217,
+      "winVariance": 0.2422845142439737
+    },
+    {
+      "ids": [
+        "emergency-core",
+        "iron-knuckle",
+        "twin-bracer"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 90,
+      "wins": 44,
+      "draws": 0,
+      "winRate": 0.4888888888888889,
+      "winVariance": 0.2498765432098765
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "light-shoes",
+        "pressure-seal"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 122,
+      "wins": 53,
+      "draws": 0,
+      "winRate": 0.4344262295081967,
+      "winVariance": 0.24570008062348833
+    },
+    {
+      "ids": [
+        "ballistic-plate",
+        "duel-hilt",
+        "reactor-heart"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 164,
+      "wins": 76,
+      "draws": 0,
+      "winRate": 0.4634146341463415,
+      "winVariance": 0.248661511005354
+    },
+    {
+      "ids": [
+        "comeback-ember",
+        "field-dressing",
+        "spell-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 88,
+      "wins": 44,
+      "draws": 0,
+      "winRate": 0.5,
+      "winVariance": 0.25
+    },
+    {
+      "ids": [
+        "charge-coil",
+        "emergency-core",
+        "light-shoes"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 102,
+      "wins": 50,
+      "draws": 0,
+      "winRate": 0.49019607843137253,
+      "winVariance": 0.24990388312187617
+    },
+    {
+      "ids": [
+        "close-ring",
+        "comeback-ember",
+        "wall-generator"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 110,
+      "wins": 58,
+      "draws": 0,
+      "winRate": 0.5272727272727272,
+      "winVariance": 0.24925619834710744
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "close-ring",
+        "comeback-ember"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 108,
+      "wins": 62,
+      "draws": 0,
+      "winRate": 0.5740740740740741,
+      "winVariance": 0.2445130315500686
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "duel-hilt",
+        "wall-generator"
+      ],
+      "budget": 11,
+      "legal": true,
+      "games": 38,
+      "wins": 25,
+      "draws": 0,
+      "winRate": 0.6578947368421053,
+      "winVariance": 0.22506925207756232
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "breathing-loop",
+        "reactor-heart"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 96,
+      "wins": 47,
+      "draws": 0,
+      "winRate": 0.4895833333333333,
+      "winVariance": 0.24989149305555558
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "breathing-loop",
+        "duel-hilt"
+      ],
+      "budget": 11,
+      "legal": true,
+      "games": 32,
+      "wins": 18,
+      "draws": 0,
+      "winRate": 0.5625,
+      "winVariance": 0.24609375
+    },
+    {
+      "ids": [
+        "emergency-core",
+        "impact-pad",
+        "spell-coat"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 38,
+      "wins": 22,
+      "draws": 0,
+      "winRate": 0.5789473684210527,
+      "winVariance": 0.24376731301939059
+    },
+    {
+      "ids": [
+        "duel-hilt",
+        "reactor-heart",
+        "retreat-boots"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 132,
+      "wins": 63,
+      "draws": 0,
+      "winRate": 0.4772727272727273,
+      "winVariance": 0.24948347107438015
+    },
+    {
+      "ids": [
+        "comeback-ember",
+        "light-shoes",
+        "spell-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 126,
+      "wins": 68,
+      "draws": 0,
+      "winRate": 0.5396825396825397,
+      "winVariance": 0.24842529604434366
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "duel-hilt",
+        "reactor-heart"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 70,
+      "wins": 40,
+      "draws": 0,
+      "winRate": 0.5714285714285714,
+      "winVariance": 0.24489795918367346
+    },
+    {
+      "ids": [
+        "charge-coil",
+        "emergency-core",
+        "twin-bracer"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 76,
+      "wins": 51,
+      "draws": 0,
+      "winRate": 0.6710526315789473,
+      "winVariance": 0.2207409972299169
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "comeback-ember",
+        "field-dressing"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 86,
+      "wins": 44,
+      "draws": 0,
+      "winRate": 0.5116279069767442,
+      "winVariance": 0.24986479177934018
+    },
+    {
+      "ids": [
+        "comeback-ember",
+        "twin-bracer",
+        "wall-generator"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 104,
+      "wins": 54,
+      "draws": 0,
+      "winRate": 0.5192307692307693,
+      "winVariance": 0.2496301775147929
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "close-ring",
+        "field-dressing"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 112,
+      "wins": 63,
+      "draws": 0,
+      "winRate": 0.5625,
+      "winVariance": 0.24609375
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "field-dressing",
+        "twin-bracer"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 160,
+      "wins": 80,
+      "draws": 0,
+      "winRate": 0.5,
+      "winVariance": 0.25
+    },
+    {
+      "ids": [
+        "duel-hilt",
+        "emergency-core",
+        "shrouding-coat"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 48,
+      "wins": 22,
+      "draws": 0,
+      "winRate": 0.4583333333333333,
+      "winVariance": 0.24826388888888892
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "ballistic-plate",
+        "pressure-seal"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 122,
+      "wins": 58,
+      "draws": 0,
+      "winRate": 0.47540983606557374,
+      "winVariance": 0.24939532383767804
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "charge-coil",
+        "field-dressing"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 136,
+      "wins": 73,
+      "draws": 0,
+      "winRate": 0.5367647058823529,
+      "winVariance": 0.24864835640138408
+    },
+    {
+      "ids": [
+        "charge-coil",
+        "duel-hilt",
+        "ricochet-engine"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 146,
+      "wins": 60,
+      "draws": 0,
+      "winRate": 0.410958904109589,
+      "winVariance": 0.24207168324263464
+    },
+    {
+      "ids": [
+        "emergency-core",
+        "twin-bracer",
+        "wall-generator"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 56,
+      "wins": 31,
+      "draws": 0,
+      "winRate": 0.5535714285714286,
+      "winVariance": 0.2471301020408163
+    },
+    {
+      "ids": [
+        "emergency-core",
+        "retreat-boots",
+        "spell-coat"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 48,
+      "wins": 22,
+      "draws": 0,
+      "winRate": 0.4583333333333333,
+      "winVariance": 0.24826388888888892
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "close-ring",
+        "ricochet-engine"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 162,
+      "wins": 78,
+      "draws": 0,
+      "winRate": 0.48148148148148145,
+      "winVariance": 0.24965706447187933
+    },
+    {
+      "ids": [
+        "charge-coil",
+        "emergency-core",
+        "retreat-boots"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 102,
+      "wins": 53,
+      "draws": 0,
+      "winRate": 0.5196078431372549,
+      "winVariance": 0.24961553248750482
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "breathing-loop",
+        "twin-bracer"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 70,
+      "wins": 33,
+      "draws": 0,
+      "winRate": 0.4714285714285714,
+      "winVariance": 0.24918367346938775
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "comeback-ember",
+        "spell-coat"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 66,
+      "wins": 38,
+      "draws": 0,
+      "winRate": 0.5757575757575758,
+      "winVariance": 0.24426078971533516
+    },
+    {
+      "ids": [
+        "ballistic-plate",
+        "emergency-core",
+        "spell-coat"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 40,
+      "wins": 22,
+      "draws": 0,
+      "winRate": 0.55,
+      "winVariance": 0.2475
+    },
+    {
+      "ids": [
+        "ballistic-plate",
+        "charge-coil",
+        "emergency-core"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 108,
+      "wins": 55,
+      "draws": 0,
+      "winRate": 0.5092592592592593,
+      "winVariance": 0.24991426611796982
+    },
+    {
+      "ids": [
+        "duel-hilt",
+        "emergency-core",
+        "impact-pad"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 44,
+      "wins": 22,
+      "draws": 0,
+      "winRate": 0.5,
+      "winVariance": 0.25
+    },
+    {
+      "ids": [
+        "duel-hilt",
+        "emergency-core",
+        "twin-bracer"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 58,
+      "wins": 31,
+      "draws": 0,
+      "winRate": 0.5344827586206896,
+      "winVariance": 0.24881093935790727
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "reactor-heart",
+        "retreat-boots"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 124,
+      "wins": 69,
+      "draws": 0,
+      "winRate": 0.5564516129032258,
+      "winVariance": 0.24681321540062434
+    },
+    {
+      "ids": [
+        "field-dressing",
+        "pressure-seal",
+        "wall-generator"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 128,
+      "wins": 66,
+      "draws": 0,
+      "winRate": 0.515625,
+      "winVariance": 0.249755859375
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "iron-knuckle",
+        "light-shoes"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 136,
+      "wins": 72,
+      "draws": 0,
+      "winRate": 0.5294117647058824,
+      "winVariance": 0.2491349480968858
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "close-ring",
+        "ricochet-engine"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 148,
+      "wins": 81,
+      "draws": 0,
+      "winRate": 0.5472972972972973,
+      "winVariance": 0.24776296566837108
+    },
+    {
+      "ids": [
+        "duel-hilt",
+        "field-dressing",
+        "reactor-heart"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 142,
+      "wins": 67,
+      "draws": 0,
+      "winRate": 0.47183098591549294,
+      "winVariance": 0.2492065066455068
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "duel-hilt",
+        "pressure-seal"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 60,
+      "wins": 22,
+      "draws": 0,
+      "winRate": 0.36666666666666664,
+      "winVariance": 0.2322222222222222
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "close-ring",
+        "duel-hilt"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 78,
+      "wins": 34,
+      "draws": 0,
+      "winRate": 0.4358974358974359,
+      "winVariance": 0.24589086127547666
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "ricochet-engine",
+        "shrouding-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 128,
+      "wins": 64,
+      "draws": 0,
+      "winRate": 0.5,
+      "winVariance": 0.25
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "breathing-loop",
+        "light-shoes"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 90,
+      "wins": 43,
+      "draws": 0,
+      "winRate": 0.4777777777777778,
+      "winVariance": 0.24950617283950616
+    },
+    {
+      "ids": [
+        "ballistic-plate",
+        "emergency-core",
+        "retreat-boots"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 72,
+      "wins": 31,
+      "draws": 0,
+      "winRate": 0.4305555555555556,
+      "winVariance": 0.24517746913580246
+    },
+    {
+      "ids": [
+        "charge-coil",
+        "emergency-core",
+        "iron-knuckle"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 126,
+      "wins": 81,
+      "draws": 0,
+      "winRate": 0.6428571428571429,
+      "winVariance": 0.22959183673469385
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "arc-amplifier",
+        "comeback-ember"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 42,
+      "wins": 22,
+      "draws": 0,
+      "winRate": 0.5238095238095238,
+      "winVariance": 0.2494331065759637
+    },
+    {
+      "ids": [
+        "comeback-ember",
+        "impact-pad",
+        "wall-generator"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 102,
+      "wins": 48,
+      "draws": 0,
+      "winRate": 0.47058823529411764,
+      "winVariance": 0.2491349480968858
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "iron-knuckle",
+        "pressure-seal"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 86,
+      "wins": 41,
+      "draws": 0,
+      "winRate": 0.47674418604651164,
+      "winVariance": 0.24945916711736077
+    },
+    {
+      "ids": [
+        "duel-hilt",
+        "impact-pad",
+        "pressure-seal"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 120,
+      "wins": 69,
+      "draws": 0,
+      "winRate": 0.575,
+      "winVariance": 0.244375
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "breathing-loop",
+        "ricochet-engine"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 86,
+      "wins": 42,
+      "draws": 0,
+      "winRate": 0.4883720930232558,
+      "winVariance": 0.24986479177934018
+    },
+    {
+      "ids": [
+        "duel-hilt",
+        "emergency-core",
+        "retreat-boots"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 54,
+      "wins": 28,
+      "draws": 0,
+      "winRate": 0.5185185185185185,
+      "winVariance": 0.2496570644718793
+    },
+    {
+      "ids": [
+        "duel-hilt",
+        "ricochet-engine",
+        "spell-coat"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 82,
+      "wins": 33,
+      "draws": 0,
+      "winRate": 0.4024390243902439,
+      "winVariance": 0.2404818560380726
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "charge-coil",
+        "pressure-seal"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 86,
+      "wins": 47,
+      "draws": 0,
+      "winRate": 0.5465116279069767,
+      "winVariance": 0.24783666846944294
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "breathing-loop",
+        "iron-knuckle"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 86,
+      "wins": 44,
+      "draws": 0,
+      "winRate": 0.5116279069767442,
+      "winVariance": 0.24986479177934018
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "ballistic-plate",
+        "emergency-core"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 34,
+      "wins": 16,
+      "draws": 0,
+      "winRate": 0.47058823529411764,
+      "winVariance": 0.2491349480968858
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "emergency-lining",
+        "ricochet-engine"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 140,
+      "wins": 72,
+      "draws": 0,
+      "winRate": 0.5142857142857142,
+      "winVariance": 0.24979591836734694
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "duel-hilt",
+        "twin-bracer"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 70,
+      "wins": 33,
+      "draws": 0,
+      "winRate": 0.4714285714285714,
+      "winVariance": 0.24918367346938775
+    },
+    {
+      "ids": [
+        "close-ring",
+        "duel-hilt",
+        "ricochet-engine"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 136,
+      "wins": 64,
+      "draws": 0,
+      "winRate": 0.47058823529411764,
+      "winVariance": 0.2491349480968858
+    },
+    {
+      "ids": [
+        "emergency-core",
+        "iron-knuckle",
+        "shrouding-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 86,
+      "wins": 52,
+      "draws": 0,
+      "winRate": 0.6046511627906976,
+      "winVariance": 0.2390481341265549
+    },
+    {
+      "ids": [
+        "duel-hilt",
+        "field-dressing",
+        "pressure-seal"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 98,
+      "wins": 43,
+      "draws": 0,
+      "winRate": 0.4387755102040816,
+      "winVariance": 0.2462515618492295
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "comeback-ember",
+        "twin-bracer"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 126,
+      "wins": 66,
+      "draws": 0,
+      "winRate": 0.5238095238095238,
+      "winVariance": 0.2494331065759637
+    },
+    {
+      "ids": [
+        "charge-coil",
+        "ricochet-engine",
+        "spell-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 166,
+      "wins": 81,
+      "draws": 0,
+      "winRate": 0.4879518072289157,
+      "winVariance": 0.24985484105095077
+    },
+    {
+      "ids": [
+        "pressure-seal",
+        "shrouding-coat",
+        "wall-generator"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 118,
+      "wins": 41,
+      "draws": 0,
+      "winRate": 0.3474576271186441,
+      "winVariance": 0.2267308244757254
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "barrier-crest",
+        "iron-knuckle"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 60,
+      "wins": 38,
+      "draws": 0,
+      "winRate": 0.6333333333333333,
+      "winVariance": 0.23222222222222222
+    },
+    {
+      "ids": [
+        "charge-coil",
+        "comeback-ember",
+        "spell-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 116,
+      "wins": 65,
+      "draws": 0,
+      "winRate": 0.5603448275862069,
+      "winVariance": 0.24635850178359098
+    },
+    {
+      "ids": [
+        "emergency-core",
+        "retreat-boots",
+        "wall-generator"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 52,
+      "wins": 23,
+      "draws": 0,
+      "winRate": 0.4423076923076923,
+      "winVariance": 0.2466715976331361
+    },
+    {
+      "ids": [
+        "ballistic-plate",
+        "emergency-core",
+        "iron-knuckle"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 90,
+      "wins": 43,
+      "draws": 0,
+      "winRate": 0.4777777777777778,
+      "winVariance": 0.24950617283950616
+    },
+    {
+      "ids": [
+        "duel-hilt",
+        "reactor-heart",
+        "twin-bracer"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 164,
+      "wins": 81,
+      "draws": 0,
+      "winRate": 0.49390243902439024,
+      "winVariance": 0.24996281975014872
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "emergency-core",
+        "impact-pad"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 58,
+      "wins": 31,
+      "draws": 0,
+      "winRate": 0.5344827586206896,
+      "winVariance": 0.24881093935790727
+    },
+    {
+      "ids": [
+        "close-ring",
+        "emergency-core",
+        "light-shoes"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 94,
+      "wins": 48,
+      "draws": 0,
+      "winRate": 0.5106382978723404,
+      "winVariance": 0.24988682661837935
+    },
+    {
+      "ids": [
+        "duel-hilt",
+        "light-shoes",
+        "reactor-heart"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 122,
+      "wins": 55,
+      "draws": 0,
+      "winRate": 0.45081967213114754,
+      "winVariance": 0.2475812953507122
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "barrier-crest",
+        "breathing-loop"
+      ],
+      "budget": 11,
+      "legal": true,
+      "games": 46,
+      "wins": 23,
+      "draws": 0,
+      "winRate": 0.5,
+      "winVariance": 0.25
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "barrier-crest",
+        "retreat-boots"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 56,
+      "wins": 33,
+      "draws": 0,
+      "winRate": 0.5892857142857143,
+      "winVariance": 0.2420280612244898
+    },
+    {
+      "ids": [
+        "emergency-core",
+        "iron-knuckle",
+        "light-shoes"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 124,
+      "wins": 55,
+      "draws": 0,
+      "winRate": 0.4435483870967742,
+      "winVariance": 0.24681321540062431
+    },
+    {
+      "ids": [
+        "ballistic-plate",
+        "duel-hilt",
+        "emergency-core"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 48,
+      "wins": 23,
+      "draws": 0,
+      "winRate": 0.4791666666666667,
+      "winVariance": 0.2495659722222222
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "breathing-loop",
+        "pressure-seal"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 46,
+      "wins": 17,
+      "draws": 0,
+      "winRate": 0.3695652173913043,
+      "winVariance": 0.2329867674858223
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "reactor-heart",
+        "spell-coat"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 64,
+      "wins": 26,
+      "draws": 0,
+      "winRate": 0.40625,
+      "winVariance": 0.2412109375
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "reactor-heart",
+        "twin-bracer"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 136,
+      "wins": 72,
+      "draws": 0,
+      "winRate": 0.5294117647058824,
+      "winVariance": 0.2491349480968858
+    },
+    {
+      "ids": [
+        "emergency-core",
+        "iron-knuckle",
+        "spell-coat"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 64,
+      "wins": 31,
+      "draws": 0,
+      "winRate": 0.484375,
+      "winVariance": 0.249755859375
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "breathing-loop",
+        "pressure-seal"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 62,
+      "wins": 39,
+      "draws": 0,
+      "winRate": 0.6290322580645161,
+      "winVariance": 0.2333506763787721
+    },
+    {
+      "ids": [
+        "duel-hilt",
+        "ricochet-engine",
+        "shrouding-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 152,
+      "wins": 66,
+      "draws": 0,
+      "winRate": 0.4342105263157895,
+      "winVariance": 0.24567174515235457
+    },
+    {
+      "ids": [
+        "ballistic-plate",
+        "duel-hilt",
+        "ricochet-engine"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 124,
+      "wins": 56,
+      "draws": 0,
+      "winRate": 0.45161290322580644,
+      "winVariance": 0.2476586888657648
+    },
+    {
+      "ids": [
+        "charge-coil",
+        "duel-hilt",
+        "pressure-seal"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 118,
+      "wins": 57,
+      "draws": 0,
+      "winRate": 0.4830508474576271,
+      "winVariance": 0.24971272622809534
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "iron-knuckle",
+        "reactor-heart"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 144,
+      "wins": 73,
+      "draws": 0,
+      "winRate": 0.5069444444444444,
+      "winVariance": 0.24995177469135801
+    },
+    {
+      "ids": [
+        "emergency-core",
+        "shrouding-coat",
+        "wall-generator"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 50,
+      "wins": 29,
+      "draws": 0,
+      "winRate": 0.58,
+      "winVariance": 0.2436
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "duel-hilt",
+        "light-shoes"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 48,
+      "wins": 22,
+      "draws": 0,
+      "winRate": 0.4583333333333333,
+      "winVariance": 0.24826388888888892
+    },
+    {
+      "ids": [
+        "ballistic-plate",
+        "emergency-core",
+        "light-shoes"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 106,
+      "wins": 51,
+      "draws": 0,
+      "winRate": 0.4811320754716981,
+      "winVariance": 0.24964400142399432
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "breathing-loop",
+        "wall-generator"
+      ],
+      "budget": 11,
+      "legal": true,
+      "games": 18,
+      "wins": 10,
+      "draws": 0,
+      "winRate": 0.5555555555555556,
+      "winVariance": 0.24691358024691357
+    },
+    {
+      "ids": [
+        "emergency-core",
+        "impact-pad",
+        "retreat-boots"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 94,
+      "wins": 53,
+      "draws": 0,
+      "winRate": 0.5638297872340425,
+      "winVariance": 0.24592575826165686
+    },
+    {
+      "ids": [
+        "ballistic-plate",
+        "ricochet-engine",
+        "spell-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 148,
+      "wins": 80,
+      "draws": 0,
+      "winRate": 0.5405405405405406,
+      "winVariance": 0.2483564645726808
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "barrier-crest",
+        "charge-coil"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 64,
+      "wins": 30,
+      "draws": 0,
+      "winRate": 0.46875,
+      "winVariance": 0.2490234375
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "charge-coil",
+        "twin-bracer"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 134,
+      "wins": 73,
+      "draws": 0,
+      "winRate": 0.5447761194029851,
+      "winVariance": 0.24799509913120962
+    },
+    {
+      "ids": [
+        "close-ring",
+        "emergency-core",
+        "wall-generator"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 52,
+      "wins": 29,
+      "draws": 0,
+      "winRate": 0.5576923076923077,
+      "winVariance": 0.2466715976331361
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "iron-knuckle",
+        "wall-generator"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 76,
+      "wins": 45,
+      "draws": 0,
+      "winRate": 0.5921052631578947,
+      "winVariance": 0.24151662049861497
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "barrier-crest",
+        "twin-bracer"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 70,
+      "wins": 35,
+      "draws": 0,
+      "winRate": 0.5,
+      "winVariance": 0.25
+    },
+    {
+      "ids": [
+        "ballistic-plate",
+        "emergency-core",
+        "precision-sight"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 8,
+      "wins": 6,
+      "draws": 0,
+      "winRate": 0.75,
+      "winVariance": 0.1875
+    },
+    {
+      "ids": [
+        "emergency-core",
+        "shrouding-coat",
+        "spell-coat"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 54,
+      "wins": 29,
+      "draws": 0,
+      "winRate": 0.5370370370370371,
+      "winVariance": 0.24862825788751713
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "comeback-ember",
+        "shrouding-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 160,
+      "wins": 90,
+      "draws": 0,
+      "winRate": 0.5625,
+      "winVariance": 0.24609375
+    },
+    {
+      "ids": [
+        "emergency-core",
+        "impact-pad",
+        "iron-knuckle"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 74,
+      "wins": 39,
+      "draws": 0,
+      "winRate": 0.527027027027027,
+      "winVariance": 0.24926953981008035
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "comeback-ember",
+        "spell-coat"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 44,
+      "wins": 25,
+      "draws": 0,
+      "winRate": 0.5681818181818182,
+      "winVariance": 0.2453512396694215
+    },
+    {
+      "ids": [
+        "ballistic-plate",
+        "reactor-heart",
+        "spell-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 138,
+      "wins": 79,
+      "draws": 0,
+      "winRate": 0.572463768115942,
+      "winVariance": 0.24474900231043897
+    },
+    {
+      "ids": [
+        "emergency-core",
+        "light-shoes",
+        "precision-sight"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 14,
+      "wins": 12,
+      "draws": 0,
+      "winRate": 0.8571428571428571,
+      "winVariance": 0.12244897959183677
+    },
+    {
+      "ids": [
+        "emergency-core",
+        "precision-sight",
+        "retreat-boots"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 22,
+      "wins": 13,
+      "draws": 0,
+      "winRate": 0.5909090909090909,
+      "winVariance": 0.24173553719008264
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "breathing-loop",
+        "comeback-ember"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 64,
+      "wins": 34,
+      "draws": 0,
+      "winRate": 0.53125,
+      "winVariance": 0.2490234375
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "breathing-loop",
+        "retreat-boots"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 64,
+      "wins": 40,
+      "draws": 0,
+      "winRate": 0.625,
+      "winVariance": 0.234375
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "barrier-crest",
+        "iron-knuckle"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 38,
+      "wins": 19,
+      "draws": 0,
+      "winRate": 0.5,
+      "winVariance": 0.25
+    },
+    {
+      "ids": [
+        "close-ring",
+        "emergency-core",
+        "retreat-boots"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 84,
+      "wins": 47,
+      "draws": 0,
+      "winRate": 0.5595238095238095,
+      "winVariance": 0.24645691609977324
+    },
+    {
+      "ids": [
+        "emergency-core",
+        "impact-pad",
+        "twin-bracer"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 88,
+      "wins": 45,
+      "draws": 0,
+      "winRate": 0.5113636363636364,
+      "winVariance": 0.24987086776859505
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "barrier-crest",
+        "twin-bracer"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 88,
+      "wins": 49,
+      "draws": 0,
+      "winRate": 0.5568181818181818,
+      "winVariance": 0.24677169421487605
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "pressure-seal",
+        "shrouding-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 126,
+      "wins": 60,
+      "draws": 0,
+      "winRate": 0.47619047619047616,
+      "winVariance": 0.2494331065759637
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "emergency-core",
+        "retreat-boots"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 44,
+      "wins": 21,
+      "draws": 0,
+      "winRate": 0.4772727272727273,
+      "winVariance": 0.24948347107438015
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "duel-hilt",
+        "emergency-core"
+      ],
+      "budget": 11,
+      "legal": true,
+      "games": 26,
+      "wins": 7,
+      "draws": 0,
+      "winRate": 0.2692307692307692,
+      "winVariance": 0.19674556213017752
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "pressure-seal",
+        "wall-generator"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 66,
+      "wins": 36,
+      "draws": 0,
+      "winRate": 0.5454545454545454,
+      "winVariance": 0.24793388429752067
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "charge-coil",
+        "duel-hilt"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 70,
+      "wins": 45,
+      "draws": 0,
+      "winRate": 0.6428571428571429,
+      "winVariance": 0.22959183673469385
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "duel-hilt",
+        "pressure-seal"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 60,
+      "wins": 30,
+      "draws": 0,
+      "winRate": 0.5,
+      "winVariance": 0.25
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "barrier-crest",
+        "duel-hilt"
+      ],
+      "budget": 11,
+      "legal": true,
+      "games": 26,
+      "wins": 14,
+      "draws": 0,
+      "winRate": 0.5384615384615384,
+      "winVariance": 0.2485207100591716
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "iron-knuckle",
+        "retreat-boots"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 124,
+      "wins": 66,
+      "draws": 0,
+      "winRate": 0.532258064516129,
+      "winVariance": 0.24895941727367327
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "charge-coil",
+        "emergency-core"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 30,
+      "wins": 17,
+      "draws": 0,
+      "winRate": 0.5666666666666667,
+      "winVariance": 0.24555555555555555
+    },
+    {
+      "ids": [
+        "comeback-ember",
+        "shrouding-coat",
+        "spell-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 92,
+      "wins": 41,
+      "draws": 0,
+      "winRate": 0.44565217391304346,
+      "winVariance": 0.2470463137996219
+    },
+    {
+      "ids": [
+        "charge-coil",
+        "emergency-core",
+        "spell-coat"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 36,
+      "wins": 19,
+      "draws": 0,
+      "winRate": 0.5277777777777778,
+      "winVariance": 0.2492283950617284
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "field-dressing",
+        "wall-generator"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 42,
+      "wins": 24,
+      "draws": 0,
+      "winRate": 0.5714285714285714,
+      "winVariance": 0.24489795918367346
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "comeback-ember",
+        "wall-generator"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 56,
+      "wins": 29,
+      "draws": 0,
+      "winRate": 0.5178571428571429,
+      "winVariance": 0.24968112244897958
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "arc-amplifier",
+        "barrier-crest"
+      ],
+      "budget": 11,
+      "legal": true,
+      "games": 34,
+      "wins": 14,
+      "draws": 0,
+      "winRate": 0.4117647058823529,
+      "winVariance": 0.2422145328719723
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "arc-amplifier",
+        "pressure-seal"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 68,
+      "wins": 32,
+      "draws": 0,
+      "winRate": 0.47058823529411764,
+      "winVariance": 0.2491349480968858
+    },
+    {
+      "ids": [
+        "emergency-core",
+        "spell-coat",
+        "wall-generator"
+      ],
+      "budget": 11,
+      "legal": true,
+      "games": 24,
+      "wins": 7,
+      "draws": 0,
+      "winRate": 0.2916666666666667,
+      "winVariance": 0.2065972222222222
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "comeback-ember",
+        "wall-generator"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 50,
+      "wins": 26,
+      "draws": 0,
+      "winRate": 0.52,
+      "winVariance": 0.2496
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "close-ring",
+        "emergency-core"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 42,
+      "wins": 15,
+      "draws": 0,
+      "winRate": 0.35714285714285715,
+      "winVariance": 0.22959183673469385
+    },
+    {
+      "ids": [
+        "duel-hilt",
+        "emergency-core",
+        "wall-generator"
+      ],
+      "budget": 11,
+      "legal": true,
+      "games": 28,
+      "wins": 18,
+      "draws": 0,
+      "winRate": 0.6428571428571429,
+      "winVariance": 0.22959183673469385
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "arc-amplifier",
+        "emergency-core"
+      ],
+      "budget": 11,
+      "legal": true,
+      "games": 20,
+      "wins": 8,
+      "draws": 0,
+      "winRate": 0.4,
+      "winVariance": 0.24
+    },
+    {
+      "ids": [
+        "emergency-core",
+        "iron-knuckle",
+        "wall-generator"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 40,
+      "wins": 18,
+      "draws": 0,
+      "winRate": 0.45,
+      "winVariance": 0.24750000000000003
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "emergency-core",
+        "wall-generator"
+      ],
+      "budget": 11,
+      "legal": true,
+      "games": 22,
+      "wins": 10,
+      "draws": 0,
+      "winRate": 0.45454545454545453,
+      "winVariance": 0.24793388429752064
+    },
+    {
+      "ids": [
+        "duel-hilt",
+        "emergency-core",
+        "spell-coat"
+      ],
+      "budget": 11,
+      "legal": true,
+      "games": 30,
+      "wins": 14,
+      "draws": 0,
+      "winRate": 0.4666666666666667,
+      "winVariance": 0.24888888888888888
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "duel-hilt",
+        "field-dressing"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 56,
+      "wins": 31,
+      "draws": 0,
+      "winRate": 0.5535714285714286,
+      "winVariance": 0.2471301020408163
+    },
+    {
+      "ids": [
+        "impact-pad",
+        "pressure-seal",
+        "wall-generator"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 104,
+      "wins": 48,
+      "draws": 0,
+      "winRate": 0.46153846153846156,
+      "winVariance": 0.2485207100591716
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "precision-sight",
+        "pressure-seal"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 20,
+      "wins": 13,
+      "draws": 0,
+      "winRate": 0.65,
+      "winVariance": 0.22749999999999998
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "light-shoes",
+        "precision-sight"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 28,
+      "wins": 12,
+      "draws": 0,
+      "winRate": 0.42857142857142855,
+      "winVariance": 0.24489795918367344
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "breathing-loop",
+        "precision-sight"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 16,
+      "wins": 8,
+      "draws": 0,
+      "winRate": 0.5,
+      "winVariance": 0.25
+    },
+    {
+      "ids": [
+        "charge-coil",
+        "emergency-core",
+        "precision-sight"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 18,
+      "wins": 10,
+      "draws": 0,
+      "winRate": 0.5555555555555556,
+      "winVariance": 0.24691358024691357
+    },
+    {
+      "ids": [
+        "close-ring",
+        "emergency-core",
+        "impact-pad"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 92,
+      "wins": 43,
+      "draws": 0,
+      "winRate": 0.4673913043478261,
+      "winVariance": 0.24893667296786387
+    },
+    {
+      "ids": [
+        "precision-sight",
+        "pressure-seal",
+        "wall-generator"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 14,
+      "wins": 5,
+      "draws": 0,
+      "winRate": 0.35714285714285715,
+      "winVariance": 0.22959183673469385
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "precision-sight",
+        "reactor-heart"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 24,
+      "wins": 12,
+      "draws": 0,
+      "winRate": 0.5,
+      "winVariance": 0.25
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "precision-sight",
+        "pressure-seal"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 18,
+      "wins": 11,
+      "draws": 0,
+      "winRate": 0.6111111111111112,
+      "winVariance": 0.23765432098765432
+    },
+    {
+      "ids": [
+        "ballistic-plate",
+        "emergency-core",
+        "twin-bracer"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 100,
+      "wins": 42,
+      "draws": 0,
+      "winRate": 0.42,
+      "winVariance": 0.2436
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "precision-sight",
+        "reactor-heart"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 34,
+      "wins": 24,
+      "draws": 0,
+      "winRate": 0.7058823529411765,
+      "winVariance": 0.20761245674740483
+    },
+    {
+      "ids": [
+        "close-ring",
+        "emergency-core",
+        "precision-sight"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 6,
+      "wins": 4,
+      "draws": 0,
+      "winRate": 0.6666666666666666,
+      "winVariance": 0.22222222222222224
+    },
+    {
+      "ids": [
+        "precision-sight",
+        "reactor-heart",
+        "spell-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 18,
+      "wins": 12,
+      "draws": 0,
+      "winRate": 0.6666666666666666,
+      "winVariance": 0.22222222222222224
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "barrier-crest",
+        "precision-sight"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 12,
+      "wins": 7,
+      "draws": 0,
+      "winRate": 0.5833333333333334,
+      "winVariance": 0.24305555555555555
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "duel-hilt",
+        "emergency-core"
+      ],
+      "budget": 11,
+      "legal": true,
+      "games": 34,
+      "wins": 14,
+      "draws": 0,
+      "winRate": 0.4117647058823529,
+      "winVariance": 0.2422145328719723
+    },
+    {
+      "ids": [
+        "emergency-core",
+        "precision-sight",
+        "twin-bracer"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 20,
+      "wins": 14,
+      "draws": 0,
+      "winRate": 0.7,
+      "winVariance": 0.21000000000000002
+    },
+    {
+      "ids": [
+        "breathing-loop",
+        "precision-sight",
+        "pressure-seal"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 20,
+      "wins": 10,
+      "draws": 0,
+      "winRate": 0.5,
+      "winVariance": 0.25
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "emergency-core",
+        "twin-bracer"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 54,
+      "wins": 37,
+      "draws": 0,
+      "winRate": 0.6851851851851852,
+      "winVariance": 0.21570644718792864
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "emergency-core",
+        "spell-coat"
+      ],
+      "budget": 11,
+      "legal": true,
+      "games": 24,
+      "wins": 10,
+      "draws": 0,
+      "winRate": 0.4166666666666667,
+      "winVariance": 0.24305555555555552
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "precision-sight",
+        "retreat-boots"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 18,
+      "wins": 12,
+      "draws": 0,
+      "winRate": 0.6666666666666666,
+      "winVariance": 0.22222222222222224
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "close-ring",
+        "precision-sight"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 18,
+      "wins": 13,
+      "draws": 0,
+      "winRate": 0.7222222222222222,
+      "winVariance": 0.2006172839506173
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "charge-coil",
+        "precision-sight"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 26,
+      "wins": 17,
+      "draws": 0,
+      "winRate": 0.6538461538461539,
+      "winVariance": 0.22633136094674555
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "precision-sight",
+        "twin-bracer"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 20,
+      "wins": 12,
+      "draws": 0,
+      "winRate": 0.6,
+      "winVariance": 0.24
+    },
+    {
+      "ids": [
+        "precision-sight",
+        "ricochet-engine",
+        "spell-coat"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 30,
+      "wins": 19,
+      "draws": 0,
+      "winRate": 0.6333333333333333,
+      "winVariance": 0.23222222222222222
+    },
+    {
+      "ids": [
+        "barrier-crest",
+        "precision-sight",
+        "wall-generator"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 14,
+      "wins": 8,
+      "draws": 0,
+      "winRate": 0.5714285714285714,
+      "winVariance": 0.24489795918367346
+    },
+    {
+      "ids": [
+        "emergency-core",
+        "precision-sight",
+        "wall-generator"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 8,
+      "wins": 8,
+      "draws": 0,
+      "winRate": 1,
+      "winVariance": 0
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "emergency-core",
+        "precision-sight"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 6,
+      "wins": 3,
+      "draws": 0,
+      "winRate": 0.5,
+      "winVariance": 0.25
+    },
+    {
+      "ids": [
+        "anchor-boots",
+        "emergency-core",
+        "precision-sight"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 8,
+      "wins": 5,
+      "draws": 0,
+      "winRate": 0.625,
+      "winVariance": 0.234375
+    },
+    {
+      "ids": [
+        "emergency-core",
+        "impact-pad",
+        "precision-sight"
+      ],
+      "budget": 9,
+      "legal": true,
+      "games": 4,
+      "wins": 2,
+      "draws": 0,
+      "winRate": 0.5,
+      "winVariance": 0.25
+    },
+    {
+      "ids": [
+        "emergency-core",
+        "precision-sight",
+        "spell-coat"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 6,
+      "wins": 4,
+      "draws": 0,
+      "winRate": 0.6666666666666666,
+      "winVariance": 0.22222222222222224
+    },
+    {
+      "ids": [
+        "arc-amplifier",
+        "barrier-crest",
+        "precision-sight"
+      ],
+      "budget": 10,
+      "legal": true,
+      "games": 2,
+      "wins": 2,
+      "draws": 0,
+      "winRate": 1,
+      "winVariance": 0
+    }
+  ],
+  "results": [
+    {
+      "id": "doyun",
+      "name": "도윤",
+      "games": 1700,
+      "wins": 1071,
+      "draws": 0,
+      "winRate": 0.63,
+      "winRateCI95": [
+        0.6067798474526702,
+        0.6526339384297732
+      ],
+      "winVariance": 0.2331,
+      "meanSeconds": 19.846803921567506,
+      "meanSurvival": 19.840637254900837,
+      "dps": 6.813319663264205,
+      "damagePerBodyContact": 9.064607768138822,
+      "bodyContactsPerSecond": 0.7518733832573206,
+      "effectiveHits": 8.646470588235294,
+      "basicAttacks": 5.492941176470588,
+      "skillActivations": 4.0188235294117645,
+      "skillDamageShare": 0.5474109606958236,
+      "meanObservedHealing": 0.7739823529411763,
+      "ehpEstimate": 190.04015325986296,
+      "meanAppliedCcSeconds": 0,
+      "meanTravelSpeed": 408.79089419158737,
+      "meanKnockbackInertiaEvents": 4.6905882352941175,
+      "meanWallBounces": 14.167058823529413,
+      "meanWinningHp": 52.30140429505144,
+      "meanWinSeconds": 18.99620292561361
+    },
+    {
+      "id": "jiho",
+      "name": "지호",
+      "games": 1700,
+      "wins": 641,
+      "draws": 0,
+      "winRate": 0.3770588235294118,
+      "winRateCI95": [
+        0.354321542066727,
+        0.40035048847883553
+      ],
+      "winVariance": 0.2348854671280277,
+      "meanSeconds": 47.2117843137233,
+      "meanSurvival": 47.20179411764471,
+      "dps": 2.2487218918840264,
+      "damagePerBodyContact": 13.044412691529342,
+      "bodyContactsPerSecond": 0.17242614780969429,
+      "effectiveHits": 6.418823529411765,
+      "basicAttacks": 5.498235294117647,
+      "skillActivations": 4.568235294117647,
+      "skillDamageShare": 0.08832973019532847,
+      "meanObservedHealing": 110.54891364705865,
+      "ehpEstimate": 157.77841795466102,
+      "meanAppliedCcSeconds": 0.9505882352941176,
+      "meanTravelSpeed": 278.98617635503155,
+      "meanKnockbackInertiaEvents": 3.5823529411764707,
+      "meanWallBounces": 27.421176470588236,
+      "meanWinningHp": 85.28125553822147,
+      "meanWinSeconds": 54.225143005718095
+    },
+    {
+      "id": "su",
+      "name": "수",
+      "games": 1700,
+      "wins": 976,
+      "draws": 0,
+      "winRate": 0.5741176470588235,
+      "winRateCI95": [
+        0.5504705556980047,
+        0.5974305167960581
+      ],
+      "winVariance": 0.24450657439446366,
+      "meanSeconds": 29.753009803919895,
+      "meanSurvival": 29.745911764704193,
+      "dps": 4.446677564669106,
+      "damagePerBodyContact": 29.036079266718303,
+      "bodyContactsPerSecond": 0.153179725142663,
+      "effectiveHits": 3.628823529411765,
+      "basicAttacks": 5.004705882352941,
+      "skillActivations": 4.018235294117647,
+      "skillDamageShare": 1,
+      "meanObservedHealing": 1.0461176470588236,
+      "ehpEstimate": 151.8320518698288,
+      "meanAppliedCcSeconds": 0,
+      "meanTravelSpeed": 348.314129766161,
+      "meanKnockbackInertiaEvents": 0.5523529411764706,
+      "meanWallBounces": 21.639411764705883,
+      "meanWinningHp": 60.912322131147505,
+      "meanWinSeconds": 29.365232240435507
+    },
+    {
+      "id": "chanik",
+      "name": "찬익",
+      "games": 1700,
+      "wins": 476,
+      "draws": 0,
+      "winRate": 0.28,
+      "winRateCI95": [
+        0.259170281125549,
+        0.3018217735349313
+      ],
+      "winVariance": 0.2016,
+      "meanSeconds": 31.728254901958945,
+      "meanSurvival": 31.71629411764524,
+      "dps": 3.678655277877728,
+      "damagePerBodyContact": 19.849883053221287,
+      "bodyContactsPerSecond": 0.1853936647891244,
+      "effectiveHits": 10.64235294117647,
+      "basicAttacks": 4.930588235294118,
+      "skillActivations": 2.4258823529411764,
+      "skillDamageShare": 0.48680144637648826,
+      "meanObservedHealing": 1.2635529411764705,
+      "ehpEstimate": 174.01977749168768,
+      "meanAppliedCcSeconds": 0,
+      "meanTravelSpeed": 382.0846100413061,
+      "meanKnockbackInertiaEvents": 1.3347058823529412,
+      "meanWallBounces": 25.194117647058825,
+      "meanWinningHp": 42.26171974789911,
+      "meanWinSeconds": 31.88672969187492
+    },
+    {
+      "id": "chanhwi",
+      "name": "찬휘",
+      "games": 1700,
+      "wins": 1145,
+      "draws": 0,
+      "winRate": 0.6735294117647059,
+      "winRateCI95": [
+        0.6508687450202613,
+        0.6954075755015525
+      ],
+      "winVariance": 0.21988754325259513,
+      "meanSeconds": 37.856127450978356,
+      "meanSurvival": 37.85097058823327,
+      "dps": 3.9449553456393383,
+      "damagePerBodyContact": 18.485455439056356,
+      "bodyContactsPerSecond": 0.2134376847901287,
+      "effectiveHits": 5.2823529411764705,
+      "basicAttacks": 4.617058823529412,
+      "skillActivations": 1.6194117647058823,
+      "skillDamageShare": 0.3900775937788851,
+      "meanObservedHealing": 1.2715823529411763,
+      "ehpEstimate": 219.7490923882811,
+      "meanAppliedCcSeconds": 2.2716960784314235,
+      "meanTravelSpeed": 127.6114708368859,
+      "meanKnockbackInertiaEvents": 0.1864705882352941,
+      "meanWallBounces": 9.064705882352941,
+      "meanWinningHp": 28.254017467248943,
+      "meanWinSeconds": 37.694701601162464
+    },
+    {
+      "id": "dongjun",
+      "name": "동준",
+      "games": 1700,
+      "wins": 563,
+      "draws": 0,
+      "winRate": 0.3311764705882353,
+      "winRateCI95": [
+        0.3092064720271914,
+        0.35390775173633215
+      ],
+      "winVariance": 0.22149861591695502,
+      "meanSeconds": 44.80607843137043,
+      "meanSurvival": 44.79541176470369,
+      "dps": 2.4562560962055517,
+      "damagePerBodyContact": 16.110724670627754,
+      "bodyContactsPerSecond": 0.15249723579884192,
+      "effectiveHits": 5.93,
+      "basicAttacks": 6.275294117647059,
+      "skillActivations": 5.396470588235294,
+      "skillDamageShare": 0.06379531064596385,
+      "meanObservedHealing": 61.04610000000003,
+      "ehpEstimate": 161.10072950220479,
+      "meanAppliedCcSeconds": 0,
+      "meanTravelSpeed": 338.2178082496378,
+      "meanKnockbackInertiaEvents": 2.387058823529412,
+      "meanWallBounces": 31.43294117647059,
+      "meanWinningHp": 60.289438721136804,
+      "meanWinSeconds": 47.50920663114067
+    },
+    {
+      "id": "seyeon",
+      "name": "세연",
+      "games": 1700,
+      "wins": 1213,
+      "draws": 0,
+      "winRate": 0.7135294117647059,
+      "winRateCI95": [
+        0.6915747816183341,
+        0.7345211653288469
+      ],
+      "winVariance": 0.20440519031141868,
+      "meanSeconds": 34.46910784313529,
+      "meanSurvival": 34.46433333333133,
+      "dps": 4.086423941415235,
+      "damagePerBodyContact": 12.571091915161691,
+      "bodyContactsPerSecond": 0.3251101877986012,
+      "effectiveHits": 15.132352941176471,
+      "basicAttacks": 7.528823529411765,
+      "skillActivations": 3.288235294117647,
+      "skillDamageShare": 0.3346607100147815,
+      "meanObservedHealing": 1.1483588235294118,
+      "ehpEstimate": 146.63855757577215,
+      "meanAppliedCcSeconds": 18.837303921568697,
+      "meanTravelSpeed": 319.9692947040138,
+      "meanKnockbackInertiaEvents": 0.8252941176470588,
+      "meanWallBounces": 37.36176470588235,
+      "meanWinningHp": 58.49880065952189,
+      "meanWinSeconds": 35.157433360811446
+    },
+    {
+      "id": "eunsu",
+      "name": "은수",
+      "games": 1700,
+      "wins": 714,
+      "draws": 0,
+      "winRate": 0.42,
+      "winRateCI95": [
+        0.3967438621153055,
+        0.44361688503395996
+      ],
+      "winVariance": 0.2436,
+      "meanSeconds": 35.76834313725294,
+      "meanSurvival": 35.7586764705862,
+      "dps": 3.231817740027167,
+      "damagePerBodyContact": 10.913834388537163,
+      "bodyContactsPerSecond": 0.29620125103329137,
+      "effectiveHits": 10.424117647058823,
+      "basicAttacks": 4.234705882352941,
+      "skillActivations": 3.8688235294117646,
+      "skillDamageShare": 0,
+      "meanObservedHealing": 1.4668294117647056,
+      "ehpEstimate": 140.10197086674177,
+      "meanAppliedCcSeconds": 0.8467941176470474,
+      "meanTravelSpeed": 291.6575236589765,
+      "meanKnockbackInertiaEvents": 1.0011764705882353,
+      "meanWallBounces": 22.705882352941178,
+      "meanWinningHp": 44.78502408963581,
+      "meanWinSeconds": 40.30863678804623
+    },
+    {
+      "id": "myeongseok",
+      "name": "명석",
+      "games": 1700,
+      "wins": 959,
+      "draws": 0,
+      "winRate": 0.5641176470588235,
+      "winRateCI95": [
+        0.5404269748023833,
+        0.5875191910853377
+      ],
+      "winVariance": 0.24588892733564013,
+      "meanSeconds": 28.424470588233675,
+      "meanSurvival": 28.417215686272897,
+      "dps": 4.6220965903449605,
+      "damagePerBodyContact": 30.768301777104327,
+      "bodyContactsPerSecond": 0.15026102652494025,
+      "effectiveHits": 7.426470588235294,
+      "basicAttacks": 3.821764705882353,
+      "skillActivations": 5.536470588235294,
+      "skillDamageShare": 0.6896844167970859,
+      "meanObservedHealing": 0.9607529411764707,
+      "ehpEstimate": 161.75404448659106,
+      "meanAppliedCcSeconds": 0,
+      "meanTravelSpeed": 323.8674539823718,
+      "meanKnockbackInertiaEvents": 1.2152941176470589,
+      "meanWallBounces": 19.118823529411763,
+      "meanWinningHp": 57.53983315954123,
+      "meanWinSeconds": 26.006308654847352
+    },
+    {
+      "id": "juju",
+      "name": "주주",
+      "games": 1700,
+      "wins": 1322,
+      "draws": 0,
+      "winRate": 0.7776470588235294,
+      "winRateCI95": [
+        0.7572662703422824,
+        0.7967758424926193
+      ],
+      "winVariance": 0.17291211072664364,
+      "meanSeconds": 46.13629411764461,
+      "meanSurvival": 46.13295098038971,
+      "dps": 3.2449927975552466,
+      "damagePerBodyContact": 23.143612039647206,
+      "bodyContactsPerSecond": 0.14022132536376322,
+      "effectiveHits": 9.02,
+      "basicAttacks": 5.6505882352941175,
+      "skillActivations": 4.584705882352941,
+      "skillDamageShare": 0.5340256451136125,
+      "meanObservedHealing": 1.7492647058823534,
+      "ehpEstimate": 187.68912767217108,
+      "meanAppliedCcSeconds": 12.983852941176508,
+      "meanTravelSpeed": 273.4711132388221,
+      "meanKnockbackInertiaEvents": 0.7023529411764706,
+      "meanWallBounces": 27.237058823529413,
+      "meanWinningHp": 44.73684871406961,
+      "meanWinSeconds": 44.22515128592806
+    },
+    {
+      "id": "mongshil",
+      "name": "몽실",
+      "games": 1700,
+      "wins": 867,
+      "draws": 0,
+      "winRate": 0.51,
+      "winRateCI95": [
+        0.48624051032155213,
+        0.5337143962847897
+      ],
+      "winVariance": 0.2499,
+      "meanSeconds": 31.19341176470411,
+      "meanSurvival": 31.185245098037413,
+      "dps": 4.341303216365696,
+      "damagePerBodyContact": 31.588103732162477,
+      "bodyContactsPerSecond": 0.13747074329709885,
+      "effectiveHits": 13.045882352941176,
+      "basicAttacks": 4.673529411764706,
+      "skillActivations": 5.168823529411765,
+      "skillDamageShare": 0.5940340317990949,
+      "meanObservedHealing": 1.1833,
+      "ehpEstimate": 154.6294925569767,
+      "meanAppliedCcSeconds": 0,
+      "meanTravelSpeed": 320.96412638509196,
+      "meanKnockbackInertiaEvents": 0.7817647058823529,
+      "meanWallBounces": 20.77470588235294,
+      "meanWinningHp": 46.22990772779707,
+      "meanWinSeconds": 31.72937331795276
+    },
+    {
+      "id": "jiwoo",
+      "name": "지우",
+      "games": 1700,
+      "wins": 1014,
+      "draws": 0,
+      "winRate": 0.5964705882352941,
+      "winRateCI95": [
+        0.5729564808921915,
+        0.6195496769572234
+      ],
+      "winVariance": 0.24069342560553633,
+      "meanSeconds": 44.613421568625256,
+      "meanSurvival": 44.6073039215663,
+      "dps": 3.015255403884802,
+      "damagePerBodyContact": 22.367513967136126,
+      "bodyContactsPerSecond": 0.134823607757903,
+      "effectiveHits": 10.867647058823529,
+      "basicAttacks": 6.629411764705883,
+      "skillActivations": 3.3476470588235294,
+      "skillDamageShare": 0.39176669869196457,
+      "meanObservedHealing": 1.6537882352941178,
+      "ehpEstimate": 229.69145658700015,
+      "meanAppliedCcSeconds": 1.2840882352941154,
+      "meanTravelSpeed": 343.44354071512834,
+      "meanKnockbackInertiaEvents": 0.7717647058823529,
+      "meanWallBounces": 29.84294117647059,
+      "meanWinningHp": 53.56862919132153,
+      "meanWinSeconds": 41.1483070348435
+    },
+    {
+      "id": "junseok",
+      "name": "준석",
+      "games": 1700,
+      "wins": 603,
+      "draws": 0,
+      "winRate": 0.3547058823529412,
+      "winRateCI95": [
+        0.3323139259246906,
+        0.3777530192655196
+      ],
+      "winVariance": 0.22888961937716265,
+      "meanSeconds": 22.662901960783074,
+      "meanSurvival": 22.652147058822237,
+      "dps": 5.262150959329167,
+      "damagePerBodyContact": 25.826055949044555,
+      "bodyContactsPerSecond": 0.20385030376293242,
+      "effectiveHits": 8.49705882352941,
+      "basicAttacks": 4.365294117647059,
+      "skillActivations": 3.2905882352941176,
+      "skillDamageShare": 0.6110961343285514,
+      "meanObservedHealing": 1.1560823529411766,
+      "ehpEstimate": 130.76744615931713,
+      "meanAppliedCcSeconds": 0,
+      "meanTravelSpeed": 392.8598541339832,
+      "meanKnockbackInertiaEvents": 1.3741176470588234,
+      "meanWallBounces": 18.708823529411763,
+      "meanWinningHp": 32.83719734660035,
+      "meanWinSeconds": 24.270176893309838
+    },
+    {
+      "id": "gaeun",
+      "name": "가은",
+      "games": 1700,
+      "wins": 698,
+      "draws": 0,
+      "winRate": 0.41058823529411764,
+      "winRateCI95": [
+        0.3874299665755869,
+        0.4341496920030039
+      ],
+      "winVariance": 0.24200553633217992,
+      "meanSeconds": 24.950156862743643,
+      "meanSurvival": 24.940333333331907,
+      "dps": 4.763029882322524,
+      "damagePerBodyContact": 20.985268785706868,
+      "bodyContactsPerSecond": 0.227059562548118,
+      "effectiveHits": 8.140588235294118,
+      "basicAttacks": 5.236470588235294,
+      "skillActivations": 3.69,
+      "skillDamageShare": 0.4896712812078898,
+      "meanObservedHealing": 1.0197117647058822,
+      "ehpEstimate": 160.74508366202713,
+      "meanAppliedCcSeconds": 0,
+      "meanTravelSpeed": 307.78607897827936,
+      "meanKnockbackInertiaEvents": 0.9594117647058824,
+      "meanWallBounces": 12.935294117647059,
+      "meanWinningHp": 39.40853868194844,
+      "meanWinSeconds": 26.05159980897658
+    },
+    {
+      "id": "yunji",
+      "name": "윤지",
+      "games": 1700,
+      "wins": 755,
+      "draws": 0,
+      "winRate": 0.4441176470588235,
+      "winRateCI95": [
+        0.4206503745827546,
+        0.4678369120288646
+      ],
+      "winVariance": 0.24687716262975778,
+      "meanSeconds": 44.70366666666441,
+      "meanSurvival": 44.694970588232884,
+      "dps": 2.785928416627804,
+      "damagePerBodyContact": 17.98352722330755,
+      "bodyContactsPerSecond": 0.15494571372355534,
+      "effectiveHits": 7.344117647058823,
+      "basicAttacks": 6.2,
+      "skillActivations": 3.3758823529411766,
+      "skillDamageShare": 0.3800761898496679,
+      "meanObservedHealing": 1.516964705882353,
+      "ehpEstimate": 245.98404024539946,
+      "meanAppliedCcSeconds": 0,
+      "meanTravelSpeed": 334.37523029388825,
+      "meanKnockbackInertiaEvents": 0.88,
+      "meanWallBounces": 30.97764705882353,
+      "meanWinningHp": 56.851881854304565,
+      "meanWinSeconds": 38.56675496688544
+    },
+    {
+      "id": "seunghwan",
+      "name": "승환",
+      "games": 1700,
+      "wins": 1338,
+      "draws": 0,
+      "winRate": 0.7870588235294118,
+      "winRateCI95": [
+        0.7669617859236504,
+        0.8058614154819264
+      ],
+      "winVariance": 0.16759723183391,
+      "meanSeconds": 35.57965686274307,
+      "meanSurvival": 35.576117647056854,
+      "dps": 4.152594953329212,
+      "damagePerBodyContact": 38.15455506607934,
+      "bodyContactsPerSecond": 0.10884697930204937,
+      "effectiveHits": 20.038823529411765,
+      "basicAttacks": 4.806470588235294,
+      "skillActivations": 3.018235294117647,
+      "skillDamageShare": 0.6054268033885813,
+      "meanObservedHealing": 1.1026941176470588,
+      "ehpEstimate": 165.31058828827008,
+      "meanAppliedCcSeconds": 8.550923529411858,
+      "meanTravelSpeed": 219.70432162257984,
+      "meanKnockbackInertiaEvents": 1.0976470588235294,
+      "meanWallBounces": 16.45,
+      "meanWinningHp": 59.97863976083709,
+      "meanWinSeconds": 35.136858495264555
+    },
+    {
+      "id": "hyeonkun",
+      "name": "현쿤",
+      "games": 1700,
+      "wins": 745,
+      "draws": 0,
+      "winRate": 0.43823529411764706,
+      "winRateCI95": [
+        0.41481430011491527,
+        0.46193480614003235
+      ],
+      "winVariance": 0.24618512110726642,
+      "meanSeconds": 29.498578431370863,
+      "meanSurvival": 29.489215686272836,
+      "dps": 4.439722642666648,
+      "damagePerBodyContact": 35.94468214401031,
+      "bodyContactsPerSecond": 0.1235546394494568,
+      "effectiveHits": 11.000588235294117,
+      "basicAttacks": 12.281176470588235,
+      "skillActivations": 3.409411764705882,
+      "skillDamageShare": 0,
+      "meanObservedHealing": 1.1303882352941177,
+      "ehpEstimate": 136.56351804344501,
+      "meanAppliedCcSeconds": 0,
+      "meanTravelSpeed": 304.10996248535105,
+      "meanKnockbackInertiaEvents": 0.741764705882353,
+      "meanWallBounces": 18.554117647058824,
+      "meanWinningHp": 48.61132187919464,
+      "meanWinSeconds": 32.005503355702906
+    },
+    {
+      "id": "yoji",
+      "name": "요지",
+      "games": 1700,
+      "wins": 200,
+      "draws": 0,
+      "winRate": 0.11764705882352941,
+      "winRateCI95": [
+        0.103186216453739,
+        0.1338320603626035
+      ],
+      "winVariance": 0.10380622837370242,
+      "meanSeconds": 38.81193137254683,
+      "meanSurvival": 38.79743137254688,
+      "dps": 2.3120817355286998,
+      "damagePerBodyContact": 16.322684356944155,
+      "bodyContactsPerSecond": 0.14170131537918443,
+      "effectiveHits": 7.882941176470588,
+      "basicAttacks": 5.198235294117647,
+      "skillActivations": 0,
+      "skillDamageShare": 0.3868528388729421,
+      "meanObservedHealing": 1.4916705882352947,
+      "ehpEstimate": 156.2360381381713,
+      "meanAppliedCcSeconds": 1.6925392156862746,
+      "meanTravelSpeed": 277.2782947408732,
+      "meanKnockbackInertiaEvents": 1.1458823529411766,
+      "meanWallBounces": 22.860588235294117,
+      "meanWinningHp": 31.644900000000018,
+      "meanWinSeconds": 40.51074999999793
+    }
+  ]
+}
