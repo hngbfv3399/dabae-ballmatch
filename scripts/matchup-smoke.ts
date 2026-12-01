@@ -472,6 +472,7 @@ Object.assign(vortex.attacker, { x: 320, y: 300 });
 Object.assign(vortex.target, { x: 460, y: 300, vx: 4, vy: 0 });
 vortex.arena['triggerSkill'](vortex.attacker);
 vortex.attacker.onUpdate?.(vortex.attacker, 0.3, vortex.dispatch);
+assert.ok(vortex.target.vx < -1.5, 'The vortex pulls an escaping target back toward the center');
 assert.equal(vortex.target.isStunned, false);
 assert.notEqual(vortex.target.vy, 0, 'The vortex curves velocity instead of refreshing stun');
 assert.equal(vortex.dispatch.dealDamage(vortex.target, vortex.attacker, 20, { kind: 'projectile' }), true);
