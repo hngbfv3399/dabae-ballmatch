@@ -6,6 +6,15 @@ export interface MatchResultSummary {
   mvp: CharacterState | null;
 }
 
+export function getRemainingTeamHp(characters: readonly CharacterState[]) {
+  const totals = { 1: 0, 2: 0 };
+  for (const fighter of characters) {
+    if (fighter.isDead || fighter.id === "dummy" || summonOwnerId(fighter)) continue;
+    if (fighter.teamId === 1 || fighter.teamId === 2) totals[fighter.teamId] += fighter.hp;
+  }
+  return totals;
+}
+
 /**
  * Computes match-wide results independently from rendering and the game loop.
  * Clones and practice dummies never appear in rankings or persistent results.

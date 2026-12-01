@@ -11,7 +11,7 @@ import { formatCombatNumber } from "../formatCombatNumber";
 import { DUEL_FRAME_RATE, encodeDuelFrame } from "./duelPlayback";
 import type { DuelFrame, FloatingText, Particle } from "./duelPlayback";
 import { checkWallCollision, resolveCollision, limitMinSpeed, recoverFlightSpeed } from "./physics";
-import { finalizeMatchResults } from "./matchResults";
+import { finalizeMatchResults, getRemainingTeamHp } from "./matchResults";
 import { getCharacterStatusEffects } from "./statusEffects";
 import {
   advanceBattleItems, applyEquipmentShield, clearEquipmentOnDeath, equipStartingItems, getBasicAttackStats,
@@ -357,6 +357,8 @@ export class GameLounge {
   }
 
   private finishTeamObjective(winningTeam: 1 | 2) {
+    // 목표 판정과 경기 제한시간이 같은 틱에 끝나면 마지막 틱의 HP로 승패를 결정한다.
+    if (this.roundTimer === 0) return;
     this.isGameOver = true;
     this.gameOverTimer = 2;
     this.winnerCharacter =
@@ -1048,8 +1050,7 @@ export class GameLounge {
     const survivors = this.characters.filter(isLivingPlayer).sort((a, b) => b.hp - a.hp);
     let message: string;
     if (isTeamGame) {
-      const redHp = survivors.reduce((total, char) => total + (char.teamId === 1 ? char.hp : 0), 0);
-      const blueHp = survivors.reduce((total, char) => total + (char.teamId === 2 ? char.hp : 0), 0);
+      const { 1: redHp, 2: blueHp } = getRemainingTeamHp(this.characters);
       const winningTeam = redHp > blueHp ? 1 : 2;
       this.winnerCharacter = redHp === blueHp ? null : survivors.find((char) => char.teamId === winningTeam) ?? null;
       const result = this.winnerCharacter ? (winningTeam === 1 ? "레드팀 승리" : "블루팀 승리") : "무승부";

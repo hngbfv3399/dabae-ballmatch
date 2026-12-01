@@ -132,11 +132,15 @@ assert.deepEqual(timedFighters.slice(0, 2).map((char) => char.battleItems?.equip
 assert.equal(timedArena['isGameOver'], false);
 assert.equal(timedArena['roundTimer'], 5);
 timedFighters[0].hp = 40;
-timedFighters[1].hp = 80;
+timedFighters[0].maxHp = 50;
+timedFighters[0].totalDamageDealt = 1000;
+timedFighters[1].hp = 80.4;
+timedFighters[1].maxHp = 200;
 timedArena['update'](5);
 assert.equal(timedArena['roundTimer'], 0);
 assert.equal(timedArena['isRunning'], false);
-assert.equal(timedArena['winnerCharacter'], timedFighters[1]);
+assert.equal(timedArena['winnerCharacter'], timedFighters[1], 'Higher absolute HP wins even with a lower HP ratio and MVP score');
+assert.equal(timedFighters[0].isMvp, true);
 assert.deepEqual(timedFighters.slice(0, 2).map(({ rank }) => rank), [2, 1]);
 
 timedArena.init([fighter('first', 0), fighter('second', 1)]);
@@ -147,7 +151,8 @@ assert.equal(timedArena['winnerCharacter'], null, 'Equal highest remaining HP is
 
 const red = Object.assign(fighter('red', 0), { teamId: 1 });
 const blue = Object.assign(fighter('blue', 1), { teamId: 2 });
-const teamArena = new GameLounge(size, () => {}, () => {}, () => {});
+let lastTeamResultWasTimed = false;
+const teamArena = new GameLounge(size, () => {}, (_winner, _characters, timed) => { lastTeamResultWasTimed = timed; }, () => {});
 teamArena.init([red, blue]);
 assert.ok(teamArena['characters'].every((char) => isLegalLoadout(char.battleItems!.equipment)));
 assert.equal(red.battleItems, undefined, 'Starting gear does not mutate pre-match fighters');
@@ -208,6 +213,27 @@ freeze(teamArena['characters']);
 teamArena['update'](90);
 const tiedTeamResult = teamArena['winnerCharacter'];
 assert.equal(tiedTeamResult, null, 'Equal team HP totals are a draw');
+
+for (const mode of ['control', 'relic'] as const) {
+  teamArena.init([{ ...red, hp: 30 }, { ...blue, hp: 70 }], 1, mode, { startingEquipment: false });
+  teamArena['update'](3);
+  const [redPlayer, bluePlayer] = teamArena['characters'];
+  freeze(teamArena['characters']);
+  if (mode === 'control') {
+    Object.assign(redPlayer, teamArena['controlPoint']);
+    Object.assign(bluePlayer, { x: 50, y: 50 });
+    teamArena['controlScores'].red = teamArena.getTeamObjectiveState().scoreToWin - 5;
+  } else {
+    redPlayer.relicGems = teamArena.getTeamObjectiveState().relicGoal;
+    teamArena['relicWinningTeam'] = 1;
+    teamArena['relicWinCountdown'] = 0.5;
+  }
+  lastTeamResultWasTimed = false;
+  teamArena['roundTimer'] = 0.5;
+  teamArena['update'](1);
+  assert.equal(teamArena['winnerCharacter'], bluePlayer, `${mode} uses HP if the goal and time limit end on the same tick`);
+  assert.equal(lastTeamResultWasTimed, true);
+}
 
 teamArena.init([red, blue], 1, 'control');
 teamArena['update'](3);

@@ -25,6 +25,7 @@ import { formatCombatNumber } from "./formatCombatNumber";
 import { getBasicAttackStats, getDefense, supportsEquipment } from "./maingame/battleItems";
 import { describeEquipment, EQUIPMENT_CATEGORIES, EQUIPMENT_ITEMS, ITEM_GRADES } from "./maingame/equipmentCatalog";
 import { CHARACTER_EQUIPMENT_FIT } from "./maingame/equipmentFit";
+import { getRemainingTeamHp } from "./maingame/matchResults";
 import { getBaseCharacterStats, SKILL_TRIGGER_LABELS } from "./characters/characterStats";
 import { rosterId, summonOwnerId } from "./characters/targeting";
 import { getCharacterStatusEffects } from "./maingame/statusEffects";
@@ -1253,7 +1254,19 @@ function showWinner(winner: CharacterState | null, allChars: CharacterState[], e
       `;
     }
   } else if (winnerTitle) {
-    winnerTitle.textContent = winner ? "VICTORY!" : "무승부";
+    winnerTitle.textContent = winner ? (endedByTimeLimit ? `${winner.name} 우승` : "VICTORY!") : "무승부";
+  }
+
+  let timeLimitSummary = "";
+  if (endedByTimeLimit) {
+    if (currentMode === "team") {
+      const { 1: redHp, 2: blueHp } = getRemainingTeamHp(allChars);
+      timeLimitSummary = `90초 종료 · 남은 체력 레드 ${formatCombatNumber(redHp)} HP / 블루 ${formatCombatNumber(blueHp)} HP`;
+    } else {
+      timeLimitSummary = winner
+        ? `90초 종료 · 우승자 남은 체력 ${formatCombatNumber(winner.hp)} HP`
+        : "90초 종료 · 남은 체력 판정";
+    }
   }
 
   // Build MVP card HTML
@@ -1278,7 +1291,7 @@ function showWinner(winner: CharacterState | null, allChars: CharacterState[], e
 
   let html = `
     ${modeWinnerBanner}
-    ${endedByTimeLimit ? '<div class="win-desc">90초 종료 · 남은 체력 판정</div>' : ""}
+    ${timeLimitSummary ? `<div class="win-desc">${timeLimitSummary}</div>` : ""}
     <!-- MVP Spotlight Section -->
     <div class="mvp-spotlight-card" style="width: 100%; border: 1px solid ${mvp.color}40; box-shadow: 0 0 15px ${mvp.color}20;">
       <div class="mvp-badge" style="background: ${mvp.color}; color: #000; box-shadow: 0 0 10px ${mvp.color}80;">🎖️ MATCH MVP</div>
@@ -1335,7 +1348,7 @@ function showWinner(winner: CharacterState | null, allChars: CharacterState[], e
             const objective = char.objectiveContribution || 0;
             const hpStatus = char.isDead
               ? '<span style="color: #ff3366;">탈락</span>'
-              : `<span style="color: #39ff14;">${formatHp(char.hp)} HP</span>`;
+              : `<span style="color: #39ff14;">${endedByTimeLimit ? formatCombatNumber(char.hp) : formatHp(char.hp)} HP</span>`;
 
             return `
             <div class="standing-item ${isWinner ? "winner-item" : ""}">
