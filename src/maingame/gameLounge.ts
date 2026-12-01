@@ -5,6 +5,7 @@ import type {
 } from "../characters/character.interface";
 import { DEFAULT_BASIC_DAMAGE_KIND, getDamageTakenPercent } from "../characters/damageMatchups";
 import type { DamageEvent } from "../characters/damageMatchups";
+import { isEnemy, rosterId, summonOwnerId } from "../characters/targeting";
 import { formatCombatNumber } from "../formatCombatNumber";
 import { DUEL_FRAME_RATE, encodeDuelFrame } from "./duelPlayback";
 import type { DuelFrame, FloatingText, Particle } from "./duelPlayback";
@@ -23,6 +24,11 @@ import type { TeamGameType } from "../maps";
 const ROUND_DURATION_SECONDS = 90;
 const ROUND_WARNING_SECONDS = 10;
 
+export type BattleObservation =
+  | { type: "attack" | "skill" | "wall" | "knockback"; fighter: CharacterState }
+  | { type: "contact"; first: CharacterState; second: CharacterState }
+  | { type: "damage"; source: CharacterState; target: CharacterState; attempted: number; applied: number; fromSkill: boolean };
+
 interface RelicGem {
   x: number;
   y: number;
@@ -34,7 +40,7 @@ interface ItemSupply {
 }
 
 function isLivingPlayer(fighter: CharacterState) {
-  return !fighter.isDead && !fighter.id.includes("eunsu_clone") && fighter.id !== "dummy";
+  return !fighter.isDead && !summonOwnerId(fighter) && fighter.id !== "dummy";
 }
 
 function createArenaTimers(canvas: HTMLCanvasElement) {
@@ -136,6 +142,7 @@ export class GameLounge {
     playerCount: number,
   ) => void;
   private onLogMessage?: (msg: string, type: string) => void;
+  private readonly observe?: (event: BattleObservation) => void;
 
   constructor(
     canvas: Pick<HTMLCanvasElement, "width" | "height"> | HTMLCanvasElement,
@@ -152,6 +159,7 @@ export class GameLounge {
       playerCount: number,
     ) => void,
     onLogMessage?: (msg: string, type: string) => void,
+    observe?: (event: BattleObservation) => void,
   ) {
     this.canvas = canvas;
     this.headless = !("getContext" in canvas);
@@ -171,6 +179,7 @@ export class GameLounge {
     this.onCountdown = onCountdown;
     this.onCharacterDeath = onCharacterDeath;
     this.onLogMessage = onLogMessage;
+    this.observe = observe;
   }
 
   private log(...fields: unknown[]) {
@@ -262,9 +271,10 @@ export class GameLounge {
       applyStun: (source, target, duration, isReflected = false) => {
         if (!isReflected && target.onReceiveCrowdControl?.(target, source, 'stun', duration, this.getBehaviorContext())) return false;
         if (target.isCcImmune) return false;
+        const previous = target.isStunned ? target.stunTimeLeft : 0;
         target.isStunned = true;
         target.stunTimeLeft = Math.max(target.stunTimeLeft ?? 0, duration);
-        source.totalCcDuration = (source.totalCcDuration ?? 0) + duration;
+        source.totalCcDuration = (source.totalCcDuration ?? 0) + Math.max(0, duration - previous);
         target.vx = 0;
         target.vy = 0;
         target.onCrowdControlApplied?.(target);
@@ -279,20 +289,23 @@ export class GameLounge {
       ) => {
         if (!isReflected && target.onReceiveCrowdControl?.(target, source, 'confusion', duration, this.getBehaviorContext())) return false;
         if (target.isCcImmune) return false;
+        const previous = target.isConfused ? target.confusedTimeLeft ?? 0 : 0;
         target.isConfused = true;
         target.confusedTimeLeft = duration;
         target.confusionRerollTimer = 0;
         target.confusionRerollInterval = rerollInterval;
-        source.totalCcDuration = (source.totalCcDuration ?? 0) + duration;
+        source.totalCcDuration = (source.totalCcDuration ?? 0) + Math.max(0, duration - previous);
         target.onCrowdControlApplied?.(target);
         return true;
       },
       applyCharm: (source, target, duration, isReflected = false) => {
         if (!isReflected && target.onReceiveCrowdControl?.(target, source, 'charm', duration, this.getBehaviorContext())) return false;
         if (target.isCcImmune) return false;
+        const previous = target.isCharmed ? target.charmTimeLeft ?? 0 : 0;
         target.isCharmed = true;
+        target.charmedById = source.id;
         target.charmTimeLeft = Math.max(target.charmTimeLeft ?? 0, duration);
-        source.totalCcDuration = (source.totalCcDuration ?? 0) + duration;
+        source.totalCcDuration = (source.totalCcDuration ?? 0) + Math.max(0, duration - previous);
         target.onCrowdControlApplied?.(target);
         return true;
       },
@@ -331,6 +344,7 @@ export class GameLounge {
     const isAboveThreshold = speed >= threshold;
     if (isAboveThreshold && !char.wasAboveKnockbackThreshold) {
       char.knockbackInertiaLeft = this.knockbackInertiaDuration;
+      this.observe?.({ type: "knockback", fighter: char });
       this.floatingTexts.push({ x: char.x, y: char.y - 48, text: '💨 충격 관성', color: '#b7fbff', life: 0.55 });
     }
     char.wasAboveKnockbackThreshold = isAboveThreshold;
@@ -395,7 +409,7 @@ export class GameLounge {
     this.gameOverTimer = 2;
     this.winnerCharacter =
       this.characters.find(
-        (char) => char.teamId === winningTeam && !char.id.includes("clone"),
+        (char) => char.teamId === winningTeam && !summonOwnerId(char),
       ) || null;
   }
 
@@ -437,7 +451,7 @@ export class GameLounge {
   private updateTeamObjective(dt: number) {
     if ((this.teamGameType !== "control" && this.teamGameType !== "relic") || this.isGameOver) return;
     const players = this.characters.filter(
-      (char) => !char.isDead && !char.id.includes("clone"),
+      (char) => !char.isDead && !summonOwnerId(char),
     );
     if (this.teamGameType === "control") {
       const { x: centerX, y: centerY } = this.controlPoint;
@@ -660,6 +674,12 @@ export class GameLounge {
     }
   }
 
+  public stepHeadless(dt: number) {
+    if (!this.headless || !Number.isFinite(dt) || dt <= 0) throw new Error("Headless steps require a positive finite duration");
+    if (this.isRunning && !this.isGameOver) this.update(dt);
+    return { ended: this.isGameOver, remaining: this.roundTimer, winnerId: this.winnerCharacter?.id ?? null };
+  }
+
   public renderDuelFrame(frame: DuelFrame, configs: Map<string, CharacterConfig>) {
     this.characters = frame.characters;
     this.particles = frame.particles;
@@ -669,7 +689,7 @@ export class GameLounge {
     this.roundTimer = frame.roundTimer;
     this.isGameOver = frame.isGameOver;
     for (const char of this.characters) {
-      const config = configs.get(char.id);
+      const config = summonOwnerId(char) ? undefined : configs.get(rosterId(char));
       char.onPreRender = config?.onPreRender;
       char.onRenderBackground = config?.onRenderBackground;
       char.onRenderExtra = config?.onRenderExtra;
@@ -775,11 +795,11 @@ export class GameLounge {
     const aliveCharacters = this.characters.filter((c) => !c.isDead);
     // 분신(eunsu_clone)은 플레이어가 아니므로 승리 조건 판정에서 제외
     const aliveRealPlayers = aliveCharacters.filter(
-      (c) => !c.id.includes("eunsu_clone"),
+      (c) => !summonOwnerId(c),
     );
 
     const isTeamGame = this.characters.some(
-      (p) => p.teamId !== undefined && !p.id.includes("clone"),
+      (p) => p.teamId !== undefined && !summonOwnerId(p),
     );
 
     // 승리 조건 검사 (데스 애니메이션을 위해 2초 지연 적용)
@@ -868,7 +888,10 @@ export class GameLounge {
 
       if (char.isCharmed && (char.charmTimeLeft ?? 0) > 0) {
         char.charmTimeLeft = Math.max(0, (char.charmTimeLeft ?? 0) - dt);
-        if (char.charmTimeLeft <= 0) char.isCharmed = false;
+        if (char.charmTimeLeft <= 0) {
+          char.isCharmed = false;
+          char.charmedById = undefined;
+        }
       }
 
       // 2-C. 기절 지속 시간 차감 및 속도 복원 (신규 캐릭터 포함 공통 엔진화)
@@ -929,6 +952,7 @@ export class GameLounge {
       // 게임 종료 연출 중에는 공격 및 게이지 획득 중단
       if (this.isGameOver) return;
       if (hitWall) {
+        this.observe?.({ type: "wall", fighter: char });
         char.onWallCollision?.(char, context);
         const wallCharge = equipmentBonus(char, "wallCharge");
         if (!char.skillActive && wallCharge > 0) char.skillGauge = Math.min(100, char.skillGauge + wallCharge);
@@ -959,49 +983,14 @@ export class GameLounge {
         }
       }
 
-      // 세연 스킬 게이지 충전 상태 1초 주기 콘솔 로그 출력
-      if (char.id === "seyeon") {
-        const now = Date.now();
-        if (char.lastGaugeLogTime === undefined) {
-          char.lastGaugeLogTime = 0;
-        }
-        if (now - char.lastGaugeLogTime >= 1000) {
-          char.lastGaugeLogTime = now;
-          const isCharging = !char.skillActive && !char.isStunned;
-          this.log(
-            `⏱️ [충전 로그] ${char.name} | 게이지: ${char.skillGauge.toFixed(1)}/100 | 충전여부: ${isCharging ? "🟢 충전중" : "🔴 정지"} (skillActive: ${char.skillActive}, isStunned: ${char.isStunned})`,
-          );
-        }
-      }
-
       // 기본 공격 사거리 내 적 감지 및 자동 공격 (기절 중에는 공격 불가)
       if (char.baseAttackCooldown <= 0 && !char.isStunned && !char.isConfused && !char.airborneHeight && char.canBasicAttack?.(char) !== false) {
         let closestEnemy: CharacterState | null = null;
         let minDist = Infinity;
 
         aliveCharacters.forEach((enemy) => {
-          if (enemy.id === char.id || enemy.isDead || enemy.airborneHeight) return;
-          if (enemy.isTargetable && !enemy.isTargetable(enemy)) return; // hook-based targetable check (e.g. Su invisibility)
-          if (char.isCharmed && enemy.id === "seyeon") return; // 매혹 중에는 세연 공격 타겟 제외
-
-          // 팀전 아군은 공격 대상에서 제외한다.
-          if (
-            char.teamId !== undefined &&
-            enemy.teamId !== undefined &&
-            char.teamId === enemy.teamId
-          ) {
-            return;
-          }
-
-          // 은수 본체와 분신 관계 간의 아군 판정 (상호 타격 타겟 제외)
-          if (
-            (char.id === "eunsu" && enemy.id.includes("eunsu_clone")) ||
-            (char.id.includes("eunsu_clone") && enemy.id === "eunsu") ||
-            (char.id.includes("eunsu_clone") &&
-              enemy.id.includes("eunsu_clone"))
-          ) {
-            return;
-          }
+          if (!isEnemy(char, enemy) || enemy.airborneHeight || enemy.isTargetable?.(enemy) === false) return;
+          if (char.isCharmed && char.charmedById === enemy.id) return;
 
           const dist = Math.hypot(enemy.x - char.x, enemy.y - char.y);
           if (dist < minDist) {
@@ -1029,6 +1018,7 @@ export class GameLounge {
         if (c1.airborneHeight || c2.airborneHeight) continue;
         const collided = resolveCollision(c1, c2, 1, !this.headless);
         if (collided) {
+          this.observe?.({ type: "contact", first: c1, second: c2 });
           const midX = (c1.x + c2.x) / 2;
           const midY = (c1.y + c2.y) / 2;
           this.createExplosion(midX, midY, "#ffffff", 5);
@@ -1123,7 +1113,7 @@ export class GameLounge {
     this.stop();
 
     const realChars = this.characters.filter(
-      (c) => !c.id.includes("eunsu_clone") && c.id !== "dummy",
+      (c) => !summonOwnerId(c) && c.id !== "dummy",
     );
 
     // 결과 계산은 렌더링·루프와 분리된 순수 모듈에서 수행한다.
@@ -1167,6 +1157,7 @@ export class GameLounge {
    * 기본 공격 수행
    */
   private performBasicAttack(attacker: CharacterState, target: CharacterState) {
+    this.observe?.({ type: "attack", fighter: attacker });
     attacker.baseAttackCooldown = 1.2 * (1 - equipmentBonus(attacker, "attackRate"));
     if (consumeBattleItem(attacker, "coolant", this.onBattleItemUsed)) {
       attacker.baseAttackCooldown -= CONSUMABLE_ITEMS.coolant.amount;
@@ -1218,27 +1209,12 @@ export class GameLounge {
     attacker: CharacterState,
     target: CharacterState,
     amount: number,
-    { kind, text: customText, fromSkill = false }: DamageEvent = { kind: DEFAULT_BASIC_DAMAGE_KIND },
+    event: DamageEvent = { kind: DEFAULT_BASIC_DAMAGE_KIND },
   ) {
-    if (target.isDead) return false;
+    if (this.isGameOver || target.isDead || !Number.isFinite(amount) || amount <= 0) return false;
+    const { kind, text: customText, fromSkill = false } = event;
 
-    // 팀전 아군 피해 면역 (팀 킬 방지)
-    if (
-      attacker.teamId !== undefined &&
-      target.teamId !== undefined &&
-      attacker.teamId === target.teamId
-    ) {
-      return false;
-    }
-
-    // 은수 본체와 분신 간 상호 피해 무시 (분신 시스템 아군 판정이므로 엔진 레벨 유지)
-    if (
-      (attacker.id === "eunsu" && target.id.includes("eunsu_clone")) ||
-      (attacker.id.includes("eunsu_clone") && target.id === "eunsu") ||
-      (attacker.id.includes("eunsu_clone") && target.id.includes("eunsu_clone"))
-    ) {
-      return false;
-    }
+    if (attacker !== target && !isEnemy(attacker, target)) return false;
 
     let finalDamage = amount;
 
@@ -1268,6 +1244,7 @@ export class GameLounge {
       finalDamage *= itemDamageMultiplier(attacker, target, kind, fromSkill);
     }
 
+    const attemptedDamage = finalDamage;
     // Apply the defender's matchup once, before shields and damage reactions.
     const matchupPercent = attacker === target ? 100 : getDamageTakenPercent(target.damageTakenPercent, kind);
     if (matchupPercent !== 100) finalDamage = Math.round(finalDamage * matchupPercent) / 100;
@@ -1283,16 +1260,21 @@ export class GameLounge {
         attacker,
         finalDamage,
         context,
+        event,
       );
       finalDamage = result.finalDamage;
       if (result.blocked) {
+        this.observe?.({ type: "damage", source: attacker, target, attempted: attemptedDamage, applied: 0, fromSkill });
         return false;
       }
     }
 
     if (itemDamage && finalDamage > 0 && consumeBattleItem(target, "ward", this.onBattleItemUsed)) {
       finalDamage = Math.max(0, finalDamage - CONSUMABLE_ITEMS.ward.amount);
-      if (finalDamage === 0) return false;
+      if (finalDamage === 0) {
+        this.observe?.({ type: "damage", source: attacker, target, attempted: attemptedDamage, applied: 0, fromSkill });
+        return false;
+      }
     }
     if (oiled && finalDamage > 0) consumeBattleItem(attacker, "oil", this.onBattleItemUsed);
     if (hasSkillRune && finalDamage > 0) consumeBattleItem(attacker, "rune", this.onBattleItemUsed);
@@ -1303,12 +1285,10 @@ export class GameLounge {
 
     // 가한 피해량/받은 피해량 누적 (즉사 대미지 등으로 인한 전적 인플레이션 방지를 위해 대상의 남은 체력 한도로 제한)
     const statDamage = Math.min(finalDamage, Math.max(0, target.hp));
+    this.observe?.({ type: "damage", source: attacker, target, attempted: attemptedDamage, applied: statDamage, fromSkill });
 
-    let dmgAttacker = attacker;
-    if (attacker && attacker.id.includes("eunsu_clone")) {
-      const mainEunsu = this.characters.find((c) => c.id === "eunsu");
-      if (mainEunsu) dmgAttacker = mainEunsu;
-    }
+    const ownerId = summonOwnerId(attacker);
+    const dmgAttacker = ownerId ? this.characters.find((char) => char.id === ownerId) ?? attacker : attacker;
     if (dmgAttacker && dmgAttacker.totalDamageDealt !== undefined) {
       dmgAttacker.totalDamageDealt += statDamage;
     }
@@ -1362,7 +1342,7 @@ export class GameLounge {
       if (
         this.isObjectiveTeamMode() &&
         target.teamId !== undefined &&
-        !target.id.includes("clone")
+        !summonOwnerId(target)
       ) {
         (
           target as CharacterState & { respawnTimeLeft?: number }
@@ -1372,21 +1352,17 @@ export class GameLounge {
 
       this.eliminationCount++;
       const totalRealCount = this.characters.filter(
-        (c) => !c.id.includes("eunsu_clone") && c.id !== "dummy",
+        (c) => !summonOwnerId(c) && c.id !== "dummy",
       ).length;
 
       // 실물 캐릭터인 경우 탈락 순서 및 처치 기록 누적
-      if (!target.id.includes("eunsu_clone") && target.id !== "dummy") {
+      if (!summonOwnerId(target) && target.id !== "dummy") {
         if (!this.eliminationOrder.includes(target.id)) {
           this.eliminationOrder.push(target.id);
         }
 
         if (attacker && attacker.id !== target.id) {
-          let killAttacker = attacker;
-          if (attacker.id.includes("eunsu_clone")) {
-            const mainEunsu = this.characters.find((c) => c.id === "eunsu");
-            if (mainEunsu) killAttacker = mainEunsu;
-          }
+          const killAttacker = dmgAttacker;
           killAttacker.kills += 1;
           const knockoutCharge = equipmentBonus(killAttacker, "knockoutCharge");
           if (!killAttacker.isDead && knockoutCharge > 0) {
@@ -1429,6 +1405,8 @@ export class GameLounge {
    * 고유 스킬 발동
    */
   private triggerSkill(char: CharacterState) {
+    if (this.isGameOver || char.isDead || char.skillActive) return;
+    this.observe?.({ type: "skill", fighter: char });
     char.skillGauge = 0;
     char.skillActive = true;
     this.log(

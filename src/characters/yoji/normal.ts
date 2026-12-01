@@ -1,7 +1,7 @@
 import type { DamageSource } from '../damageMatchups';
 import { limitMinSpeed } from '../../maingame/physics';
-import type { CharacterBehaviorContext, CharacterConfig, CharacterState } from '../character.interface';
-import { isEnemy } from '../targeting';
+import type { CharacterBehaviorContext, PlayableCharacterConfig, CharacterState } from '../character.interface';
+import { isEnemy, rosterId } from '../targeting';
 
 // #region TYPES
 interface GossipHold {
@@ -77,8 +77,8 @@ const SPEECH_SECONDS = 1.25;
 
 // #region HELPERS
 function gossipDamage(target: CharacterState) {
-  if (target.id === SKILL_CONSTANTS.IMMUNE_TARGET) return 0;
-  const matchupId = target.id.startsWith('eunsu_clone_') ? 'eunsu' : target.id;
+  const matchupId = rosterId(target);
+  if (matchupId === SKILL_CONSTANTS.IMMUNE_TARGET) return 0;
   const purity = YOJI_PURITY[matchupId] ?? SKILL_CONSTANTS.BASE_PURITY;
   return SKILL_CONSTANTS.BASE_TICK_DAMAGE * (SKILL_CONSTANTS.BASE_PURITY + purity) / 100;
 }
@@ -119,9 +119,15 @@ function sendAway(char: CharacterState, target: CharacterState, ctx: CharacterBe
 }
 // #endregion HELPERS
 
-export const yojiConfig: CharacterConfig = {
+export const yojiConfig: PlayableCharacterConfig = {
   // #region CONFIG
   id: 'yoji',
+  profile: {
+    archetype: '특수', secondary: '제어', trigger: 'gauge-contact',
+    movement: '벽 반사 · 적 접촉으로 포획 시도',
+    strength: '순수도 비례 내상과 연속 포획 판정',
+    weakness: '접촉 실패와 세연의 내상 면역',
+  },
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '요지',

@@ -1,7 +1,15 @@
 import type { CharacterState } from './character.interface';
 
+export function summonOwnerId(fighter: CharacterState) {
+  return fighter.ownerId ?? (fighter.id.startsWith('eunsu_clone_') ? 'eunsu' : undefined);
+}
+
+export function rosterId(fighter: CharacterState) {
+  return fighter.characterId ?? (fighter.id.startsWith('eunsu_clone_') ? 'eunsu' : fighter.id);
+}
+
 export function isEnemy(source: CharacterState, target: CharacterState): boolean {
-  return source.id !== target.id && !target.isDead &&
+  return !target.isDead && (summonOwnerId(source) ?? source.id) !== (summonOwnerId(target) ?? target.id) &&
     (source.teamId === undefined || target.teamId !== source.teamId);
 }
 

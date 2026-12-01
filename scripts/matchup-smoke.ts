@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { availableCharacters, createCharacterState } from '../src/characterManager.ts';
 import type { CharacterConfig } from '../src/characters/character.interface.ts';
+import { CHARACTER_STAT_LIMITS, getBaseCharacterStats, SKILL_TRIGGER_LABELS } from '../src/characters/characterStats.ts';
+import { summonOwnerId } from '../src/characters/targeting.ts';
 import { DAMAGE_SOURCE_LABELS, getDamageTakenPercent, MATCHUP_DAMAGE_LABELS } from '../src/characters/damageMatchups.ts';
 import type { MatchupDamageKind } from '../src/characters/damageMatchups.ts';
 import { formatCombatNumber } from '../src/formatCombatNumber.ts';
@@ -58,6 +60,13 @@ for (const [index, defender] of availableCharacters.entries()) {
   assert.ok(defender.damageSources.every(({ label, kind }) => label && DAMAGE_SOURCE_LABELS[kind]), defender.name);
   const state = createCharacterState(defender, index, availableCharacters.length, arenaSize.width, arenaSize.height);
   assert.equal(state.damageSources, undefined);
+  assert.equal(state.profile, undefined);
+  assert.ok(defender.profile.strength && defender.profile.weakness && defender.profile.movement);
+  assert.ok(SKILL_TRIGGER_LABELS[defender.profile.trigger]);
+  for (const [stat, value] of Object.entries(getBaseCharacterStats(defender))) {
+    const [min, max] = CHARACTER_STAT_LIMITS[stat as keyof typeof CHARACTER_STAT_LIMITS];
+    assert.ok(Number.isFinite(value) && value >= min && value <= max, `${defender.id} ${stat}`);
+  }
   assert.equal(state.defense, 0, `${defender.name} base defense`);
   const percentages = kinds.map((kind) => defender.damageTakenPercent?.[kind]);
   assert.ok(percentages.every((percent) => typeof percent === 'number' && percent >= 85 && percent <= 115), defender.name);
@@ -88,6 +97,40 @@ assert.equal(reflection.target.reflectedDamage, 19);
 const fixed = makeDuel(config('su'), config('gaeun'));
 fixed.dispatch.dealDamage(fixed.attacker, fixed.target, 20, { kind: 'fixedHp' });
 assert.equal(fixed.target.hp, fixed.target.maxHp - 20);
+
+const mirrorReflection = makeDuel({ ...config('jiwoo'), id: 'mirror-left' }, { ...config('jiwoo'), id: 'mirror-right' });
+mirrorReflection.attacker.skillActive = mirrorReflection.target.skillActive = true;
+assert.equal(mirrorReflection.dispatch.dealDamage(mirrorReflection.attacker, mirrorReflection.target, 20, { kind: 'melee' }), false);
+assert.equal(mirrorReflection.attacker.hp, mirrorReflection.attacker.maxHp);
+assert.equal(mirrorReflection.target.hp, mirrorReflection.target.maxHp);
+
+const cloneArena = new GameLounge(arenaSize, () => {}, () => {}, () => {});
+const mirrorOwners = ['left', 'right'].map((id, index) => {
+  const fighter = createCharacterState(config('eunsu'), index, 2, arenaSize.width, arenaSize.height, id);
+  fighter.teamId = index + 1;
+  return fighter;
+});
+cloneArena.init(mirrorOwners, 1, 'deathmatch', { startingEquipment: false });
+const [leftOwner, rightOwner] = cloneArena['characters'];
+const savedCloneRandom = Math.random;
+try {
+  Math.random = () => 0.5;
+  cloneArena['triggerSkill'](leftOwner);
+  cloneArena['triggerSkill'](rightOwner);
+} finally {
+  Math.random = savedCloneRandom;
+}
+const [, , leftClone, rightClone] = cloneArena['characters'];
+assert.notEqual(leftClone.id, rightClone.id);
+assert.equal(summonOwnerId(leftClone), leftOwner.id);
+assert.equal(leftClone.teamId, leftOwner.teamId);
+const cloneCombat = cloneArena['getBehaviorContext']();
+assert.equal(cloneCombat.dealDamage(leftClone, leftOwner, 10, { kind: 'melee' }), false);
+assert.equal(cloneCombat.dealDamage(leftClone, rightOwner, 10, { kind: 'melee' }), true);
+assert.ok(leftOwner.totalDamageDealt! > 0);
+cloneCombat.dealDamage(rightOwner, leftOwner, 1000, { kind: 'melee' });
+assert.equal(leftClone.isDead, true);
+assert.equal(rightClone.isDead, false);
 
 const gossip = makeDuel(config('yoji'), config('jiho'));
 gossip.dispatch.dealDamage(gossip.attacker, gossip.target, 18, { kind: 'gossip' });
@@ -255,7 +298,9 @@ assert.equal(markedOpponent.hp, markedOpponent.maxHp, 'Marks deal damage at deto
 assert.equal(swordswoman.getMovementMultiplier?.(swordswoman, swordswoman), 1.15);
 
 for (let bounce = 0; bounce < 5; bounce++) bounceYunjiOffWall();
-assert.equal(swordswoman.getMovementMultiplier?.(swordswoman, swordswoman), 1.4, 'Wall charge is uncapped');
+assert.equal(swordswoman.getMovementMultiplier?.(swordswoman, swordswoman), 1.4);
+for (let bounce = 0; bounce < 30; bounce++) swordswoman.onWallCollision?.(swordswoman, yunji.dispatch);
+assert.equal(swordswoman.getMovementMultiplier?.(swordswoman, swordswoman), 2, 'Wall charge stops at 20 stacks');
 yunjiArena['performBasicAttack'](swordswoman, markedOpponent);
 assert.equal(markedOpponent.maxHp - markedOpponent.hp, 14, 'Wall charge is stored in marks');
 
@@ -267,6 +312,40 @@ assert.equal(swordswoman.getMovementMultiplier?.(swordswoman, swordswoman), 1);
 const hpAfterDetonation = markedOpponent.hp;
 yunjiArena['performBasicAttack'](swordswoman, markedOpponent);
 assert.equal(hpAfterDetonation - markedOpponent.hp, 14);
+
+const blockade = makeDuel(config('junseok'), config('jiho'));
+const originalSpeed = blockade.target.speed;
+Object.assign(blockade.target, { x: 745, y: 300, vx: 10, vy: 0 });
+blockade.arena['triggerSkill'](blockade.attacker);
+// At x = 765 the right wall reflects the remaining 280px of travel.
+blockade.target.x = 485;
+blockade.attacker.onUpdate?.(blockade.attacker, 0.5, blockade.dispatch);
+assert.ok(blockade.target.hp < blockade.target.maxHp, 'Blockade follows a target that reflects off the wall');
+assert.equal(blockade.target.speed, originalSpeed);
+assert.equal(blockade.attacker.getMovementMultiplier?.(blockade.attacker, blockade.target), 0.65);
+blockade.dispatch.dealDamage(blockade.target, blockade.attacker, 1000, { kind: 'melee' });
+assert.equal(blockade.attacker.getMovementMultiplier?.(blockade.attacker, blockade.target), 1);
+
+const bug = makeDuel(config('jiho'), config('junseok'));
+const savedBugRandom = Math.random;
+try {
+  Math.random = () => 0.1;
+  bug.attacker.onBasicAttack?.(bug.attacker, bug.target, bug.dispatch, false);
+  assert.equal(bug.attacker.getMovementMultiplier?.(bug.attacker, bug.target), 1);
+  bug.attacker.onBasicAttack?.(bug.attacker, bug.target, bug.dispatch, true);
+} finally {
+  Math.random = savedBugRandom;
+}
+assert.equal(bug.target.speed, config('junseok').speed);
+assert.equal(bug.attacker.getMovementMultiplier?.(bug.attacker, bug.target), 0.7);
+bug.attacker.onUpdate?.(bug.attacker, 3, bug.dispatch);
+assert.equal(bug.attacker.getMovementMultiplier?.(bug.attacker, bug.target), 1);
+
+const barrage = makeDuel(config('chanik'), config('jiho'));
+barrage.arena['triggerSkill'](barrage.attacker);
+assert.equal(barrage.attacker.getMovementMultiplier?.(barrage.attacker, barrage.target), 0.8);
+barrage.attacker.teamId = barrage.target.teamId = 1;
+assert.equal(barrage.attacker.getMovementMultiplier?.(barrage.attacker, barrage.target), 1);
 
 const mixedMarks = makeDuel(config('yunji'), { ...config('jiho'), maxHp: 1000 });
 const mixedYunji = mixedMarks.attacker;
@@ -283,6 +362,7 @@ const allies = makeDuel(config('yoji'), config('su'));
 allies.attacker.teamId = allies.target.teamId = 1;
 assert.equal(allies.dispatch.dealDamage(allies.attacker, allies.target, 20, { kind: 'melee' }), false);
 assert.equal(allies.target.hp, allies.target.maxHp);
+assert.equal(allies.dispatch.dealDamage(allies.attacker, allies.attacker, 10, { kind: 'self' }), true);
 
 const playback = restoreDuelReferences(JSON.parse(encodeDuelFrame({
   characters: [self.attacker, self.target], particles: [], floatingTexts: [], initialAngles: [],

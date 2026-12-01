@@ -35,7 +35,7 @@ export function checkWallCollision(
   debug = PHYSICS_DEBUG_LOGGING,
 ): boolean {
   let collided = false;
-  const beforeCollision = getVelocityDebug(char);
+  const beforeCollision = debug ? getVelocityDebug(char) : undefined;
 
   // 좌우 벽 충돌
   if (char.x - char.radius < 0) {
@@ -63,7 +63,7 @@ export function checkWallCollision(
   if (collided) {
     const deflection = (Math.random() - 0.5) * 2 * PHYSICS_TUNING.WALL_DEFLECTION_RADIANS;
     rotateVelocity(char, deflection);
-    if (debug) {
+    if (beforeCollision) {
       const afterCollision = getVelocityDebug(char);
       console.log(`🧱 [벽 반사] ${char.name} | 속도 ${beforeCollision.speed} → ${afterCollision.speed} | 각도 ${beforeCollision.angle}° → ${afterCollision.angle}°`);
     }
@@ -92,8 +92,8 @@ export function resolveCollision(
   if (distance >= minDistance) {
     return false; // 충돌하지 않음
   }
-  const c1Before = getVelocityDebug(c1);
-  const c2Before = getVelocityDebug(c2);
+  const c1Before = debug ? getVelocityDebug(c1) : undefined;
+  const c2Before = debug ? getVelocityDebug(c2) : undefined;
   const c1VelocityBefore = { vx: c1.vx, vy: c1.vy };
   const c2VelocityBefore = { vx: c2.vx, vy: c2.vy };
   const c1HasInertia = (c1.knockbackInertiaLeft ?? 0) > 0;
@@ -151,7 +151,7 @@ export function resolveCollision(
     if (!c1HasInertia) limitMinSpeed(c1);
     if (!c2HasInertia) limitMinSpeed(c2);
 
-    if (debug) {
+    if (c1Before && c2Before) {
       const c1After = getVelocityDebug(c1);
       const c2After = getVelocityDebug(c2);
       console.log(`💥 [캐릭터 충돌] ${c1.name} | 속도 ${c1Before.speed} → ${c1After.speed}, 각도 ${c1Before.angle}° → ${c1After.angle}° | ${c2.name} | 속도 ${c2Before.speed} → ${c2After.speed}, 각도 ${c2Before.angle}° → ${c2After.angle}°`);

@@ -81,7 +81,7 @@ See [전체 캐릭터 상성표](MATCHUPS.md) for offensive damage types and eac
   - `CONFIG`: Config description.
   - `SKILL_TRIGGER`: Dance triggers, speed increase, immunity set.
   - `UPDATE`: Love ticks, pull enemies inside radius, reset charmed.
-  - `DAMAGE`: Immunity from charmed targets, 50% damage amplification.
+  - `DAMAGE`: Block damage from targets charmed by this caster. Incoming damage rises 50% if Seyeon herself is charmed.
   - `RENDER`: Gradient pink aura, heart head decorations.
 
 ## 7. Chanik (chanik)
@@ -93,7 +93,7 @@ See [전체 캐릭터 상성표](MATCHUPS.md) for offensive damage types and eac
   - `CONFIG`: Config description.
   - `SKILL_TRIGGER`: Queue active strike alert.
   - `UPDATE`: Enemy slow ticks, spawn falling shells, knockback damage.
-  - `DEATH`: Clean up slow debuff on target speed values.
+  - `DEATH`: Clear the caster’s salvo and projectiles. The alert slows enemies through a movement hook.
   - `RENDER`: Warning overlays, siren borders, missile lines.
 
 ## 8. Eunsu (eunsu)
@@ -151,8 +151,8 @@ See [전체 캐릭터 상성표](MATCHUPS.md) for offensive damage types and eac
   - `SKILL_TRIGGER`: Store the return point and become a phantom.
   - `UPDATE`: Return, damage, confuse, teleport a recent attacker, and expire fracture marks.
   - `BASIC_ATTACK`: Detonate a reality-fracture mark.
-  - `DAMAGE`: Passive reality rewrite, active invulnerability, and one-time-per-attacker damage reflection.
-  - `RENDER`: Phantom transparency and untargetability.
+  - `DAMAGE`: Active damage and crowd-control reflection. Reflected damage cannot be reflected again.
+  - `RENDER`: Phantom transparency and return effects.
 
 ## 13. Junseok (junseok)
 - **File**: `src/characters/junseok/normal.ts`
@@ -163,7 +163,7 @@ See [전체 캐릭터 상성표](MATCHUPS.md) for offensive damage types and eac
   - `HELPERS`: Enemy filtering and nearest-target selection.
   - `CONFIG`: Character stats and skill copy.
   - `SKILL_TRIGGER`: Predict target path and queue two or three block points.
-  - `UPDATE`: Resolve delayed blast, knockback, and slow restoration.
+  - `UPDATE`: Resolve wall-aware delayed blasts, knockback, and caster-owned slow timers.
   - `BASIC_ATTACK`: Build operation data from basic hits.
   - `COLLISION`: Reserved no-op hook.
   - `DAMAGE`: Standard incoming damage hook.
@@ -187,7 +187,7 @@ See [전체 캐릭터 상성표](MATCHUPS.md) for offensive damage types and eac
 - **Region Map**:
   - `CONSTANTS`: Immunity duration, contact interval, and speed per wall bounce.
   - `UPDATE`: Detonate accumulated damage, expire immunity, and calculate the movement bonus.
-  - `COLLISION`: Stack speed and charge on wall bounces and record current charge × attack power on enemy contact.
+  - `COLLISION`: Stack speed and charge up to 20 on wall bounces and record current charge × attack power on enemy contact.
   - `DAMAGE`: Block incoming damage while the skill is active.
   - `RENDER`: Draw the crescent ring and each target's mark count and stored damage.
 

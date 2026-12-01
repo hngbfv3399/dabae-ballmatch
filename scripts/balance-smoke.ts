@@ -1,10 +1,77 @@
-import { availableCharacters } from "../src/characterManager.ts";
-import { runBaselineBalanceTest } from "../src/balance/simulator.ts";
+import assert from "node:assert/strict";
+import { readFileSync, writeFileSync } from "node:fs";
+import { parseArgs } from "node:util";
+import { availableCharacters } from "../src/characterManager";
+import { getBaseCharacterStats } from "../src/characters/characterStats";
+import { BALANCE_ARENAS, runBalanceSimulation } from "../src/balance/simulator";
 
-const report = runBaselineBalanceTest(availableCharacters, { seed: 20260713, roundsPerPair: 25 });
-if (report.results.some((result) => result.games !== (availableCharacters.length - 1) * report.roundsPerPair)) {
-  throw new Error("Every character must play every configured opponent.");
+const { values } = parseArgs({
+  options: {
+    rounds: { type: "string" }, seed: { type: "string" }, output: { type: "string" },
+    scenario: { type: "string" }, arena: { type: "string" }, "no-gear": { type: "boolean" }, smoke: { type: "boolean" },
+    fighters: { type: "string" }, drops: { type: "boolean" }, roster: { type: "boolean" }, hz: { type: "string" },
+    compare: { type: "string" }, matrix: { type: "string" },
+  },
+});
+if (values.roster) {
+  const roster = availableCharacters.map(({ id, name, role, skillName, profile, ...config }) => ({
+    id, name, role, skillName, profile, ...getBaseCharacterStats({ id, name, role, skillName, ...config }),
+  }));
+  const json = JSON.stringify(roster, null, 2) + "\n";
+  if (values.output) writeFileSync(values.output, json);
+  else process.stdout.write(json);
+  process.exit(0);
 }
-const repeated = runBaselineBalanceTest(availableCharacters, { seed: report.seed, roundsPerPair: report.roundsPerPair });
-if (JSON.stringify(report) !== JSON.stringify(repeated)) throw new Error("Balance reports must be deterministic for a seed.");
-console.table(report.results.map((result) => ({ ...result, winRate: `${(result.winRate * 100).toFixed(1)}%` })));
+const scenario = values.scenario ?? "duel";
+assert.ok(scenario === "duel" || scenario === "mirror" || scenario === "teams");
+const arena = values.arena ? BALANCE_ARENAS[values.arena as keyof typeof BALANCE_ARENAS] : undefined;
+assert.ok(!values.arena || arena, "Use --arena standard, large, or team");
+const options = {
+  roundsPerPair: Number(values.rounds ?? (values.smoke ? "2" : "100")),
+  seed: Number(values.seed ?? "20261201"),
+  scenario, arena, stepHz: Number(values.hz ?? "60"), startingEquipment: !values["no-gear"], consumableDrops: values.drops ?? false,
+} as const;
+const requestedIds = values.fighters?.split(",");
+const roster = requestedIds ? availableCharacters.filter(({ id }) => requestedIds.includes(id)) : availableCharacters;
+assert.ok(!requestedIds || roster.length === requestedIds.length, "Use distinct roster IDs in --fighters");
+const report = runBalanceSimulation(roster, options);
+if (values.smoke) {
+  assert.deepEqual(report, runBalanceSimulation(availableCharacters, options), "Seed and inputs must reproduce the full report");
+  const expected = availableCharacters.length * (availableCharacters.length - 1) / 2 * options.roundsPerPair;
+  assert.equal(report.games, expected);
+  assert.equal(report.results.length, availableCharacters.length);
+  assert.ok(report.pairs.every((pair) => pair.leftWins + pair.rightWins + pair.draws === options.roundsPerPair));
+}
+if (values.output) writeFileSync(values.output, JSON.stringify(report, null, 2) + "\n");
+if (values.matrix) {
+  assert.equal(scenario, "duel", "A matchup matrix requires the duel scenario");
+  const wins = new Map<string, number>();
+  for (const pair of report.pairs) {
+    wins.set(`${pair.left}:${pair.right}`, pair.leftWins);
+    wins.set(`${pair.right}:${pair.left}`, pair.rightWins);
+  }
+  const percentage = new Intl.NumberFormat("ko-KR", { style: "percent", maximumFractionDigits: 2 });
+  const rows = [
+    ["캐릭터", ...roster.map(({ name }) => name)],
+    ["---", ...roster.map(() => "---:")],
+    ...roster.map((row) => [row.name, ...roster.map((column) => row.id === column.id
+      ? "—" : percentage.format(wins.get(`${row.id}:${column.id}`)! / report.roundsPerPair))]),
+  ];
+  writeFileSync(values.matrix, rows.map((row) => `| ${row.join(" | ")} |`).join("\n") + "\n");
+}
+if (values.compare) {
+  const previous = JSON.parse(readFileSync(values.compare, "utf8")) as typeof report;
+  for (const field of ["seed", "scenario", "roundsPerPair", "stepHz", "arena", "startingEquipment", "consumableDrops"] as const) {
+    assert.deepEqual(previous[field], report[field], `Comparison requires identical ${field}`);
+  }
+  const baseline = new Map(previous.results.map((result) => [result.id, result.winRate]));
+  assert.deepEqual([...baseline.keys()].sort(), report.results.map(({ id }) => id).sort());
+  console.table(report.results.map(({ id, name, winRate }) => {
+    const before = baseline.get(id)!;
+    return { name, before: (before * 100).toFixed(1), after: (winRate * 100).toFixed(1), deltaPp: ((winRate - before) * 100).toFixed(1) };
+  }));
+}
+console.log(`${report.scenario} · ${report.games} battles · ${report.timeouts} timeouts · seed ${report.seed}`);
+console.table(report.results.map(({ name, games, winRate, meanSeconds, dps }) => ({
+  name, games, winRate: (winRate * 100).toFixed(1) + "%", meanSeconds: meanSeconds.toFixed(1), dps: dps?.toFixed(2),
+})));

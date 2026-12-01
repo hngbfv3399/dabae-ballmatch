@@ -1,4 +1,4 @@
-import type { DamageEvent, DamageSource, DamageTakenPercent } from './damageMatchups';
+import type { DamageEvent, DamageSource, DamageTakenPercent, MatchupDamageKind } from './damageMatchups';
 import type { BattleInventory } from '../maingame/battleItems';
 
 export type CrowdControlType = 'stun' | 'confusion' | 'charm';
@@ -9,6 +9,15 @@ export interface CharacterStatusEffect {
   timeLeft: number;
   duration: number;
   color: string;
+}
+
+export interface CharacterDesignProfile {
+  archetype: '폭발' | '방어' | '제어' | '반격' | '원거리' | '성장' | '소환' | '고속' | '지속' | '특수';
+  secondary?: CharacterDesignProfile['archetype'];
+  movement: string;
+  trigger: 'gauge' | 'gauge-contact' | 'gauge-in-range' | 'gauge-and-periodic';
+  strength: string;
+  weakness: string;
 }
 
 export interface CharacterBehaviorContext {
@@ -29,6 +38,7 @@ export interface CharacterBehaviorContext {
 }
 
 export interface CharacterConfig {
+  profile?: CharacterDesignProfile;
   id: string;
   name: string;
   image?: string;          // 캐릭터 초상화 이미지 경로 (선택 사항)
@@ -69,7 +79,7 @@ export interface CharacterConfig {
 
   // === Damage Hooks (called from dealDamage) ===
   // Return modified damage. If blocked=true, damage is fully negated.
-  onTakeDamage?: (target: CharacterState, attacker: CharacterState, damage: number, ctx: CharacterBehaviorContext) => { finalDamage: number; blocked: boolean };
+  onTakeDamage?: (target: CharacterState, attacker: CharacterState, damage: number, ctx: CharacterBehaviorContext, event: DamageEvent) => { finalDamage: number; blocked: boolean };
   // Return modified outgoing damage amount.
   onDealDamage?: (attacker: CharacterState, target: CharacterState, damage: number, ctx: CharacterBehaviorContext) => number;
   // Return true to cancel the original CC application.
@@ -93,7 +103,15 @@ export interface CharacterConfig {
   isTargetable?: (char: CharacterState) => boolean;
 }
 
+export interface PlayableCharacterConfig extends CharacterConfig {
+  profile: CharacterDesignProfile;
+  damageSources: readonly DamageSource[];
+  damageTakenPercent: Record<MatchupDamageKind, number>;
+}
+
 export interface CharacterState extends CharacterConfig {
+  characterId?: string; // Stable roster identity when a match uses a distinct instance ID.
+  ownerId?: string; // Match instance that owns this summon.
   battleItems?: BattleInventory;
   x: number;
   y: number;
@@ -126,6 +144,7 @@ export interface CharacterState extends CharacterConfig {
   objectiveContribution?: number; // 점령 시간 또는 보석 수집 기여도
   statusIndicators?: CharacterStatusEffect[]; // 캐릭터 고유 상태 UI 데이터
   isCharmed?: boolean; // 세연 매혹 상태 여부
+  charmedById?: string;
   charmTimeLeft?: number; // 매혹 남은 시간 (초)
   isImmune?: boolean; // 주주 피해 무적 보호막 여부
   immuneTimeLeft?: number; // 무적 보호막 남은 시간 (초)

@@ -1,5 +1,5 @@
 import type { DamageSource } from '../damageMatchups';
-import type { CharacterConfig, CharacterState } from '../character.interface';
+import type { PlayableCharacterConfig, CharacterState } from '../character.interface';
 import { isEnemy, nearestEnemy } from '../targeting';
 import { getBasicAttackStats, rollBasicAttack, type BasicAttackStats } from '../../maingame/battleItems';
 
@@ -80,9 +80,15 @@ function clearSmoke(char: HyeonkunState) {
 }
 // #endregion HELPERS
 
-export const hyeonkunConfig: CharacterConfig = {
+export const hyeonkunConfig: PlayableCharacterConfig = {
   // #region CONFIG
   id: 'hyeonkun',
+  profile: {
+    archetype: '원거리', secondary: '제어', trigger: 'gauge',
+    movement: '벽 반사 · 적 추적 재떨이와 연막',
+    strength: '긴 평타 사거리와 연막 감속',
+    weakness: '근접·충돌 압박과 명중 전 타깃 상실',
+  },
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '현쿤',

@@ -1,108 +1,234 @@
-import type { CharacterConfig } from "../characters/character.interface";
+import { createCharacterState } from "../characterManager";
+import type { CharacterConfig, CharacterState } from "../characters/character.interface";
+import { summonOwnerId } from "../characters/targeting";
+import { GameLounge, type BattleObservation } from "../maingame/gameLounge";
+import { defaultArena } from "../maps";
+import { soloLargeArena } from "../maps/soloLargeArena";
+import { teamDeathmatchArena } from "../maps/teamArenas";
 
-export interface BalanceTestOptions {
-  seed?: number;
-  roundsPerPair?: number;
-  maxSeconds?: number;
-}
-
-export interface BalanceResult {
-  characterId: string;
-  games: number;
-  wins: number;
-  winRate: number;
-}
-
-export interface BalanceReport {
-  seed: number;
-  roundsPerPair: number;
-  results: BalanceResult[];
-}
-
-/** A small deterministic PRNG. Same seed and inputs always produce the same report. */
 export function createSeededRandom(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
-    state += 0x6d2b79f5;
-    let value = state;
-    value = Math.imul(value ^ (value >>> 15), value | 1);
+    state = (state + 0x6d2b79f5) >>> 0;
+    let value = Math.imul(state ^ (state >>> 15), state | 1);
     value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
     return ((value ^ (value >>> 14)) >>> 0) / 4_294_967_296;
   };
 }
 
-interface Duelist {
-  config: CharacterConfig;
-  hp: number;
-  attackCooldown: number;
+type Scenario = "duel" | "mirror" | "teams";
+type Arena = Pick<typeof defaultArena, "width" | "height">;
+
+export interface BalanceOptions {
+  seed?: number;
+  roundsPerPair?: number;
+  startingEquipment?: boolean;
+  consumableDrops?: boolean;
+  arena?: Arena;
+  scenario?: Scenario;
+  stepHz?: number;
 }
 
-/**
- * Runs a reproducible baseline 1v1 test from public base stats only.
- * Character-specific skills are deliberately excluded: this makes the report a
- * stable regression signal, not a replacement for visual in-game playtests.
- */
-export function runBaselineBalanceTest(
-  characters: readonly CharacterConfig[],
-  options: BalanceTestOptions = {},
-): BalanceReport {
-  const seed = options.seed ?? 20_260_713;
-  const roundsPerPair = options.roundsPerPair ?? 100;
-  const maxSeconds = options.maxSeconds ?? 90;
-  if (characters.length < 2) throw new Error("At least two characters are required.");
-  if (!Number.isInteger(roundsPerPair) || roundsPerPair < 1) throw new Error("roundsPerPair must be a positive integer.");
-
-  const random = createSeededRandom(seed);
-  const scores = new Map(characters.map((character) => [character.id, { games: 0, wins: 0 }]));
-  for (let left = 0; left < characters.length; left += 1) {
-    for (let right = left + 1; right < characters.length; right += 1) {
-      for (let round = 0; round < roundsPerPair; round += 1) {
-        const winner = simulateBaselineDuel(characters[left], characters[right], maxSeconds, random);
-        const leftScore = scores.get(characters[left].id)!;
-        const rightScore = scores.get(characters[right].id)!;
-        leftScore.games += 1;
-        rightScore.games += 1;
-        if (winner === "left") leftScore.wins += 1;
-        else if (winner === "right") rightScore.wins += 1;
-      }
-    }
-  }
+function counters() {
   return {
-    seed,
-    roundsPerPair,
-    results: characters.map((character) => {
-      const score = scores.get(character.id)!;
-      return { characterId: character.id, ...score, winRate: score.wins / score.games };
-    }).sort((a, b) => b.winRate - a.winRate || a.characterId.localeCompare(b.characterId)),
+    games: 0, wins: 0, draws: 0, seconds: 0, survival: 0, damage: 0, skillDamage: 0, hits: 0,
+    incoming: 0, attempted: 0, contacts: 0, attacks: 0, skills: 0, walls: 0,
+    knockback: 0, healing: 0, distance: 0, cc: 0, winningHp: 0, winTime: 0,
   };
 }
 
-function simulateBaselineDuel(leftConfig: CharacterConfig, rightConfig: CharacterConfig, maxSeconds: number, random: () => number): "left" | "right" | "draw" {
-  const left: Duelist = { config: leftConfig, hp: leftConfig.maxHp, attackCooldown: 0 };
-  const right: Duelist = { config: rightConfig, hp: rightConfig.maxHp, attackCooldown: 0 };
-  const dt = 0.1;
-  for (let elapsed = 0; elapsed < maxSeconds && left.hp > 0 && right.hp > 0; elapsed += dt) {
-    left.attackCooldown -= dt;
-    right.attackCooldown -= dt;
-    if (left.attackCooldown <= 0) {
-      right.hp -= applyHit(left.config, right.config, random);
-      left.attackCooldown += attackInterval(left.config);
+type Totals = ReturnType<typeof counters>;
+
+function seedFor(seed: number, label: string, round: number) {
+  let hash = seed ^ round;
+  for (const byte of label) hash = Math.imul(hash ^ byte.charCodeAt(0), 0x01000193);
+  return hash >>> 0;
+}
+
+function observeBattle(event: BattleObservation, counts: Map<string, Totals>) {
+  if (event.type === "contact") {
+    for (const character of [event.first, event.second]) {
+      const count = counts.get(character.id);
+      if (count) count.contacts++;
     }
-    if (right.hp > 0 && right.attackCooldown <= 0) {
-      left.hp -= applyHit(right.config, left.config, random);
-      right.attackCooldown += attackInterval(right.config);
-    }
+    return;
   }
-  if (left.hp === right.hp) return "draw";
-  return left.hp > right.hp ? "left" : "right";
+  if (event.type === "damage") {
+    if (event.source === event.target || event.attempted <= 0) return;
+    const source = counts.get(summonOwnerId(event.source) ?? event.source.id);
+    const target = counts.get(event.target.id);
+    if (source && event.applied > 0) {
+      source.damage += event.applied;
+      source.hits++;
+      if (event.fromSkill) source.skillDamage += event.applied;
+    }
+    if (target) {
+      target.attempted += event.attempted;
+      target.incoming += event.applied;
+    }
+    return;
+  }
+  const fighter = counts.get(event.fighter.id);
+  if (!fighter) return;
+  switch (event.type) {
+    case "attack": fighter.attacks++; break;
+    case "skill": fighter.skills++; break;
+    case "wall": fighter.walls++; break;
+    case "knockback": fighter.knockback++; break;
+  }
 }
 
-function attackInterval(config: CharacterConfig): number {
-  return Math.max(0.35, 1.2 - Math.min(config.speed, 3) * 0.08);
+function describe(config: CharacterConfig, count: Totals) {
+  const divide = (a: number, b: number) => b > 0 ? a / b : null;
+  const winRate = count.wins / count.games;
+  const z = 1.96;
+  const n = count.games;
+  const center = (winRate + z * z / (2 * n)) / (1 + z * z / n);
+  const half = z * Math.sqrt(winRate * (1 - winRate) / n + z * z / (4 * n * n)) / (1 + z * z / n);
+  return {
+    id: config.id, name: config.name, games: n, wins: count.wins, draws: count.draws, winRate,
+    winRateCI95: [Math.max(0, center - half), Math.min(1, center + half)],
+    winVariance: winRate * (1 - winRate),
+    meanSeconds: count.seconds / n, meanSurvival: count.survival / n,
+    dps: divide(count.damage, count.seconds), damagePerBodyContact: divide(count.damage, count.contacts),
+    bodyContactsPerSecond: divide(count.contacts, count.survival), effectiveHits: count.hits / n,
+    basicAttacks: count.attacks / n, skillActivations: count.skills / n, skillDamageShare: divide(count.skillDamage, count.damage),
+    meanObservedHealing: count.healing / n, ehpEstimate: divide(config.maxHp * count.attempted, count.incoming),
+    meanAppliedCcSeconds: count.cc / n, meanTravelSpeed: divide(count.distance, count.survival),
+    meanKnockbackInertiaEvents: count.knockback / n, meanWallBounces: count.walls / n,
+    meanWinningHp: divide(count.winningHp, count.wins), meanWinSeconds: divide(count.winTime, count.wins),
+  };
 }
 
-function applyHit(attacker: CharacterConfig, target: CharacterConfig, random: () => number): number {
-  const rangeFactor = Math.min(1.15, 0.85 + attacker.baseAttackRange / 600);
-  const variation = 0.9 + random() * 0.2;
-  return attacker.attackPower * rangeFactor * variation * (1 - Math.min(target.speed, 3) * 0.015);
+export function runBalanceSimulation(configs: readonly CharacterConfig[], options: BalanceOptions = {}) {
+  const seed = options.seed ?? 20261201;
+  const roundsPerPair = options.roundsPerPair ?? 100;
+  const scenario = options.scenario ?? "duel";
+  const startingEquipment = options.startingEquipment ?? true;
+  const consumableDrops = options.consumableDrops ?? false;
+  const arenaSize = options.arena ?? (scenario === "teams" ? teamDeathmatchArena : defaultArena);
+  if (configs.length < (scenario === "teams" ? 4 : 2) || new Set(configs.map(({ id }) => id)).size !== configs.length) {
+    throw new Error("Expected distinct roster characters");
+  }
+  if (!Number.isInteger(roundsPerPair) || roundsPerPair < 1 || !Number.isInteger(seed)) throw new Error("Expected integer seed and positive rounds");
+  const stepHz = options.stepHz ?? 60;
+  if (!Number.isInteger(stepHz) || stepHz < 15 || stepHz > 240) throw new Error("Step frequency must be an integer from 15 to 240 Hz");
+  const dt = 1 / stepHz;
+  const maxSteps = 100 * stepHz;
+  const totals = new Map(configs.map((config) => [config.id, counters()]));
+  const pairs: { left: string; right: string; leftWins: number; rightWins: number; draws: number }[] = [];
+  let games = 0;
+  let timeouts = 0;
+  let tick = 0;
+  let players: CharacterState[] = [];
+  let counts = new Map<string, Totals>();
+  const match = new GameLounge(arenaSize, (fighters) => { players = fighters; }, () => {}, () => {}, undefined, undefined, (event) => observeBattle(event, counts));
+
+  function runMatch(entries: { config: CharacterConfig; side: number }[], matchSeed: number) {
+    Math.random = createSeededRandom(matchSeed);
+    tick = 0;
+    const input = entries.map(({ config, side }, index) => {
+      const instanceId = scenario === "mirror" ? `${config.id}@${side}` : config.id;
+      const state = createCharacterState(config, index, entries.length, arenaSize.width, arenaSize.height, instanceId);
+      if (scenario === "teams") {
+        state.teamId = side + 1;
+        state.x = side === 0 ? state.radius * 3 : arenaSize.width - state.radius * 3;
+        state.y = arenaSize.height * ((index % 2 + 1) / 3);
+      }
+      return state;
+    });
+    counts = new Map(input.map(({ id }) => [id, counters()]));
+    match.init(input, 1, "deathmatch", { startingEquipment, consumableDrops });
+    const tracks = players.map((fighter, index) => ({
+      fighter, entry: entries[index], hp: fighter.hp, x: fighter.x, y: fighter.y, alive: !fighter.isDead,
+      count: counts.get(fighter.id)!,
+    }));
+    let state = match.stepHeadless(dt);
+    let combatDt = 0;
+    while (!state.ended && tick++ < maxSteps) {
+      const remaining = state.remaining;
+      state = match.stepHeadless(dt);
+      combatDt = remaining - state.remaining;
+      if (!combatDt) continue;
+      for (const track of tracks) {
+        const { fighter, count } = track;
+        if (track.alive) count.survival += combatDt;
+        if (!fighter.isDead) {
+          count.distance += Math.hypot(fighter.x - track.x, fighter.y - track.y);
+          count.healing += Math.max(0, fighter.hp - track.hp);
+        }
+        track.alive = !fighter.isDead;
+        track.hp = fighter.hp;
+        track.x = fighter.x;
+        track.y = fighter.y;
+        if (!Number.isFinite(fighter.hp + fighter.x + fighter.y + fighter.vx + fighter.vy)) throw new Error(`Invalid fighter state: ${fighter.id}`);
+      }
+    }
+    match.stop();
+    if (!state.ended) throw new Error(`Match did not resolve: ${entries.map(({ config }) => config.id).join("/")}`);
+    games++;
+    if (state.remaining === 0) timeouts++;
+    const winnerSide = tracks.find(({ fighter }) => fighter.id === state.winnerId)?.entry.side ?? null;
+    for (const { fighter, entry, count } of tracks) {
+      const total = totals.get(entry.config.id)!;
+      count.games = 1;
+      count.wins = Number(entry.side === winnerSide);
+      count.draws = Number(winnerSide === null);
+      count.seconds = 90 - state.remaining;
+      count.cc = fighter.totalCcDuration ?? 0;
+      count.winningHp = count.wins ? fighter.hp : 0;
+      count.winTime = count.wins ? count.seconds : 0;
+      for (const key of Object.keys(total) as (keyof Totals)[]) total[key] += count[key];
+    }
+    return winnerSide;
+  }
+
+  const originalRandom = Math.random;
+  const originalNow = Date.now;
+  const originalLog = console.log;
+  try {
+    Date.now = () => 1700000000000 + Math.floor(tick * 1000 / stepHz);
+    console.log = () => {};
+    if (scenario === "teams") {
+      for (let round = 0; round < roundsPerPair; round++) {
+        const random = createSeededRandom(seedFor(seed, "teams:roster", round));
+        const roster = [...configs];
+        for (let i = roster.length - 1; i > 0; i--) {
+          const index = Math.floor(random() * (i + 1));
+          [roster[i], roster[index]] = [roster[index], roster[i]];
+        }
+        for (let leg = 0; leg < 2; leg++) {
+          const entries = roster.slice(0, 4).map((config, i) => ({ config, side: (Number(i >= 2) + leg) % 2 }));
+          runMatch(entries.sort((a, b) => a.side - b.side), seedFor(seed, "teams", round));
+        }
+      }
+    } else {
+      for (const [index, left] of configs.entries()) {
+        const opponents = scenario === "mirror" ? [left] : configs.slice(index + 1);
+        for (const right of opponents) {
+          const pair = { left: left.id, right: right.id, leftWins: 0, rightWins: 0, draws: 0 };
+          for (let round = 0; round < roundsPerPair; round++) {
+            const entries = [{ config: left, side: 0 }, { config: right, side: 1 }];
+            if (round % 2 === 1) entries.reverse();
+            const winner = runMatch(entries, seedFor(seed, `${left.id}:${right.id}`, Math.floor(round / 2)));
+            if (winner === 0) pair.leftWins++;
+            else if (winner === 1) pair.rightWins++;
+            else pair.draws++;
+          }
+          pairs.push(pair);
+        }
+      }
+    }
+  } finally {
+    Math.random = originalRandom;
+    Date.now = originalNow;
+    console.log = originalLog;
+  }
+  return {
+    seed, scenario, roundsPerPair, stepHz, startingEquipment, consumableDrops, arena: { width: arenaSize.width, height: arenaSize.height },
+    games, timeouts, pairs,
+    results: configs.filter(({ id }) => totals.get(id)!.games).map((config) => describe(config, totals.get(config.id)!)),
+  };
 }
+
+export const BALANCE_ARENAS = { standard: defaultArena, large: soloLargeArena, team: teamDeathmatchArena };

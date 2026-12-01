@@ -1,5 +1,6 @@
 import type { DamageSource } from '../damageMatchups';
-import type { CharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
+import type { PlayableCharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
+import { isEnemy, rosterId, summonOwnerId } from '../targeting';
 
 // #region TYPES
 interface EunsuState extends CharacterState {
@@ -15,14 +16,22 @@ const DAMAGE_SOURCES = {
 } as const satisfies Record<string, DamageSource>;
 
 const SKILL_CONSTANTS = {
+  CLONE_HP: 60,
+  CLONE_ATTACK: 11,
   DAMAGE_TAKEN_PERCENT: { melee: 90, projectile: 110, precision: 95, impact: 105, area: 115, disruption: 100, attrition: 105 },
 };
 // #endregion CONSTANTS
 
 // #region CONFIG — character stats & metadata
 // ═══════════════════════════════════════════
-export const eunsuConfig: CharacterConfig = {
+export const eunsuConfig: PlayableCharacterConfig = {
   id: 'eunsu',
+  profile: {
+    archetype: '소환', secondary: '제어', trigger: 'gauge',
+    movement: '벽 반사 · 독립적으로 움직이는 분신',
+    strength: '분신으로 타격 기회를 늘리고 접촉 기절',
+    weakness: '소환 실패와 분신을 함께 맞히는 광역 피해',
+  },
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '은수',
@@ -36,7 +45,7 @@ export const eunsuConfig: CharacterConfig = {
   skillChargeRate: 10, // 10초 쿨타임
   tier: 'A',
   role: 'Summoner',
-  detailedDescription: '은수는 다수의 분신을 실시간으로 생산하여 전장을 대혼란에 빠뜨리는 소환형 포지션의 캐릭터입니다. 80% 확률로 본체 사양의 약화 버전인 도플갱어 분신을 연속으로 생성해 대전 상대들의 공격 표적을 어지럽히며, 본체는 안전하게 숨은 채 분신들의 누적 타격과 기절 유도를 통해 교란 전술을 펼칩니다.',
+  detailedDescription: '은수는 접촉으로 적을 기절시키고 도플갱어와 함께 싸우는 소환형 캐릭터입니다. 스킬이 성공할 때마다 약화된 분신 하나가 나타나 본체와 같은 팀에서 적을 공격합니다.',
 // #endregion CONFIG
 
   // ═══════════════════════════════════════════
@@ -56,18 +65,21 @@ export const eunsuConfig: CharacterConfig = {
 
     // Success: create clone state
     char.cloneSequence = (char.cloneSequence ?? 0) + 1;
-    const cloneId = `eunsu_clone_${char.cloneSequence}`;
+    const cloneId = `${char.id}_clone_${char.cloneSequence}`;
     const angle = Math.random() * Math.PI * 2;
     const spawnDist = 45;
     
     const cloneState: CharacterState = {
       id: cloneId,
+      characterId: rosterId(char),
+      ownerId: char.id,
+      teamId: char.teamId,
       damageTakenPercent: char.damageTakenPercent,
       name: '은수 분신',
-      maxHp: 60,
-      hp: 60,
+      maxHp: SKILL_CONSTANTS.CLONE_HP,
+      hp: SKILL_CONSTANTS.CLONE_HP,
       speed: 1.0,
-      attackPower: 11,
+      attackPower: SKILL_CONSTANTS.CLONE_ATTACK,
       baseAttackRange: 45,
       skillName: '분신 일격',
       skillDescription: '소환된 은수의 복제품입니다.',
@@ -113,7 +125,7 @@ export const eunsuConfig: CharacterConfig = {
 
     ctx.addFloatingText(char.x, char.y - 65, '👥 분신 소환 완료!', '#ff007f', 1.8);
     ctx.createExplosion(char.x, char.y, '#ff007f', 20);
-    ctx.logMessage?.(`👥 [분신 성공] 은수 ➡️ 체력 60, 공 6의 분신을 소환했습니다.`, 'skill');
+    ctx.logMessage?.(`👥 [분신 성공] 은수 ➡️ 체력 ${SKILL_CONSTANTS.CLONE_HP}, 공격력 ${SKILL_CONSTANTS.CLONE_ATTACK} 분신 소환`, 'skill');
   },
   // #endregion SKILL_TRIGGER
 
@@ -121,7 +133,7 @@ export const eunsuConfig: CharacterConfig = {
   // #region COLLISION — passive stun & double strike
   // ═══════════════════════════════════════════
   onCollisionWithTarget(char: CharacterState, opponent: CharacterState, ctx) {
-    if (opponent.isDead || opponent.id.includes('clone')) return;
+    if (!isEnemy(char, opponent) || summonOwnerId(opponent)) return;
 
     // Passive: 25% chance to stun (0.8s) and deal double strike
     if (Math.random() < 0.25) {
@@ -151,19 +163,15 @@ export const eunsuConfig: CharacterConfig = {
   // #region DEATH — destroy all clones on main death
   // ═══════════════════════════════════════════
   onDeath(char: CharacterState, _killer: CharacterState, ctx: CharacterBehaviorContext) {
-    if (char.id === 'eunsu') {
-      ctx.characters.forEach((clone) => {
-        if (!clone.isDead && clone.id.includes('eunsu_clone')) {
-          clone.hp = 0;
-          clone.isDead = true;
-          clone.opacity = 0.8;
-          (clone as any).deathAnimationTime = 1.5;
-          ctx.createExplosion(clone.x, clone.y, '#ff007f', 20);
-          ctx.addFloatingText(clone.x, clone.y - 10, '분신 소멸', '#ff007f', 1.5);
-          console.log(`👥 [분신 소멸] 은수 본체 사망으로 인해 분신(${clone.id})이 제거되었습니다.`);
-        }
-      });
-    }
+    ctx.characters.forEach((clone) => {
+      if (clone.isDead || summonOwnerId(clone) !== char.id) return;
+      clone.hp = 0;
+      clone.isDead = true;
+      clone.opacity = 0.8;
+      clone.deathAnimationTime = 1.5;
+      ctx.createExplosion(clone.x, clone.y, '#ff007f', 20);
+      ctx.addFloatingText(clone.x, clone.y - 10, '분신 소멸', '#ff007f', 1.5);
+    });
   },
   // #endregion DEATH
 

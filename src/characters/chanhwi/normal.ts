@@ -1,5 +1,5 @@
 import type { DamageSource } from '../damageMatchups';
-import type { CharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
+import type { PlayableCharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
 import { formatCombatNumber } from '../../formatCombatNumber';
 
 // ═══════════════════════════════════════════
@@ -56,8 +56,14 @@ function isEnemy(first: CharacterState, second: CharacterState): boolean {
 // ═══════════════════════════════════════════
 // #region CONFIG — character stats & metadata
 // ═══════════════════════════════════════════
-export const chanhwiConfig: CharacterConfig = {
+export const chanhwiConfig: PlayableCharacterConfig = {
   id: 'chanhwi',
+  profile: {
+    archetype: '폭발', secondary: '방어', trigger: 'gauge',
+    movement: '전장 중앙으로 이동한 뒤 정지',
+    strength: '시전 중 피해 감면과 전장 전체 비례 피해',
+    weakness: '낮은 기본 체력과 긴 시전',
+  },
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '찬휘',

@@ -1,7 +1,7 @@
 import { formatCombatNumber } from '../../formatCombatNumber';
 import { getAttackPower } from '../../maingame/battleItems';
 import type { DamageSource } from '../damageMatchups';
-import type { CharacterConfig, CharacterState } from '../character.interface';
+import type { PlayableCharacterConfig, CharacterState } from '../character.interface';
 import { isEnemy } from '../targeting';
 
 // #region TYPES
@@ -32,13 +32,20 @@ const SKILL_CONSTANTS = {
   CHARGE_SECONDS: 8.5,
   IMMUNITY_SECONDS: 5,
   SPEED_PER_STACK: 0.05,
+  MAX_WALL_CHARGE: 20,
   CONTACT_INTERVAL: 0.3,
 };
 // #endregion CONSTANTS
 
-export const yunjiConfig: CharacterConfig = {
+export const yunjiConfig: PlayableCharacterConfig = {
   // #region CONFIG
   id: 'yunji',
+  profile: {
+    archetype: '성장', secondary: '폭발', trigger: 'gauge',
+    movement: '벽 반사로 가속 · 접촉할 때 검흔 저장',
+    strength: '벽 반사 뒤 접촉 연계와 적별 검흔 폭발',
+    weakness: '벽 강화나 적 접촉이 부족하면 폭발 피해 감소',
+  },
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '윤지',
@@ -51,7 +58,7 @@ export const yunjiConfig: CharacterConfig = {
   skillChargeRate: 100 / SKILL_CONSTANTS.CHARGE_SECONDS,
   skillName: '초승달 참수',
   skillDescription: `기본 충전 시간은 ${SKILL_CONSTANTS.CHARGE_SECONDS}초입니다. ${SKILL_CONSTANTS.IMMUNITY_SECONDS}초 동안 피해 면역이 되고, 벽에 부딪힐 때마다 강화 1중첩과 이동속도 +${SKILL_CONSTANTS.SPEED_PER_STACK * 100}%를 얻습니다. 강화 상태에서 적에게 닿으면 그 순간의 강화 중첩 × 공격력을 검흔 피해로 기록합니다. 스킬 종료 시 적마다 기록한 피해를 합산해 줍니다.`,
-  detailedDescription: `검흔 피해에는 장비의 공격력 보너스가 반영됩니다. 같은 적에게는 최소 ${SKILL_CONSTANTS.CONTACT_INTERVAL}초 간격으로 검흔을 쌓을 수 있습니다. 검흔과 강화는 중첩 상한이 없습니다.`,
+  detailedDescription: `검흔 피해에는 장비의 공격력 보너스가 반영됩니다. 같은 적에게는 최소 ${SKILL_CONSTANTS.CONTACT_INTERVAL}초 간격으로 검흔을 쌓을 수 있습니다. 벽 강화는 최대 ${SKILL_CONSTANTS.MAX_WALL_CHARGE}중첩입니다.`,
   // #endregion CONFIG
 
   // #region SKILL_TRIGGER
@@ -100,7 +107,7 @@ export const yunjiConfig: CharacterConfig = {
     ctx.addFloatingText(target.x, target.y - target.radius - 14, `🌙 검흔 +${formatCombatNumber(chargedDamage)}`, char.color);
   },
   onWallCollision(char: YunjiState) {
-    if (char.skillActive) char.frenzyStacks = (char.frenzyStacks ?? 0) + 1;
+    if (char.skillActive) char.frenzyStacks = Math.min(SKILL_CONSTANTS.MAX_WALL_CHARGE, (char.frenzyStacks ?? 0) + 1);
   },
   // #endregion COLLISION
 

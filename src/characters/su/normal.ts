@@ -1,5 +1,5 @@
 import type { DamageSource } from '../damageMatchups';
-import type { CharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
+import type { PlayableCharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
 
 // ═══════════════════════════════════════════
 // #region TYPES
@@ -90,8 +90,14 @@ function playHeadshotSound() {
 // ═══════════════════════════════════════════
 // #region CONFIG — character stats & metadata
 // ═══════════════════════════════════════════
-export const suConfig: CharacterConfig = {
+export const suConfig: PlayableCharacterConfig = {
   id: 'su',
+  profile: {
+    archetype: '원거리', secondary: '폭발', trigger: 'gauge',
+    movement: '벽 반사 · 저격 뒤 은신',
+    strength: '사거리 제약 없는 저격과 헤드샷',
+    weakness: '평타 피해 0, 은신 밖 근접 압박',
+  },
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '수',

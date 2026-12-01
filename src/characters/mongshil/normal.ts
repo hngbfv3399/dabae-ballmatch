@@ -1,5 +1,5 @@
 import type { DamageSource } from '../damageMatchups';
-import type { CharacterBehaviorContext, CharacterConfig, CharacterState } from '../character.interface';
+import type { CharacterBehaviorContext, PlayableCharacterConfig, CharacterState } from '../character.interface';
 import { isEnemy } from '../targeting';
 import { getBasicAttackStats, rollBasicAttack } from '../../maingame/battleItems';
 
@@ -102,8 +102,14 @@ function touchesSnip(swing: ScissorSwing, target: CharacterState): boolean {
 // ═══════════════════════════════════════════
 // #region CONFIG
 // ═══════════════════════════════════════════
-export const mongshilConfig: CharacterConfig = {
+export const mongshilConfig: PlayableCharacterConfig = {
   id: 'mongshil',
+  profile: {
+    archetype: '지속', secondary: '제어', trigger: 'gauge',
+    movement: '벽 반사 · 전방 부채꼴 베기',
+    strength: '적중으로 공격 간격 단축, 독성 잔상과 아군 회복',
+    weakness: '사거리 밖 저격과 연속 적중이 끊기는 상황',
+  },
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '몽실',

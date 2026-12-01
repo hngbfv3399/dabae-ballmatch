@@ -1,5 +1,5 @@
 import type { DamageSource } from '../damageMatchups';
-import type { CharacterBehaviorContext, CharacterConfig, CharacterState } from '../character.interface';
+import type { CharacterBehaviorContext, PlayableCharacterConfig, CharacterState } from '../character.interface';
 
 // ═══════════════════════════════════════════
 // #region TYPES
@@ -44,14 +44,20 @@ function clearDebuffs(char: CharacterState): void {
 // ═══════════════════════════════════════════
 // #region CONFIG
 // ═══════════════════════════════════════════
-export const jiwooConfig: CharacterConfig = {
+export const jiwooConfig: PlayableCharacterConfig = {
+  profile: {
+    archetype: '반격', secondary: '제어', trigger: 'gauge',
+    movement: '벽 반사 · 허식 종료 시 원점 복귀',
+    strength: '허식 중 피해와 상태 이상 대응',
+    weakness: '허식이 비는 구간과 충돌·지속 피해',
+  },
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   id: 'jiwoo', name: '지우', maxHp: 130, speed: 1.4, attackPower: 12, baseAttackRange: 48,
   skillName: '허식 (Vanity)',
   skillDescription: `패시브: 같은 적에게 기본 공격을 ${SKILL_CONSTANTS.REALITY_FRACTURE_MAX_STACKS}회 적중하면 현실 균열을 일으켜 ${SKILL_CONSTANTS.REALITY_FRACTURE_DAMAGE} 피해와 ${SKILL_CONSTANTS.REALITY_FRACTURE_CONFUSION_DURATION}초 혼란을 줍니다. 누적은 ${SKILL_CONSTANTS.REALITY_FRACTURE_DURATION}초 뒤 사라집니다. 액티브: ${SKILL_CONSTANTS.VANITY_DURATION}초간 지우의 허상이 남습니다. 적은 허상을 정상적으로 공격하지만 지우는 피해를 전부 무시하며, 허상이 받은 피해의 ${SKILL_CONSTANTS.REFLECT_DAMAGE_RATIO * 100}%를 공격자에게 즉시 되돌립니다.`,
   color: '#b38cff', skillChargeRate: 100 / SKILL_CONSTANTS.COOLDOWN, tier: 'A', role: 'Disabler',
-  detailedDescription: '지우는 죽음 직전 현실을 부정하고, 허상으로 사라졌다가 원점으로 되돌아와 적의 판단을 무너뜨리는 교란형 마법사입니다.',
+  detailedDescription: '지우는 기본 공격으로 현실 균열을 쌓고, 허식이 발동하면 허상에 들어온 공격을 되돌리는 교란형 캐릭터입니다. 허식이 끝나면 처음 발동한 위치로 돌아갑니다.',
 // #endregion CONFIG
 
   // ═══════════════════════════════════════════
@@ -122,10 +128,12 @@ export const jiwooConfig: CharacterConfig = {
   // ═══════════════════════════════════════════
   // #region DAMAGE
   // ═══════════════════════════════════════════
-  onTakeDamage(target: CharacterState, attacker: CharacterState, damage: number, ctx: CharacterBehaviorContext) {
+  onTakeDamage(target, attacker, damage, ctx, event) {
     if (target.skillActive) {
-      ctx.dealDamage(target, attacker, damage * SKILL_CONSTANTS.REFLECT_DAMAGE_RATIO, { kind: DAMAGE_SOURCES.vanity.kind, fromSkill: true, text: '🪞 허식 반사' });
-      ctx.addFloatingText(attacker.x, attacker.y - 50, `🪞 ${Math.round(damage)} 반사!`, target.color, 1);
+      if (target !== attacker && damage > 0 && event.kind !== 'reflection') {
+        ctx.dealDamage(target, attacker, damage * SKILL_CONSTANTS.REFLECT_DAMAGE_RATIO, { kind: DAMAGE_SOURCES.vanity.kind, fromSkill: true, text: '🪞 허식 반사' });
+        ctx.addFloatingText(attacker.x, attacker.y - 50, `🪞 ${Math.round(damage)} 반사!`, target.color, 1);
+      }
       return { finalDamage: damage, blocked: true };
     }
     return { finalDamage: damage, blocked: false };

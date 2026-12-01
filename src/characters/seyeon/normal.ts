@@ -1,5 +1,5 @@
 import type { DamageSource } from '../damageMatchups';
-import type { CharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
+import type { PlayableCharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
 
 // ═══════════════════════════════════════════
 // #region TYPES
@@ -24,8 +24,14 @@ const SKILL_CONSTANTS = {
 
 // #region CONFIG — character stats & metadata
 // ═══════════════════════════════════════════
-export const seyeonConfig: CharacterConfig = {
+export const seyeonConfig: PlayableCharacterConfig = {
   id: 'seyeon',
+  profile: {
+    archetype: '제어', secondary: '지속', trigger: 'gauge',
+    movement: '벽 반사 · 댄스 중 주변 적을 끌어당김',
+    strength: '매혹한 적의 공격 차단과 지속 피해',
+    weakness: '매혹 범위 밖의 투사체와 저격',
+  },
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '세연',
@@ -34,12 +40,12 @@ export const seyeonConfig: CharacterConfig = {
   attackPower: 14,
   baseAttackRange: 45,
   skillName: '치명적인 유혹의 댄스',
-  skillDescription: `7초 쿨타임. 4초 동안 매혹의 댄스를 추며 이동 속도가 50% 증가하고 피해 면역 무적 상태가 됩니다. 주변 220px 영역에 매혹 아우라를 전개하여 범위 내 모든 적을 기절(봉쇄)시키고 세연에게로 강렬하게 끌어당깁니다. 아우라 내 적들은 매초 기본 지속 피해 ${SKILL_CONSTANTS.DANCE_DAMAGE_PER_TICK}을 입고, 받는 모든 피해량이 50% 증폭됩니다.`,
+  skillDescription: `7초 쿨타임. 4초 동안 매혹의 댄스를 추며 이동 속도가 50% 증가하고 자신이 매혹한 적의 피해를 막습니다. 주변 220px 영역에 매혹 아우라를 전개하여 범위 내 모든 적을 기절(봉쇄)시키고 세연에게로 강렬하게 끌어당깁니다. 아우라 내 적들은 매초 기본 지속 피해 ${SKILL_CONSTANTS.DANCE_DAMAGE_PER_TICK}을 입습니다.`,
   color: '#ff66b2', // 하트 핑크
   skillChargeRate: 14.3, // 7초 쿨타임
   tier: 'S',
   role: 'Guardian',
-  detailedDescription: '세연은 완전 피해 면역과 광역 매혹 어그로를 통해 난전을 종식시키는 결전형 수호형 캐릭터입니다. 스킬 발동 시 4초간 공격 면역 무적 버프와 고속 이동 효과를 얻어 댄스를 시작하며, 주변의 넓은 아우라 반경 내의 모든 적들을 기절시킨 채 자신에게로 강하게 빨아들이고 피해량을 50% 증폭시켜 아군의 킬 찬스를 완벽하게 열어줍니다.',
+  detailedDescription: '세연은 주변 적을 끌어당기고 매혹·기절시킵니다. 자신이 매혹한 적에게서 받는 피해를 막고, 자신이 매혹 상태에 걸린 경우 받는 피해가 50% 증가합니다.',
 // #endregion CONFIG
 
   // ═══════════════════════════════════════════
@@ -49,18 +55,16 @@ export const seyeonConfig: CharacterConfig = {
     char.skillActive = true;
     char.skillDurationLeft = 4.0; // 4 seconds duration
 
-    // Increase speed by 50% and grant immunity
+    // Increase speed by 50%.
     char.speed = 1.3 * 1.5; // Buff speed (1.95)
-    char.isImmune = true;
-    char.immuneTimeLeft = 4.0;
 
     const sy = char as SeyeonState;
     sy.charmAuraRadius = 220;
     sy.charmDamageTimer = 1.0;
 
-    ctx.addFloatingText(char.x, char.y - 65, '💃 치명적 유혹의 댄스! (무적)', '#ff66b2', 2.0);
+    ctx.addFloatingText(char.x, char.y - 65, '💃 치명적 유혹의 댄스!', '#ff66b2', 2.0);
     ctx.createExplosion(char.x, char.y, '#ff66b2', 20);
-    ctx.logMessage?.(`💃 [유혹의 댄스] 세연 ➡️ 4초간 아우라 전개, 속도 50% 증가 및 피해 무적!`, 'skill');
+    ctx.logMessage?.(`💃 [유혹의 댄스] 세연 ➡️ 4초간 아우라 전개, 속도 50% 증가 및 매혹한 적의 피해 차단!`, 'skill');
   },
   // #endregion SKILL_TRIGGER
 
@@ -139,13 +143,13 @@ export const seyeonConfig: CharacterConfig = {
       if (char.skillDurationLeft <= 0) {
         char.skillActive = false;
         char.speed = 1.3; // Restore speed
-        char.isImmune = false;
-        char.immuneTimeLeft = 0;
 
         // Reset charmed status of other characters
         ctx.characters.forEach((enemy) => {
-          if (enemy.id !== char.id) {
+          if (enemy.charmedById === char.id) {
             enemy.isCharmed = false;
+            enemy.charmedById = undefined;
+            enemy.charmTimeLeft = 0;
           }
         });
 
@@ -162,7 +166,7 @@ export const seyeonConfig: CharacterConfig = {
   // ═══════════════════════════════════════════
   onTakeDamage(target: CharacterState, attacker: CharacterState, damage: number, _ctx: CharacterBehaviorContext) {
     // 1. Charmed targets deal 0 damage to Seyeon
-    if (target.id === 'seyeon' && attacker.isCharmed) {
+    if (attacker.isCharmed && attacker.charmedById === target.id) {
       console.log(`🛡️ [매혹 면역] ${attacker.name} ➡️ 세연 | 매혹 상태의 적이 세연에게 입히는 피해는 무효화됩니다.`);
       return { finalDamage: 0, blocked: true };
     }

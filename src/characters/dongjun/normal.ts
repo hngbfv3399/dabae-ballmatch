@@ -1,5 +1,5 @@
 import type { DamageSource } from '../damageMatchups';
-import type { CharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
+import type { PlayableCharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
 
 // ═══════════════════════════════════════════
 // #region TYPES
@@ -39,8 +39,14 @@ const SKILL_CONSTANTS = {
 // ═══════════════════════════════════════════
 // #region CONFIG — character stats & metadata
 // ═══════════════════════════════════════════
-export const dongjunConfig: CharacterConfig = {
+export const dongjunConfig: PlayableCharacterConfig = {
   id: 'dongjun',
+  profile: {
+    archetype: '성장', secondary: '폭발', trigger: 'gauge-and-periodic',
+    movement: '벽 반사 · 계급에 따른 속도 변화',
+    strength: '계급 성장과 전역 시 역전',
+    weakness: '낮은 계급과 전역 확률의 편차',
+  },
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '동준',

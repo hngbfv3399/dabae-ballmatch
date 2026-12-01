@@ -21,7 +21,8 @@ import {
 } from "./maps";
 import { GameLounge } from "./maingame/gameLounge";
 import { formatCombatNumber } from "./formatCombatNumber";
-import { CONSUMABLE_ITEMS, DEFAULT_CRITICAL_MULTIPLIER, getBasicAttackStats, getDefense, ITEM_GRADES, type ConsumableId } from "./maingame/battleItems";
+import { CONSUMABLE_ITEMS, getBasicAttackStats, getDefense, ITEM_GRADES, type ConsumableId } from "./maingame/battleItems";
+import { getBaseCharacterStats, SKILL_TRIGGER_LABELS } from "./characters/characterStats";
 import { getCharacterStatusEffects } from "./maingame/statusEffects";
 import { initPatchNotesSubscription, convexClient } from "./convexClient";
 import { api } from "../convex/_generated/api";
@@ -1706,6 +1707,26 @@ function openCharacterDetail(charId: string) {
   const descEl = document.getElementById("detail-char-desc");
   if (descEl) descEl.textContent = char.detailedDescription;
 
+  const profileEl = document.getElementById("detail-character-profile");
+  if (profileEl) {
+    const { archetype, secondary, movement, trigger, strength, weakness } = char.profile;
+    const entries = document.createDocumentFragment();
+    for (const [label, value] of [
+      ["전투 유형", [archetype, secondary].filter(Boolean).join(" · ")],
+      ["이동 방식", movement],
+      ["스킬 발동", SKILL_TRIGGER_LABELS[trigger]],
+      ["강점", strength],
+      ["약점", weakness],
+    ]) {
+      const term = document.createElement("dt");
+      term.textContent = label;
+      const description = document.createElement("dd");
+      description.textContent = value;
+      entries.append(term, description);
+    }
+    profileEl.replaceChildren(entries);
+  }
+
   const damageSourcesEl = document.getElementById("detail-damage-sources");
   if (damageSourcesEl) {
     const damageSources = [...(char.damageSources ?? [])];
@@ -1741,29 +1762,36 @@ function openCharacterDetail(charId: string) {
   if (weaknessEl) weaknessEl.textContent = `약점 · ${weaknesses.join(" · ")}`;
 
   // 스탯 게이지 채우기
-  const hpPercent = Math.min(100, (char.maxHp / 200) * 100);
+  const baseStats = getBaseCharacterStats(char);
+  const hpPercent = Math.min(100, (baseStats.maxHp / 200) * 100);
   const hpBar = document.getElementById("detail-stat-bar-hp");
   if (hpBar) hpBar.style.width = `${hpPercent}%`;
   const hpVal = document.getElementById("detail-stat-val-hp");
-  if (hpVal) hpVal.textContent = char.maxHp.toString();
+  if (hpVal) hpVal.textContent = baseStats.maxHp.toString();
 
-  const atkPercent = Math.min(100, (char.attackPower / 30) * 100);
+  const atkPercent = Math.min(100, (baseStats.attackPower / 30) * 100);
   const atkBar = document.getElementById("detail-stat-bar-atk");
   if (atkBar) atkBar.style.width = `${atkPercent}%`;
   const atkVal = document.getElementById("detail-stat-val-atk");
-  if (atkVal) atkVal.textContent = char.attackPower.toString();
+  if (atkVal) atkVal.textContent = baseStats.attackPower.toString();
 
-  const speedPercent = Math.min(100, (char.speed / 2.0) * 100);
+  const speedPercent = Math.min(100, (baseStats.speed / 2.0) * 100);
   const speedBar = document.getElementById("detail-stat-bar-speed");
   if (speedBar) speedBar.style.width = `${speedPercent}%`;
   const speedVal = document.getElementById("detail-stat-val-speed");
-  if (speedVal) speedVal.textContent = `${char.speed.toFixed(1)}x`;
+  if (speedVal) speedVal.textContent = `${formatCombatNumber(baseStats.speed)}x`;
   const defenseVal = document.getElementById("detail-stat-val-defense");
-  if (defenseVal) defenseVal.textContent = formatCombatNumber(char.defense ?? 0);
+  if (defenseVal) defenseVal.textContent = formatCombatNumber(baseStats.defense);
   const criticalChanceVal = document.getElementById("detail-stat-val-critical-chance");
-  if (criticalChanceVal) criticalChanceVal.textContent = `${formatCombatNumber((char.criticalChance ?? 0) * 100)}%`;
+  if (criticalChanceVal) criticalChanceVal.textContent = `${formatCombatNumber(baseStats.criticalChance * 100)}%`;
   const criticalMultiplierVal = document.getElementById("detail-stat-val-critical-multiplier");
-  if (criticalMultiplierVal) criticalMultiplierVal.textContent = `${formatCombatNumber(char.criticalMultiplier ?? DEFAULT_CRITICAL_MULTIPLIER)}배`;
+  if (criticalMultiplierVal) criticalMultiplierVal.textContent = `${formatCombatNumber(baseStats.criticalMultiplier)}배`;
+  const radiusVal = document.getElementById("detail-stat-val-radius");
+  if (radiusVal) radiusVal.textContent = `${baseStats.radius}px`;
+  const rangeVal = document.getElementById("detail-stat-val-range");
+  if (rangeVal) rangeVal.textContent = `${baseStats.baseAttackRange}px`;
+  const chargeVal = document.getElementById("detail-stat-val-charge");
+  if (chargeVal) chargeVal.textContent = `${formatCombatNumber(baseStats.skillChargeRate)}%p/초`;
 
   // 스킬 정보
   const skillNameEl = document.getElementById("detail-skill-name");

@@ -1,5 +1,5 @@
 import type { DamageSource } from '../damageMatchups';
-import type { CharacterConfig, CharacterState } from '../character.interface';
+import type { PlayableCharacterConfig, CharacterState } from '../character.interface';
 import { firstProjectileTarget } from '../targeting';
 import { getBasicAttackStats, rollBasicAttack } from '../../maingame/battleItems';
 
@@ -60,8 +60,14 @@ const SKILL_CONSTANTS = {
 // ═══════════════════════════════════════════
 // #region CONFIG — character stats & metadata
 // ═══════════════════════════════════════════
-export const myeongseokConfig: CharacterConfig = {
+export const myeongseokConfig: PlayableCharacterConfig = {
   id: 'myeongseok',
+  profile: {
+    archetype: '원거리', secondary: '성장', trigger: 'gauge',
+    movement: '벽 반사 · 독립적으로 튕기는 볼링공',
+    strength: '투사체 기본 공격과 반사할수록 커지는 스킬 피해',
+    weakness: '투사체 회피와 교란 피해',
+  },
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '명석',
@@ -75,7 +81,7 @@ export const myeongseokConfig: CharacterConfig = {
   skillChargeRate: 100 / SKILL_CONSTANTS.COOLDOWN, // 6s cooldown
   tier: 'B',
   role: 'Juggernaut',
-  detailedDescription: `명석은 벽과 적을 튕길 때마다 무한히 파괴력이 증가하는 볼링공을 던지는 돌격형 전사 캐릭터입니다. 스킬 발동 시 필드에 무겁고 빠른 볼링공을 투척하며, 이 볼링공은 벽에 부딪힐 때마다 공격력 +${SKILL_CONSTANTS.WALL_DMG_INCREMENT}, 캐릭터에 부딪힐 때마다 공격력 +${SKILL_CONSTANTS.CHAR_DMG_INCREMENT}씩 누적으로 가산되어 난전이 길어질수록 피해량이 걷잡을 수 없이 치솟는 스택형 딜링 능력을 보유하고 있습니다.`,
+  detailedDescription: `명석은 튕길수록 강해지는 볼링공을 던지는 돌격형 캐릭터입니다. 볼링공이 유지되는 ${SKILL_CONSTANTS.BALL_DURATION}초 동안 벽이나 캐릭터에 많이 부딪힐수록 다음 타격의 피해가 커집니다.`,
 // #endregion CONFIG
 
   // ═══════════════════════════════════════════

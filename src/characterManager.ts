@@ -1,5 +1,5 @@
-import type { CharacterConfig, CharacterState } from './characters/character.interface';
-import { DEFAULT_CRITICAL_MULTIPLIER } from './maingame/battleItems';
+import type { CharacterConfig, CharacterState, PlayableCharacterConfig } from './characters/character.interface';
+import { getBaseCharacterStats } from './characters/characterStats';
 import { doyunConfig } from './characters/doyun/normal';
 import { jihoConfig } from './characters/jiho/normal';
 import { suConfig } from './characters/su/normal';
@@ -20,7 +20,7 @@ import { hyeonkunConfig } from './characters/hyeonkun/normal';
 import { yojiConfig } from './characters/yoji/normal';
 
 // 이용 가능한 캐릭터 목록
-export const availableCharacters: CharacterConfig[] = [
+export const availableCharacters: readonly PlayableCharacterConfig[] = [
   doyunConfig,
   jihoConfig,
   suConfig,
@@ -49,9 +49,10 @@ export function createCharacterState(
   index: number,
   total: number,
   canvasWidth: number,
-  canvasHeight: number
+  canvasHeight: number,
+  instanceId = config.id,
 ): CharacterState {
-  const radius = config.radius ?? 35; // 캐릭터 구체 반지름
+  const stats = getBaseCharacterStats(config);
 
   // 겹치지 않게 원형 배치
   const centerX = canvasWidth / 2;
@@ -61,18 +62,17 @@ export function createCharacterState(
 
   const x = centerX + Math.cos(angle) * spawnRadius;
   const y = centerY + Math.sin(angle) * spawnRadius;
-  const { damageSources: _damageSources, ...combatConfig } = config;
+  const { damageSources: _damageSources, profile: _profile, ...combatConfig } = config;
 
   return {
     ...combatConfig,
+    ...stats,
+    id: instanceId,
+    ...(instanceId === config.id ? {} : { characterId: config.id }),
     x,
     y,
     vx: 0,
     vy: 0,
-    radius,
-    defense: config.defense ?? 0,
-    criticalChance: config.criticalChance ?? 0,
-    criticalMultiplier: config.criticalMultiplier ?? DEFAULT_CRITICAL_MULTIPLIER,
     hp: config.maxHp,
     skillGauge: 0,
     isDead: false,

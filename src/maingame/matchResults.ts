@@ -1,4 +1,5 @@
 import type { CharacterState } from "../characters/character.interface";
+import { summonOwnerId } from "../characters/targeting";
 
 export interface MatchResultSummary {
   rankedCharacters: CharacterState[];
@@ -14,7 +15,7 @@ export function finalizeMatchResults(
   eliminationOrder: readonly string[],
 ): MatchResultSummary {
   const realCharacters = characters.filter(
-    (character) => !character.id.includes("eunsu_clone") && character.id !== "dummy",
+    (character) => !summonOwnerId(character) && character.id !== "dummy",
   );
   const eliminatedLastFirst = [...eliminationOrder].reverse();
   const alive = realCharacters

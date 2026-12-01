@@ -1,7 +1,12 @@
+import { isEnemy } from '../targeting';
 import type { DamageSource } from '../damageMatchups';
-import type { CharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
+import type { PlayableCharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
 
 // ═══════════════════════════════════════════
+// #region TYPES
+interface JihoState extends CharacterState { bugTimers?: Map<string, number>; }
+// #endregion TYPES
+
 // #region CONSTANTS
 // ═══════════════════════════════════════════
 const DAMAGE_SOURCES = {
@@ -38,8 +43,14 @@ const SKILL_CONSTANTS = {
 // ═══════════════════════════════════════════
 // #region CONFIG — character stats & metadata
 // ═══════════════════════════════════════════
-export const jihoConfig: CharacterConfig = {
+export const jihoConfig: PlayableCharacterConfig = {
   id: 'jiho',
+  profile: {
+    archetype: '특수', secondary: '제어', trigger: 'gauge',
+    movement: '벽 반사 · 컴파일 중 정지',
+    strength: '버그에서 런타임 에러로 연계',
+    weakness: '컴파일 실패와 시전 중 접근',
+  },
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '지호',
@@ -53,26 +64,22 @@ export const jihoConfig: CharacterConfig = {
   skillChargeRate: 100 / SKILL_CONSTANTS.COOLDOWN,
   tier: 'A',
   role: 'Specialist',
-  detailedDescription: `지호는 확률적 디버프와 컴파일 연쇄 효과를 이용하는 테크니컬한 변수형 캐릭터입니다. 기본 공격 시 일정 확률로 상대방에게 치명적인 [버그] 디버프(이동 속도 저하)를 걸고, 디버프가 적용된 적을 재타격해 ${SKILL_CONSTANTS.CRASH_STUN_DURATION}초 기절과 광역 스플래시 피해를 동반하는 [런타임 에러]를 컴파일하여 예기치 못한 전술적 혼란을 야기합니다.`,
+  detailedDescription: `지호는 버그와 컴파일 성공 여부에 따라 전투가 달라지는 변수형 캐릭터입니다. 기본 공격에 버그가 발동하면 적이 느려지고, 같은 타격에서 추가 확률로 런타임 에러가 발생해 ${SKILL_CONSTANTS.CRASH_STUN_DURATION}초 기절과 주변 피해를 줍니다.`,
 // #endregion CONFIG
 
   // ═══════════════════════════════════════════
   // #region BASIC_ATTACK — basic attack hooks & effects
   // ═══════════════════════════════════════════
-  onBasicAttack(char: CharacterState, opponent: CharacterState, ctx) {
-    if (opponent.isDead) return;
+  onBasicAttack(char: JihoState, opponent: CharacterState, ctx, didDamage) {
+    if (!didDamage || !isEnemy(char, opponent)) return;
 
     // 40% chance to apply bug debuff
     if (Math.random() < SKILL_CONSTANTS.BUG_CHANCE) {
-      const opp = opponent as any;
-
-      if (!opp.jihoDebuffTimeLeft || opp.jihoDebuffTimeLeft <= 0) {
-        opp.jihoDebuffOriginalSpeed = opponent.speed;
-        opponent.speed = opponent.speed * (1 - SKILL_CONSTANTS.BUG_SPEED_DEBUFF / 100); // Reduce speed
-        console.log(`🐛 [디버프 부여] 지호 -> ${opponent.name} | [버그] 부여 (${SKILL_CONSTANTS.BUG_DURATION}초간 이동 속도 ${SKILL_CONSTANTS.BUG_SPEED_DEBUFF}% 감소)`);
-        ctx.logMessage?.(`🐛 [디버프 부여] 지호 ➡️ ${opponent.name} | [버그] 디버프 (${SKILL_CONSTANTS.BUG_DURATION}초간 이속 ${SKILL_CONSTANTS.BUG_SPEED_DEBUFF}% 감소)`, 'damage');
+      char.bugTimers ??= new Map();
+      if (!char.bugTimers.has(opponent.id)) {
+        ctx.logMessage?.(`🐛 [버그] ${opponent.name} 이동속도 −${SKILL_CONSTANTS.BUG_SPEED_DEBUFF}%`, 'damage');
       }
-      opp.jihoDebuffTimeLeft = SKILL_CONSTANTS.BUG_DURATION; // duration
+      char.bugTimers.set(opponent.id, SKILL_CONSTANTS.BUG_DURATION);
 
       // 50% chance for runtime error crash
       if (Math.random() < SKILL_CONSTANTS.CRASH_CHANCE) {
@@ -84,7 +91,7 @@ export const jihoConfig: CharacterConfig = {
 
         // Splash damage to enemies within 120px (excluding attacker and main target)
         ctx.characters.forEach((enemy) => {
-          if (enemy.isDead || enemy.id === char.id || enemy.id === opponent.id) return;
+          if (!isEnemy(char, enemy) || enemy.id === opponent.id) return;
           const dist = Math.hypot(enemy.x - opponent.x, enemy.y - opponent.y);
           if (dist <= SKILL_CONSTANTS.CRASH_SPLASH_RADIUS) {
             ctx.dealDamage(char, enemy, SKILL_CONSTANTS.CRASH_SPLASH_DMG, { kind: DAMAGE_SOURCES.crashSplash.kind, text: '⚡ AOE ERROR!' });
@@ -121,29 +128,24 @@ export const jihoConfig: CharacterConfig = {
   // ═══════════════════════════════════════════
   // #region UPDATE — coding timer, compile logic, debuff updates
   // ═══════════════════════════════════════════
-  onUpdate(char: CharacterState, dt: number, ctx) {
-    // Update bug debuffs on other characters
-    ctx.characters.forEach((enemy) => {
-      if (enemy.id !== char.id && !enemy.isDead) {
-        const opp = enemy as any;
-        if (opp.jihoDebuffTimeLeft && opp.jihoDebuffTimeLeft > 0) {
-          opp.jihoDebuffTimeLeft -= dt;
-          
-          if (Math.random() < 0.1) {
-            ctx.createParticle(enemy.x, enemy.y, '#00ffcc', 2, 5);
-          }
-
-          if (opp.jihoDebuffTimeLeft <= 0) {
-            opp.jihoDebuffTimeLeft = 0;
-            if (opp.jihoDebuffOriginalSpeed !== undefined) {
-              enemy.speed = opp.jihoDebuffOriginalSpeed;
-              console.log(`🐛 [디버프 종료] ${enemy.name}의 버그가 수정되어 이동 속도가 복구되었습니다.`);
-            }
-            ctx.addFloatingText(enemy.x, enemy.y - 25, '🐛 BUG FIXED', '#39ff14', 1.2);
-          }
+  getMovementMultiplier(source: JihoState, target) {
+    return source.bugTimers?.has(target.id) ? 1 - SKILL_CONSTANTS.BUG_SPEED_DEBUFF / 100 : 1;
+  },
+  onUpdate(char: JihoState, dt: number, ctx) {
+    const timers = char.bugTimers;
+    if (timers?.size) {
+      for (const enemy of ctx.characters) {
+        const remaining = timers.get(enemy.id);
+        if (remaining === undefined) continue;
+        if (enemy.isDead || remaining <= dt) {
+          timers.delete(enemy.id);
+          if (!enemy.isDead) ctx.addFloatingText(enemy.x, enemy.y - 25, '🐛 BUG FIXED', '#39ff14', 1.2);
+        } else {
+          timers.set(enemy.id, remaining - dt);
+          if (Math.random() < 0.1) ctx.createParticle(enemy.x, enemy.y, '#00ffcc', 2, 5);
         }
       }
-    });
+    }
 
     // Coding phase logic
     if (char.isTyping) {

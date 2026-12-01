@@ -1,0 +1,129 @@
+{
+  "seed": 20261213,
+  "scenario": "duel",
+  "roundsPerPair": 100,
+  "stepHz": 60,
+  "startingEquipment": true,
+  "consumableDrops": false,
+  "arena": {
+    "width": 800,
+    "height": 600
+  },
+  "games": 300,
+  "timeouts": 0,
+  "pairs": [
+    {
+      "left": "doyun",
+      "right": "junseok",
+      "leftWins": 99,
+      "rightWins": 1,
+      "draws": 0
+    },
+    {
+      "left": "doyun",
+      "right": "yoji",
+      "leftWins": 99,
+      "rightWins": 1,
+      "draws": 0
+    },
+    {
+      "left": "junseok",
+      "right": "yoji",
+      "leftWins": 63,
+      "rightWins": 37,
+      "draws": 0
+    }
+  ],
+  "results": [
+    {
+      "id": "doyun",
+      "name": "도윤",
+      "games": 200,
+      "wins": 198,
+      "draws": 0,
+      "winRate": 0.99,
+      "winRateCI95": [
+        0.9642775148038205,
+        0.9972533993962251
+      ],
+      "winVariance": 0.00990000000000001,
+      "meanSeconds": 16.05374999999908,
+      "meanSurvival": 16.053583333332412,
+      "dps": 8.391260608892484,
+      "damagePerBodyContact": 17.28174470814625,
+      "bodyContactsPerSecond": 0.48556137518625314,
+      "effectiveHits": 7.81,
+      "basicAttacks": 4.725,
+      "skillActivations": 3.26,
+      "skillDamageShare": 0.5596283011360597,
+      "meanObservedHealing": 0,
+      "ehpEstimate": 190.7012105239879,
+      "meanAppliedCcSeconds": 0,
+      "meanTravelSpeed": 489.28651131399437,
+      "meanKnockbackInertiaEvents": 3.89,
+      "meanWallBounces": 14.11,
+      "meanWinningHp": 69.2339787878788,
+      "meanWinSeconds": 16.072643097642175
+    },
+    {
+      "id": "junseok",
+      "name": "준석",
+      "games": 200,
+      "wins": 64,
+      "draws": 0,
+      "winRate": 0.32,
+      "winRateCI95": [
+        0.2592642960770526,
+        0.38752026605354306
+      ],
+      "winVariance": 0.2176,
+      "meanSeconds": 17.828916666665656,
+      "meanSurvival": 17.817583333332333,
+      "dps": 6.0634032353810685,
+      "damagePerBodyContact": 19.872042463235292,
+      "bodyContactsPerSecond": 0.30531637754841273,
+      "effectiveHits": 8.075,
+      "basicAttacks": 4.455,
+      "skillActivations": 2.62,
+      "skillDamageShare": 0.5644412901953196,
+      "meanObservedHealing": 0,
+      "ehpEstimate": 127.90541848724513,
+      "meanAppliedCcSeconds": 0,
+      "meanTravelSpeed": 456.7930374522522,
+      "meanKnockbackInertiaEvents": 1.5,
+      "meanWallBounces": 16.875,
+      "meanWinningHp": 36.74250000000001,
+      "meanWinSeconds": 22.891145833332025
+    },
+    {
+      "id": "yoji",
+      "name": "요지",
+      "games": 200,
+      "wins": 38,
+      "draws": 0,
+      "winRate": 0.19,
+      "winRateCI95": [
+        0.14167093792456506,
+        0.250013585744794
+      ],
+      "winVariance": 0.1539,
+      "meanSeconds": 20.403166666665513,
+      "meanSurvival": 20.38966666666551,
+      "dps": 4.472398892329058,
+      "damagePerBodyContact": 13.488706577974868,
+      "bodyContactsPerSecond": 0.33178570844710803,
+      "effectiveHits": 7.8,
+      "basicAttacks": 4.865,
+      "skillActivations": 0,
+      "skillDamageShare": 0.4057123694947239,
+      "meanObservedHealing": 0,
+      "ehpEstimate": 159.0217158736258,
+      "meanAppliedCcSeconds": 1.4696666666666665,
+      "meanTravelSpeed": 523.3247401228002,
+      "meanKnockbackInertiaEvents": 1.875,
+      "meanWallBounces": 22.245,
+      "meanWinningHp": 29.655526315789462,
+      "meanWinSeconds": 20.55701754385848
+    }
+  ]
+}

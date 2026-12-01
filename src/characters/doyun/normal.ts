@@ -1,5 +1,5 @@
 import type { DamageSource } from '../damageMatchups';
-import type { CharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
+import type { PlayableCharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
 import { formatCombatNumber } from '../../formatCombatNumber';
 import { getAttackPower } from '../../maingame/battleItems';
 
@@ -24,8 +24,14 @@ const SKILL_CONSTANTS = {
 // ═══════════════════════════════════════════
 // #region CONFIG — character stats & metadata
 // ═══════════════════════════════════════════
-export const doyunConfig: CharacterConfig = {
+export const doyunConfig: PlayableCharacterConfig = {
   id: 'doyun',
+  profile: {
+    archetype: '방어', secondary: '제어', trigger: 'gauge',
+    movement: '벽 반사 · 적 추적 덩크',
+    strength: '덩크 적중 후 보호막과 넉백',
+    weakness: '적중하지 못하면 보호막 공백',
+  },
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '도윤',

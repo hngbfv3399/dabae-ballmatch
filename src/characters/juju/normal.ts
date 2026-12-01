@@ -1,5 +1,5 @@
 import type { DamageSource } from '../damageMatchups';
-import type { CharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
+import type { PlayableCharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
 
 // ═══════════════════════════════════════════
 // #region TYPES
@@ -67,8 +67,14 @@ function findSafestEscapePoint(target: CharacterState, enemies: CharacterState[]
 // ═══════════════════════════════════════════
 // #region CONFIG — character stats & metadata
 // ═══════════════════════════════════════════
-export const jujuConfig: CharacterConfig = {
+export const jujuConfig: PlayableCharacterConfig = {
   id: 'juju',
+  profile: {
+    archetype: '제어', secondary: '방어', trigger: 'gauge',
+    movement: '벽 반사 · 블랙홀 흡입과 긴급 위치 교환',
+    strength: '광역 제어와 빈사 시 1회 탈출',
+    weakness: '무적이 끝난 뒤 저격과 지속 피해',
+  },
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '주주',

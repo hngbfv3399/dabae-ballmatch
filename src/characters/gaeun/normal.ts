@@ -1,5 +1,5 @@
 import type { DamageSource } from '../damageMatchups';
-import type { CharacterBehaviorContext, CharacterConfig, CharacterState } from '../character.interface';
+import type { CharacterBehaviorContext, PlayableCharacterConfig, CharacterState } from '../character.interface';
 import { isEnemy, nearestEnemy } from '../targeting';
 
 // #region TYPES
@@ -53,9 +53,15 @@ function clearLeap(char: GaeunState) {
 }
 // #endregion HELPERS
 
-export const gaeunConfig: CharacterConfig = {
+export const gaeunConfig: PlayableCharacterConfig = {
   // #region CONFIG
   id: 'gaeun',
+  profile: {
+    archetype: '고속', secondary: '폭발', trigger: 'gauge',
+    movement: '벽 반사 · 적을 추적하는 공중 도약',
+    strength: '도약 중 충돌·피해 회피와 확정 위치 압박',
+    weakness: '도약 사이 교란 피해',
+  },
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '가은',

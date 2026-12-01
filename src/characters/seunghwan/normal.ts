@@ -1,5 +1,5 @@
 import type { DamageSource } from '../damageMatchups';
-import type { CharacterBehaviorContext, CharacterConfig, CharacterState } from '../character.interface';
+import type { CharacterBehaviorContext, PlayableCharacterConfig, CharacterState } from '../character.interface';
 import { nearestEnemy } from '../targeting';
 
 // #region TYPES
@@ -123,9 +123,15 @@ function release(char: SeunghwanState) {
 }
 // #endregion HELPERS
 
-export const seunghwanConfig: CharacterConfig = {
+export const seunghwanConfig: PlayableCharacterConfig = {
   // #region CONFIG
   id: 'seunghwan',
+  profile: {
+    archetype: '제어', secondary: '지속', trigger: 'gauge-in-range',
+    movement: '벽 반사 · 철장 시전 중 제자리에서 적 포획',
+    strength: '한 명을 고정해 연속 난타',
+    weakness: '제어기를 받으면 철장 즉시 해제',
+  },
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '승환',

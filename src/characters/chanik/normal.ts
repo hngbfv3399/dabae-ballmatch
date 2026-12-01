@@ -1,5 +1,6 @@
+import { isEnemy } from '../targeting';
 import type { DamageSource } from '../damageMatchups';
-import type { CharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
+import type { PlayableCharacterConfig, CharacterState } from '../character.interface';
 
 // ═══════════════════════════════════════════
 // #region TYPES
@@ -21,6 +22,7 @@ interface ArtilleryStrike {
   durationLeft: number;
   shellTimer: number;
 }
+interface ChanikState extends CharacterState { activeStrikes?: ArtilleryStrike[]; projectiles?: Projectile[]; }
 // #endregion TYPES
 
 // ═══════════════════════════════════════════
@@ -34,14 +36,21 @@ const SKILL_CONSTANTS = {
   DAMAGE_TAKEN_PERCENT: { melee: 110, projectile: 100, precision: 110, impact: 105, area: 90, disruption: 110, attrition: 95 },
   WARNING_DURATION: 1.2,
   BOMBARDMENT_DURATION: 4.8,
+  ALERT_SPEED_MULTIPLIER: 0.8,
 };
 // #endregion CONSTANTS
 
 // ═══════════════════════════════════════════
 // #region CONFIG — character stats & metadata
 // ═══════════════════════════════════════════
-export const chanikConfig: CharacterConfig = {
+export const chanikConfig: PlayableCharacterConfig = {
   id: 'chanik',
+  profile: {
+    archetype: '폭발', secondary: '제어', trigger: 'gauge',
+    movement: '벽 반사 · 포격 경보로 적 감속',
+    strength: '광역 포격과 적의 이동 제한',
+    weakness: '경보 시간과 무작위 포탄 명중',
+  },
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '찬익',
@@ -89,41 +98,6 @@ export const chanikConfig: CharacterConfig = {
   onUpdate(char: CharacterState, dt: number, ctx) {
     const activeStrikes = ((char as any).activeStrikes || []) as ArtilleryStrike[];
     const projectiles = ((char as any).projectiles || []) as Projectile[];
-    const chars = ctx.characters;
-
-    // Apply speed reduction debuff to enemies inside alert zone
-    chars.forEach((enemy) => {
-      if (enemy.isDead || enemy.id === char.id) return;
-      const opp = enemy as any;
-      let isInsideZone = false;
-
-      activeStrikes.forEach((strike) => {
-        const dist = Math.hypot(enemy.x - strike.targetX, enemy.y - strike.targetY);
-        if (dist <= strike.radius) {
-          isInsideZone = true;
-        }
-      });
-
-      if (isInsideZone) {
-        if (!opp.chanikSlowApplied) {
-          opp.chanikSlowApplied = true;
-          opp.chanikOriginalSpeed = enemy.speed;
-          enemy.speed = enemy.speed * 0.8; // 20% slow
-          ctx.addFloatingText(enemy.x, enemy.y - 25, '🚨 공습경보 (이속 -20%)', '#ff3300', 1.0);
-          console.log(`🚨 [전술 감속] 찬익의 전탄 융단폭격 공습경보 작동 -> ${enemy.name} 이동 속도 20% 감소`);
-        }
-      } else {
-        if (opp.chanikSlowApplied) {
-          opp.chanikSlowApplied = false;
-          if (opp.chanikOriginalSpeed !== undefined) {
-            enemy.speed = opp.chanikOriginalSpeed;
-          }
-          ctx.addFloatingText(enemy.x, enemy.y - 25, '🚨 상황 해제', '#00ffcc', 1.0);
-          console.log(`🚨 [전술 감속 해제] ${enemy.name}의 공습 경보 감속이 종료되어 이동 속도 복구`);
-        }
-      }
-    });
-
     // 1. Strike timer and spawn projectiles
     activeStrikes.forEach((strike) => {
       if (strike.delayLeft > 0) {
@@ -180,7 +154,7 @@ export const chanikConfig: CharacterConfig = {
         // Apply 10 damage within 135px radius
         const targetRadius = 135;
         ctx.characters.forEach((enemy) => {
-          if (enemy.isDead || enemy.id === char.id) return;
+          if (!isEnemy(char, enemy)) return;
           const dist = Math.hypot(enemy.x - proj.targetX, enemy.y - proj.targetY);
           if (dist <= targetRadius) {
             ctx.dealDamage(char, enemy, 10, { kind: DAMAGE_SOURCES.bombardment.kind, fromSkill: true, text: '💥 BOMBARD!' });
@@ -215,22 +189,19 @@ export const chanikConfig: CharacterConfig = {
       }
     }
   },
+  getMovementMultiplier(source: ChanikState, target) {
+    const inAlert = isEnemy(source, target) && source.activeStrikes?.some((strike) =>
+      Math.hypot(target.x - strike.targetX, target.y - strike.targetY) <= strike.radius);
+    return inAlert ? SKILL_CONSTANTS.ALERT_SPEED_MULTIPLIER : 1;
+  },
   // #endregion UPDATE
 
   // ═══════════════════════════════════════════
   // #region DEATH — remove slow debuff on death
   // ═══════════════════════════════════════════
-  onDeath(_char: CharacterState, _killer: CharacterState, ctx: CharacterBehaviorContext) {
-    // If Chanik dies, restore speeds of all slowed characters
-    ctx.characters.forEach((enemy) => {
-      const opp = enemy as any;
-      if (opp.chanikSlowApplied && opp.chanikOriginalSpeed !== undefined) {
-        enemy.speed = opp.chanikOriginalSpeed;
-        opp.chanikSlowApplied = false;
-        ctx.addFloatingText(enemy.x, enemy.y - 25, '🚨 포격 취소 (이속 복구)', '#00ffcc', 1.0);
-        console.log(`🚨 [전술 감속 해제] 찬익 사망으로 인해 ${enemy.name}의 감속이 해제되고 속도가 복구되었습니다.`);
-      }
-    });
+  onDeath(char: ChanikState) {
+    char.activeStrikes = [];
+    char.projectiles = [];
   },
   // #endregion DEATH
 
