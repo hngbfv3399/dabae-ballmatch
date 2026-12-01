@@ -36,7 +36,9 @@ const SKILL_CONSTANTS = {
   BODY_RADIUS: 35,
   DAMAGE_TAKEN_PERCENT: { melee: 105, projectile: 100, precision: 110, impact: 95, area: 90, disruption: 90, attrition: 110 },
   BLACK_HOLE_DURATION: 2.25,
-  CORE_RADIUS: 167,
+  COLLAPSE_RADIUS: 167,
+  CORE_SLOW_RADIUS: 55,
+  CORE_MOVEMENT_MULTIPLIER: 0.5,
   AIM_OFFSET: 115,
   CORE_STUN: 0.45,
   ACTIVE_DAMAGE_FACTOR: 0.74,
@@ -78,8 +80,8 @@ export const jujuConfig: PlayableCharacterConfig = {
   id: 'juju',
   profile: {
     archetype: '영역', secondary: '반격', trigger: 'gauge',
-    movement: '고정된 특이점이 이동을 곡선으로 굽힘',
-    strength: '붕괴 중심에 남은 적을 넉백과 단발 제어',
+    movement: '나선 흡입 뒤 중심부에서 이동 감속',
+    strength: '중심부에 도달한 적이 붕괴 범위를 벗어나기 어려움',
     weakness: '특이점 외곽 또는 감면 중 원거리 압박',
   },
   physics: SKILL_CONSTANTS.PHYSICS,
@@ -92,16 +94,16 @@ export const jujuConfig: PlayableCharacterConfig = {
   attackPower: SKILL_CONSTANTS.BASE_ATTACK_POWER,
   baseAttackRange: SKILL_CONSTANTS.BASE_ATTACK_RANGE,
   skillName: '나선 특이점',
-  skillDescription: `적 방향에 ${SKILL_CONSTANTS.BLACK_HOLE_DURATION}초 동안 반경 ${SKILL_CONSTANTS.BLACK_HOLE_RADIUS}px의 특이점을 만듭니다. 적의 방향을 나선으로 틀며 붕괴 순간 중심 ${SKILL_CONSTANTS.CORE_RADIUS}px 안에 ${SKILL_CONSTANTS.BLACK_HOLE_COLLAPSE_DAMAGE} 피해와 짧은 기절을 줍니다. 활성 중 피해가 26% 감소하고, 빈사 시 한 번 안전 지점으로 이탈합니다.`,
+  skillDescription: `적 방향에 ${SKILL_CONSTANTS.BLACK_HOLE_DURATION}초 동안 반경 ${SKILL_CONSTANTS.BLACK_HOLE_RADIUS}px의 특이점을 만듭니다. 적을 나선으로 끌어당기고 중심 ${SKILL_CONSTANTS.CORE_SLOW_RADIUS}px 안에 들어온 적의 이동속도를 ${Math.round((1 - SKILL_CONSTANTS.CORE_MOVEMENT_MULTIPLIER) * 100)}% 낮춥니다. 붕괴 순간 반경 ${SKILL_CONSTANTS.COLLAPSE_RADIUS}px 안에 ${SKILL_CONSTANTS.BLACK_HOLE_COLLAPSE_DAMAGE} 피해와 짧은 기절을 줍니다. 활성 중 피해가 26% 감소하고, 빈사 시 한 번 안전 지점으로 이탈합니다.`,
   color: '#00bfff', // 홀로그램 하늘색
   skillChargeRate: SKILL_CONSTANTS.CHARGE_PER_SECOND,
   tier: 'S',
   role: 'Disabler',
-  detailedDescription: '주주는 적의 움직임을 지우는 대신 특이점을 중심으로 이동 방향을 휘게 만듭니다. 상대는 붕괴 전에 중심에서 벗어날 수 있습니다.',
+  detailedDescription: '주주는 적을 나선으로 끌어들입니다. 중심부에서 이동이 느려지며, 중심부를 벗어나거나 특이점이 붕괴하면 감속이 풀립니다.',
 // #endregion CONFIG
 
   // ═══════════════════════════════════════════
-  // #region SKILL_TRIGGER — spawn black hole & grant immunity
+  // #region SKILL_TRIGGER — spawn the black hole
   // ═══════════════════════════════════════════
   onSkillTrigger(char: CharacterState, ctx) {
     char.skillActive = true;
@@ -121,7 +123,7 @@ export const jujuConfig: PlayableCharacterConfig = {
   // #endregion SKILL_TRIGGER
 
   // ═══════════════════════════════════════════
-  // #region UPDATE — suction effect, black hole decay, immune timer
+  // #region UPDATE — suction, core slow, and collapse
   // ═══════════════════════════════════════════
   onUpdate(char: CharacterState, dt: number, ctx) {
     const js = char as JujuState;
@@ -183,11 +185,11 @@ export const jujuConfig: PlayableCharacterConfig = {
             const dy = enemy.y - bY;
             const dist = Math.hypot(dx, dy);
 
-            if (dist <= SKILL_CONSTANTS.CORE_RADIUS &&
+            if (dist <= SKILL_CONSTANTS.COLLAPSE_RADIUS &&
                 ctx.dealDamage(js, enemy, SKILL_CONSTANTS.BLACK_HOLE_COLLAPSE_DAMAGE, { kind: DAMAGE_SOURCES.collapse.kind, fromSkill: true, text: '특이점 붕괴' })) {
               ctx.applyStun(char, enemy, SKILL_CONSTANTS.CORE_STUN);
               
-              // Knockback outwards (speed 28.5)
+              // Knock back from the center.
               const angle = Math.atan2(dy, dx);
               enemy.vx = Math.cos(angle) * SKILL_CONSTANTS.BLACK_HOLE_KNOCKBACK_SPEED;
               enemy.vy = Math.sin(angle) * SKILL_CONSTANTS.BLACK_HOLE_KNOCKBACK_SPEED;
@@ -213,6 +215,13 @@ export const jujuConfig: PlayableCharacterConfig = {
     if (Math.random() < 0.08) {
       ctx.createParticle(js.x, js.y, '#00bfff', 2, 8);
     }
+  },
+  getMovementMultiplier(source: JujuState, target) {
+    if (!source.skillActive || source.isDead || source.blackHoleX === undefined || source.blackHoleY === undefined ||
+        !isEnemy(source, target) || target.airborneHeight || target.isCcImmune) return 1;
+
+    return Math.hypot(target.x - source.blackHoleX, target.y - source.blackHoleY) <= SKILL_CONSTANTS.CORE_SLOW_RADIUS
+      ? SKILL_CONSTANTS.CORE_MOVEMENT_MULTIPLIER : 1;
   },
   // #endregion UPDATE
 
@@ -303,11 +312,11 @@ export const jujuConfig: PlayableCharacterConfig = {
       
       const rotAngle = (Date.now() / 150) % (Math.PI * 2);
       canvasCtx.beginPath();
-      canvasCtx.arc(bX, bY, 55, rotAngle, rotAngle + Math.PI * 0.7);
+      canvasCtx.arc(bX, bY, SKILL_CONSTANTS.CORE_SLOW_RADIUS, rotAngle, rotAngle + Math.PI * 0.7);
       canvasCtx.stroke();
 
       canvasCtx.beginPath();
-      canvasCtx.arc(bX, bY, 55, rotAngle + Math.PI, rotAngle + Math.PI * 1.7);
+      canvasCtx.arc(bX, bY, SKILL_CONSTANTS.CORE_SLOW_RADIUS, rotAngle + Math.PI, rotAngle + Math.PI * 1.7);
       canvasCtx.stroke();
       
       canvasCtx.restore();
