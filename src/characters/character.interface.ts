@@ -4,6 +4,7 @@ import type { BattleInventory } from '../maingame/battleItems';
 export type CrowdControlType = 'stun' | 'confusion' | 'charm';
 
 export interface CharacterStatusEffect {
+  sourceId?: string;
   icon: string;
   label: string;
   timeLeft: number;
@@ -11,8 +12,22 @@ export interface CharacterStatusEffect {
   color: string;
 }
 
+export interface CharacterPhysics {
+  mass: number;
+  rebound: number;
+  recovery: number;
+  maxSpeedRatio: number;
+}
+
+export interface BodyImpact {
+  closingSpeed: number;
+  impulse: number;
+  normalX: number;
+  normalY: number;
+}
+
 export interface CharacterDesignProfile {
-  archetype: '폭발' | '방어' | '제어' | '반격' | '원거리' | '성장' | '소환' | '고속' | '지속' | '특수';
+  archetype: '폭발' | '방어' | '제어' | '반격' | '원거리' | '성장' | '소환' | '고속' | '지속' | '특수' | '돌진' | '상태 전환' | '회피' | '영역' | '중량' | '반발';
   secondary?: CharacterDesignProfile['archetype'];
   movement: string;
   trigger: 'gauge' | 'gauge-contact' | 'gauge-in-range' | 'gauge-and-periodic';
@@ -22,6 +37,7 @@ export interface CharacterDesignProfile {
 
 export interface CharacterBehaviorContext {
   characters: CharacterState[];
+  recordSkillActivation?: (fighter: CharacterState) => void;
   createParticle: (x: number, y: number, color: string, size?: number, life?: number) => void;
   createExplosion: (x: number, y: number, color: string, count?: number) => void;
   dealDamage: (attacker: CharacterState, target: CharacterState, amount: number, event: DamageEvent) => boolean;
@@ -39,6 +55,7 @@ export interface CharacterBehaviorContext {
 
 export interface CharacterConfig {
   profile?: CharacterDesignProfile;
+  physics?: CharacterPhysics;
   id: string;
   name: string;
   image?: string;          // 캐릭터 초상화 이미지 경로 (선택 사항)
@@ -68,6 +85,7 @@ export interface CharacterConfig {
   onUpdate?: (char: CharacterState, dt: number, ctx: CharacterBehaviorContext) => void;
   onAfterPhysics?: (char: CharacterState) => void;
   onCollisionWithTarget?: (char: CharacterState, opponent: CharacterState, ctx: CharacterBehaviorContext) => void;
+  onBodyImpact?: (char: CharacterState, opponent: CharacterState, impact: BodyImpact, ctx: CharacterBehaviorContext) => void;
   onWallCollision?: (char: CharacterState, ctx: CharacterBehaviorContext) => void;
   canBasicAttack?: (char: CharacterState) => boolean;
   getBasicAttackRange?: (char: CharacterState) => number;
@@ -104,6 +122,7 @@ export interface CharacterConfig {
 }
 
 export interface PlayableCharacterConfig extends CharacterConfig {
+  physics: CharacterPhysics;
   profile: CharacterDesignProfile;
   damageSources: readonly DamageSource[];
   damageTakenPercent: Record<MatchupDamageKind, number>;

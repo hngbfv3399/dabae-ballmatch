@@ -1,4 +1,5 @@
-import { isEnemy } from '../targeting';
+import { isEnemy, nearestEnemy } from '../targeting';
+import { predictBounce } from '../kinetics';
 import type { DamageSource } from '../damageMatchups';
 import type { PlayableCharacterConfig, CharacterState } from '../character.interface';
 
@@ -18,6 +19,7 @@ interface ArtilleryStrike {
   targetX: number;
   targetY: number;
   radius: number;
+  points?: { x: number; y: number }[];
   delayLeft: number;
   durationLeft: number;
   shellTimer: number;
@@ -33,9 +35,22 @@ const DAMAGE_SOURCES = {
 } as const satisfies Record<string, DamageSource>;
 
 const SKILL_CONSTANTS = {
+  MAX_HP: 160,
+  BASE_SPEED: 1.36,
+  BASE_ATTACK_POWER: 15,
+  BASE_ATTACK_RANGE: 45,
+  CHARGE_PER_SECOND: 12.5,
+  PHYSICS: { mass: 1.11, rebound: 0.92, recovery: 0.91, maxSpeedRatio: 3 },
+  BODY_RADIUS: 37,
   DAMAGE_TAKEN_PERCENT: { melee: 110, projectile: 100, precision: 110, impact: 105, area: 90, disruption: 110, attrition: 95 },
-  WARNING_DURATION: 1.2,
-  BOMBARDMENT_DURATION: 4.8,
+  WARNING_DURATION: 0.75,
+  BOMBARDMENT_DURATION: 1.8,
+  SHELL_COUNT: 5,
+  SHELL_SPACING: 0.32,
+  FLIGHT_SECONDS: 0.25,
+  EXPLOSION_RADIUS: 110,
+  SHELL_DAMAGE: 12,
+  PUSH: 3.5,
   ALERT_SPEED_MULTIPLIER: 0.8,
 };
 // #endregion CONSTANTS
@@ -46,49 +61,45 @@ const SKILL_CONSTANTS = {
 export const chanikConfig: PlayableCharacterConfig = {
   id: 'chanik',
   profile: {
-    archetype: '폭발', secondary: '제어', trigger: 'gauge',
-    movement: '벽 반사 · 포격 경보로 적 감속',
-    strength: '광역 포격과 적의 이동 제한',
-    weakness: '경보 시간과 무작위 포탄 명중',
+    archetype: '영역', secondary: '폭발', trigger: 'gauge',
+    movement: '적의 예상 경로에 포격선 배치',
+    strength: '예상이 맞으면 연속 폭발로 이동 방향 변경',
+    weakness: '예고된 원 밖으로 벗어나는 적',
   },
+  physics: SKILL_CONSTANTS.PHYSICS,
+  radius: SKILL_CONSTANTS.BODY_RADIUS,
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '찬익',
-  maxHp: 170,
-  speed: 1.3,
-  attackPower: 14,
-  baseAttackRange: 45,
-  skillName: '포격 지원 요청 (Artillery Strike)',
-  skillDescription: `8초 쿨타임. 맵 전체에 공습경보를 내리고 무차별 전탄 폭격을 요청합니다. 스킬이 유지되는 동안 맵 전체의 모든 적은 이동 속도가 20% 감소하며, ${SKILL_CONSTANTS.WARNING_DURATION}초 뒤 맵 전체 영역에 ${SKILL_CONSTANTS.BOMBARDMENT_DURATION}초 동안 포탄들이 무차별 연속 낙하하여 폭발당 반경 135px 범위에 10의 피해와 강한 넉백을 입힙니다.`,
+  maxHp: SKILL_CONSTANTS.MAX_HP,
+  speed: SKILL_CONSTANTS.BASE_SPEED,
+  attackPower: SKILL_CONSTANTS.BASE_ATTACK_POWER,
+  baseAttackRange: SKILL_CONSTANTS.BASE_ATTACK_RANGE,
+  skillName: '차단 포격선',
+  skillDescription: `충전 후 가장 가까운 적의 예상 이동 경로에 ${SKILL_CONSTANTS.SHELL_COUNT}개의 표식을 표시합니다. ${SKILL_CONSTANTS.WARNING_DURATION}초 뒤 순서대로 포격해 각 지점 반경 ${SKILL_CONSTANTS.EXPLOSION_RADIUS}px에 ${SKILL_CONSTANTS.SHELL_DAMAGE} 피해와 넉백을 줍니다. 경보 감속은 포격선 안의 적에게만 적용합니다.`,
   color: '#4b5320', // 군용 국방색
-  skillChargeRate: 12.5, // 8초 쿨타임 (100 / 8 = 12.5)
+  skillChargeRate: SKILL_CONSTANTS.CHARGE_PER_SECOND,
   tier: 'A',
   role: 'Nuker',
-  detailedDescription: '찬익은 광역 전탄 포격을 요청하여 맵 전체에 무차별 폭격을 쏟아붓는 포격형 누커 캐릭터입니다. 스킬이 켜지면 공습경보와 함께 전장에 있는 모든 적의 이동 속도를 감소시키며, 연속으로 무차별 낙하하는 포탄을 투하해 대량의 넉백과 누적 대미지를 가해 전장 전체를 초토화시킵니다.',
+  detailedDescription: '찬익은 적의 이동을 보고 예상 경로를 폭격합니다. 폭발들은 다른 위치에 떨어지고, 표식을 본 상대는 벽이나 충돌로 경로를 바꿀 수 있습니다.',
 // #endregion CONFIG
 
   // ═══════════════════════════════════════════
   // #region SKILL_TRIGGER — request artillery strike
   // ═══════════════════════════════════════════
-  onSkillTrigger(char: CharacterState, ctx) {
-    // Keep the skill active for the complete warning and bombardment sequence.
-    // The common engine only starts filling the gauge after this becomes false.
-    char.skillActive = true;
-
-    ctx.addFloatingText(char.x, char.y - 45, '🚨 공습경보 발령!', '#ff3300', SKILL_CONSTANTS.WARNING_DURATION);
-    console.log(`📻 [포격 요청] 찬익 -> 맵 전체 무차별 전탄 융단폭격 지원 요청! (공습경보 가동)`);
-    ctx.logMessage?.(`📻 [포격 요청] 찬익 ➡️ 맵 전체 무차별 융단폭격 개시!`, 'skill');
-
-    const activeStrikes = (char as any).activeStrikes || [];
-    activeStrikes.push({
-      targetX: ctx.arenaWidth / 2,
-      targetY: ctx.arenaHeight / 2,
-      radius: Math.hypot(ctx.arenaWidth, ctx.arenaHeight),
-      delayLeft: SKILL_CONSTANTS.WARNING_DURATION,
-      durationLeft: SKILL_CONSTANTS.BOMBARDMENT_DURATION,
-      shellTimer: 0
-    });
-    (char as any).activeStrikes = activeStrikes;
+  onSkillTrigger(char: ChanikState, ctx) {
+    const target = nearestEnemy(char, ctx.characters);
+    if (!target) {
+      char.skillActive = false;
+      return;
+    }
+    const points = Array.from({ length: SKILL_CONSTANTS.SHELL_COUNT }, (_, index) =>
+      predictBounce(target, SKILL_CONSTANTS.WARNING_DURATION + SKILL_CONSTANTS.FLIGHT_SECONDS + index * SKILL_CONSTANTS.SHELL_SPACING, ctx));
+    char.activeStrikes = [{
+      targetX: points[0].x, targetY: points[0].y, radius: SKILL_CONSTANTS.EXPLOSION_RADIUS,
+      points, delayLeft: SKILL_CONSTANTS.WARNING_DURATION, durationLeft: SKILL_CONSTANTS.BOMBARDMENT_DURATION, shellTimer: 0,
+    }];
+    ctx.addFloatingText(char.x, char.y - char.radius, '포격선 예고', '#ff6633', SKILL_CONSTANTS.WARNING_DURATION);
   },
   // #endregion SKILL_TRIGGER
 
@@ -102,17 +113,14 @@ export const chanikConfig: PlayableCharacterConfig = {
     activeStrikes.forEach((strike) => {
       if (strike.delayLeft > 0) {
         strike.delayLeft -= dt;
-        if (Math.random() < 0.3) {
-          ctx.createParticle(Math.random() * ctx.arenaWidth, Math.random() * ctx.arenaHeight, '#ff3300', 2, 5);
-        }
       } else if (strike.durationLeft > 0) {
         strike.durationLeft -= dt;
         strike.shellTimer -= dt;
         if (strike.shellTimer <= 0) {
-          strike.shellTimer = 0.15; // Shoot every 0.15s
-          
-          const bombX = Math.random() * ctx.arenaWidth;
-          const bombY = Math.random() * ctx.arenaHeight;
+          strike.shellTimer += SKILL_CONSTANTS.SHELL_SPACING;
+          const point = strike.points?.shift();
+          if (!point) return;
+          const { x: bombX, y: bombY } = point;
 
           projectiles.push({
             startX: bombX - 100,
@@ -132,7 +140,7 @@ export const chanikConfig: PlayableCharacterConfig = {
 
     // 2. Missile flight and explosions
     projectiles.forEach((proj) => {
-      proj.progress += dt * 4.0; // Reach target in 0.25 seconds
+      proj.progress += dt / SKILL_CONSTANTS.FLIGHT_SECONDS;
       
       const curX = proj.startX + (proj.targetX - proj.startX) * proj.progress;
       const curY = proj.startY + (proj.targetY - proj.startY) * proj.progress;
@@ -152,17 +160,17 @@ export const chanikConfig: PlayableCharacterConfig = {
         ctx.addFloatingText(proj.targetX, proj.targetY - 20, '💥 BOMB!', '#ff3300', 1.0);
 
         // Apply 10 damage within 135px radius
-        const targetRadius = 135;
+        const targetRadius = SKILL_CONSTANTS.EXPLOSION_RADIUS;
         ctx.characters.forEach((enemy) => {
           if (!isEnemy(char, enemy)) return;
           const dist = Math.hypot(enemy.x - proj.targetX, enemy.y - proj.targetY);
           if (dist <= targetRadius) {
-            ctx.dealDamage(char, enemy, 10, { kind: DAMAGE_SOURCES.bombardment.kind, fromSkill: true, text: '💥 BOMBARD!' });
+            if (!ctx.dealDamage(char, enemy, SKILL_CONSTANTS.SHELL_DAMAGE, { kind: DAMAGE_SOURCES.bombardment.kind, fromSkill: true, text: '차단 포격' })) return;
             
             // Strong explosion knockback
             const kAngle = Math.atan2(enemy.y - proj.targetY, enemy.x - proj.targetX);
-            enemy.vx += Math.cos(kAngle) * 8;
-            enemy.vy += Math.sin(kAngle) * 8;
+            enemy.vx += Math.cos(kAngle) * SKILL_CONSTANTS.PUSH;
+            enemy.vy += Math.sin(kAngle) * SKILL_CONSTANTS.PUSH;
           }
         });
       }
@@ -191,7 +199,7 @@ export const chanikConfig: PlayableCharacterConfig = {
   },
   getMovementMultiplier(source: ChanikState, target) {
     const inAlert = isEnemy(source, target) && source.activeStrikes?.some((strike) =>
-      Math.hypot(target.x - strike.targetX, target.y - strike.targetY) <= strike.radius);
+      (strike.points ?? [{ x: strike.targetX, y: strike.targetY }]).some((point) => Math.hypot(target.x - point.x, target.y - point.y) <= strike.radius));
     return inAlert ? SKILL_CONSTANTS.ALERT_SPEED_MULTIPLIER : 1;
   },
   // #endregion UPDATE
@@ -215,6 +223,18 @@ export const chanikConfig: PlayableCharacterConfig = {
     // 1. Siren warnings and alert zone dashed lines
     canvasCtx.save();
     activeStrikes.forEach((strike) => {
+      if (strike.points) {
+        canvasCtx.strokeStyle = 'rgba(255, 112, 62, 0.72)';
+        canvasCtx.lineWidth = 2;
+        canvasCtx.setLineDash([4, 5]);
+        for (const point of strike.points) {
+          canvasCtx.beginPath();
+          canvasCtx.arc(point.x, point.y, strike.radius, 0, Math.PI * 2);
+          canvasCtx.stroke();
+        }
+        canvasCtx.setLineDash([]);
+        return;
+      }
       if (strike.radius >= Math.hypot(canvasCtx.canvas.width, canvasCtx.canvas.height)) {
         // Siren border lines
         canvasCtx.strokeStyle = 'rgba(255, 0, 0, 0.45)';

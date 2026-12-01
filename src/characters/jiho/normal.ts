@@ -17,22 +17,26 @@ const DAMAGE_SOURCES = {
 } as const satisfies Record<string, DamageSource>;
 
 const SKILL_CONSTANTS = {
+  MAX_HP: 153,
+  BASE_SPEED: 1.37,
+  BASE_ATTACK_POWER: 13,
+  BASE_ATTACK_RANGE: 47,
+  PHYSICS: { mass: 1.04, rebound: 0.95, recovery: 0.85, maxSpeedRatio: 3.13 },
+  BODY_RADIUS: 35,
   DAMAGE_TAKEN_PERCENT: { melee: 110, projectile: 100, precision: 105, impact: 105, area: 100, disruption: 90, attrition: 95 },
   COOLDOWN: 5,
-  BUG_CHANCE: 0.4,
-  BUG_DURATION: 3.0,
-  BUG_SPEED_DEBUFF: 30, // 30% speed reduction
-  CRASH_CHANCE: 0.5,
-  CRASH_DMG: 20,
+  BUG_DURATION: 4.0,
+  BUG_SPEED_DEBUFF: 18, // 30% speed reduction
+  CRASH_DMG: 10,
   CRASH_STUN_DURATION: 1.0,
   CRASH_SPLASH_RADIUS: 120,
-  CRASH_SPLASH_DMG: 15,
+  CRASH_SPLASH_DMG: 9,
   TYPING_DURATION: 2.0,
   COMPILE_SUCCESS_CHANCE: 0.65,
   COMPILE_SUCCESS_SPLASH_RADIUS: 150,
   COMPILE_SUCCESS_SPLASH_DMG: 25,
   COMPILE_BUFF_DURATION: 5.0,
-  COMPILE_HEAL_PCT: 30, // 30% heal
+  COMPILE_HEAL_PCT: 24, // 30% heal
   COMPILE_SPEED_MULTIPLIER: 2.0,
   COMPILE_ATK_MULTIPLIER: 2.2,
   COMPILE_FAIL_STUN_DURATION: 1.7,
@@ -46,25 +50,27 @@ const SKILL_CONSTANTS = {
 export const jihoConfig: PlayableCharacterConfig = {
   id: 'jiho',
   profile: {
-    archetype: '특수', secondary: '제어', trigger: 'gauge',
+    archetype: '상태 전환', secondary: '제어', trigger: 'gauge',
     movement: '벽 반사 · 컴파일 중 정지',
-    strength: '버그에서 런타임 에러로 연계',
-    weakness: '컴파일 실패와 시전 중 접근',
+    strength: '같은 적에게 두 번 적중하면 확정 런타임 에러',
+    weakness: '버그가 만료되기 전 접전을 끊는 적',
   },
+  physics: SKILL_CONSTANTS.PHYSICS,
+  radius: SKILL_CONSTANTS.BODY_RADIUS,
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '지호',
-  maxHp: 160,
-  speed: 1.4,
-  attackPower: 10,
-  baseAttackRange: 45,
-  skillName: '코드 컴파일 및 실행',
-  skillDescription: `${SKILL_CONSTANTS.COOLDOWN}초 쿨타임. 기본 공격 시 ${SKILL_CONSTANTS.BUG_CHANCE * 100}% 확률로 ${SKILL_CONSTANTS.BUG_DURATION}초간 [버그] 디버프(이속 ${SKILL_CONSTANTS.BUG_SPEED_DEBUFF}% 감소)를 걸며, 디버프 적용 시 ${SKILL_CONSTANTS.CRASH_CHANCE * 100}% 확률로 [런타임 에러](${SKILL_CONSTANTS.CRASH_DMG} 피해 + ${SKILL_CONSTANTS.CRASH_STUN_DURATION}초 기절 및 주변 ${SKILL_CONSTANTS.CRASH_SPLASH_RADIUS}px 적들에게 ${SKILL_CONSTANTS.CRASH_SPLASH_DMG} 광역 피해)를 입힙니다. 스킬 성공 시 주변에 ${SKILL_CONSTANTS.COMPILE_SUCCESS_SPLASH_DMG}의 광역 피해와 넉백을 주고 버프를 얻으며, 실패 시 ${SKILL_CONSTANTS.COMPILE_FAIL_STUN_DURATION}초 동안 기절합니다.`,
+  maxHp: SKILL_CONSTANTS.MAX_HP,
+  speed: SKILL_CONSTANTS.BASE_SPEED,
+  attackPower: SKILL_CONSTANTS.BASE_ATTACK_POWER,
+  baseAttackRange: SKILL_CONSTANTS.BASE_ATTACK_RANGE,
+  skillName: '버그 체인 · 런타임 에러',
+  skillDescription: `평타가 적중하면 적에게 ${SKILL_CONSTANTS.BUG_DURATION}초간 버그를 남겨 이동을 ${SKILL_CONSTANTS.BUG_SPEED_DEBUFF}% 늦춥니다. 만료 전 같은 적을 다시 맞히면 버그를 지우면서 ${SKILL_CONSTANTS.CRASH_DMG} 피해와 ${SKILL_CONSTANTS.CRASH_STUN_DURATION}초 기절을 일으킵니다. 충전 후에는 멈춰 코딩하고 컴파일 결과에 따라 강화 또는 자해와 기절이 발생합니다.`,
   color: '#00ffcc',       // Terminal green
   skillChargeRate: 100 / SKILL_CONSTANTS.COOLDOWN,
   tier: 'A',
   role: 'Specialist',
-  detailedDescription: `지호는 버그와 컴파일 성공 여부에 따라 전투가 달라지는 변수형 캐릭터입니다. 기본 공격에 버그가 발동하면 적이 느려지고, 같은 타격에서 추가 확률로 런타임 에러가 발생해 ${SKILL_CONSTANTS.CRASH_STUN_DURATION}초 기절과 주변 피해를 줍니다.`,
+  detailedDescription: '지호는 첫 유효 평타로 버그를 심고 두 번째 타격으로 실행합니다. 먼저 공격한 상대를 곧바로 따라잡을수록 연계가 살아납니다.',
 // #endregion CONFIG
 
   // ═══════════════════════════════════════════
@@ -73,41 +79,21 @@ export const jihoConfig: PlayableCharacterConfig = {
   onBasicAttack(char: JihoState, opponent: CharacterState, ctx, didDamage) {
     if (!didDamage || !isEnemy(char, opponent)) return;
 
-    // 40% chance to apply bug debuff
-    if (Math.random() < SKILL_CONSTANTS.BUG_CHANCE) {
-      char.bugTimers ??= new Map();
-      if (!char.bugTimers.has(opponent.id)) {
-        ctx.logMessage?.(`🐛 [버그] ${opponent.name} 이동속도 −${SKILL_CONSTANTS.BUG_SPEED_DEBUFF}%`, 'damage');
-      }
+    char.bugTimers ??= new Map();
+    if (!char.bugTimers.delete(opponent.id)) {
       char.bugTimers.set(opponent.id, SKILL_CONSTANTS.BUG_DURATION);
+      ctx.addFloatingText(opponent.x, opponent.y - opponent.radius, '버그 1/2', char.color);
+      return;
+    }
 
-      // 50% chance for runtime error crash
-      if (Math.random() < SKILL_CONSTANTS.CRASH_CHANCE) {
-        console.log(`💥 [디버프 격발] 지호 -> ${opponent.name} | [런타임 에러] 연쇄 충돌 발생!`);
-        ctx.logMessage?.(`💥 [런타임 에러 격발] 지호 ➡️ ${opponent.name} | 연쇄 런타임 에러 (${SKILL_CONSTANTS.CRASH_DMG} 피해, ${SKILL_CONSTANTS.CRASH_STUN_DURATION}초 기절)`, 'damage');
-        ctx.dealDamage(char, opponent, SKILL_CONSTANTS.CRASH_DMG, { kind: DAMAGE_SOURCES.crash.kind, text: '💻 CRASH & STUN!' });
-        ctx.applyStun(char, opponent, SKILL_CONSTANTS.CRASH_STUN_DURATION);
-        ctx.createExplosion(opponent.x, opponent.y, '#ff3366', 15);
+    const hit = ctx.dealDamage(char, opponent, SKILL_CONSTANTS.CRASH_DMG, { kind: DAMAGE_SOURCES.crash.kind, text: '런타임 에러' });
+    if (hit) ctx.applyStun(char, opponent, SKILL_CONSTANTS.CRASH_STUN_DURATION);
+    ctx.createExplosion(opponent.x, opponent.y, char.color, 12);
 
-        // Splash damage to enemies within 120px (excluding attacker and main target)
-        ctx.characters.forEach((enemy) => {
-          if (!isEnemy(char, enemy) || enemy.id === opponent.id) return;
-          const dist = Math.hypot(enemy.x - opponent.x, enemy.y - opponent.y);
-          if (dist <= SKILL_CONSTANTS.CRASH_SPLASH_RADIUS) {
-            ctx.dealDamage(char, enemy, SKILL_CONSTANTS.CRASH_SPLASH_DMG, { kind: DAMAGE_SOURCES.crashSplash.kind, text: '⚡ AOE ERROR!' });
-            ctx.createExplosion(enemy.x, enemy.y, '#ff3366', 6);
-            
-            // Knockback
-            const kAngle = Math.atan2(enemy.y - opponent.y, enemy.x - opponent.x);
-            enemy.vx += Math.cos(kAngle) * 3;
-            enemy.vy += Math.sin(kAngle) * 3;
-          }
-        });
-
-        ctx.createExplosion(opponent.x, opponent.y, '#00ffcc', 10);
-      } else {
-        ctx.addFloatingText(opponent.x, opponent.y - 25, '🐛 BUG DETECTED', '#00ffcc', 1.2);
-        ctx.createParticle(opponent.x, opponent.y, '#00ffcc', 4, 8);
+    for (const enemy of ctx.characters) {
+      if (!isEnemy(char, enemy) || enemy === opponent || enemy.airborneHeight) continue;
+      if (Math.hypot(enemy.x - opponent.x, enemy.y - opponent.y) <= SKILL_CONSTANTS.CRASH_SPLASH_RADIUS) {
+        ctx.dealDamage(char, enemy, SKILL_CONSTANTS.CRASH_SPLASH_DMG, { kind: DAMAGE_SOURCES.crashSplash.kind, text: '연쇄 오류' });
       }
     }
   },

@@ -1,9 +1,9 @@
-import type { CharacterState } from '../characters/character.interface';
+import type { BodyImpact, CharacterState } from '../characters/character.interface';
+import { getBaseCharacterPhysics } from '../characters/characterStats';
 
 const PHYSICS_TUNING = {
   WALL_DEFLECTION_RADIANS: 0.14,
   CHARACTER_TANGENT_DEFLECTION_RATIO: 0.12,
-  MAX_KNOCKBACK_SPEED_MULTIPLIER: 4,
   INERTIA_VELOCITY_PRESERVATION: 0.88,
 };
 
@@ -35,28 +35,37 @@ export function checkWallCollision(
   debug = PHYSICS_DEBUG_LOGGING,
 ): boolean {
   let collided = false;
+  const rebound = restitution * getBaseCharacterPhysics(char).rebound;
   const beforeCollision = debug ? getVelocityDebug(char) : undefined;
 
   // 좌우 벽 충돌
   if (char.x - char.radius < 0) {
     char.x = char.radius;
-    char.vx = -char.vx * restitution;
-    collided = true;
+    if (char.vx < 0) {
+      char.vx = -char.vx * rebound;
+      collided = true;
+    }
   } else if (char.x + char.radius > width) {
     char.x = width - char.radius;
-    char.vx = -char.vx * restitution;
-    collided = true;
+    if (char.vx > 0) {
+      char.vx = -char.vx * rebound;
+      collided = true;
+    }
   }
 
   // 상하 벽 충돌
   if (char.y - char.radius < 0) {
     char.y = char.radius;
-    char.vy = -char.vy * restitution;
-    collided = true;
+    if (char.vy < 0) {
+      char.vy = -char.vy * rebound;
+      collided = true;
+    }
   } else if (char.y + char.radius > height) {
     char.y = height - char.radius;
-    char.vy = -char.vy * restitution;
-    collided = true;
+    if (char.vy > 0) {
+      char.vy = -char.vy * rebound;
+      collided = true;
+    }
   }
 
   // 완전 축 반사만 반복되면 궤적이 지나치게 직선적이므로, 벽 충돌마다 미세한 편향을 준다.
@@ -74,14 +83,14 @@ export function checkWallCollision(
 
 /**
  * 두 캐릭터 간 탄성 충돌을 계산하고 속도와 위치를 업데이트합니다.
- * 충돌 시 true를 반환하고, 기본 물리 충돌 이벤트 콜백을 실행할 수 있습니다.
+ * 실제 접근 충격의 방향과 크기를 반환한다. 이미 분리되는 겹침은 보정만 한다.
  */
 export function resolveCollision(
   c1: CharacterState,
   c2: CharacterState,
   restitution: number = 1.0,
   debug = PHYSICS_DEBUG_LOGGING,
-): boolean {
+): BodyImpact | false {
   if (c1.isDead || c2.isDead) return false;
 
   const dx = c2.x - c1.x;
@@ -102,14 +111,21 @@ export function resolveCollision(
   // 1. 중첩 해결 (Overlap resolution)
   // 캐릭터들이 서로 겹쳐서 끼는 현상을 방지합니다.
   const overlap = minDistance - distance;
-  // 각 캐릭터를 서로 반대 방향으로 절반씩 밀어냄
+  // 각 캐릭터를 질량의 역수에 비례해 반대 방향으로 밀어냅니다.
   const nx = distance === 0 ? 1 : dx / distance;
   const ny = distance === 0 ? 0 : dy / distance;
 
-  c1.x -= nx * (overlap / 2);
-  c1.y -= ny * (overlap / 2);
-  c2.x += nx * (overlap / 2);
-  c2.y += ny * (overlap / 2);
+  const physics1 = getBaseCharacterPhysics(c1);
+  const physics2 = getBaseCharacterPhysics(c2);
+  const inverseMass1 = 1 / physics1.mass;
+  const inverseMass2 = 1 / physics2.mass;
+  const inverseMassSum = inverseMass1 + inverseMass2;
+
+  const separation = overlap / inverseMassSum;
+  c1.x -= nx * separation * inverseMass1;
+  c1.y -= ny * separation * inverseMass1;
+  c2.x += nx * separation * inverseMass2;
+  c2.y += ny * separation * inverseMass2;
 
   // 2. 탄성 충돌 물리 계산 (Elastic Collision)
   // 상대 속도 구하기
@@ -121,23 +137,22 @@ export function resolveCollision(
 
   // 두 캐릭터가 서로 다가오고 있는 경우에만 속도를 갱신 (이미 멀어지는 중이면 패스)
   if (vn > 0) {
-    // 질량이 동일하다고 가정 (m1 = m2)
-    // 충격량 impulse = (1 + restitution) * vn / (1/m1 + 1/m2) = (1 + restitution) * vn / 2
-    const impulse = ((1 + restitution) * vn) / 2;
+    const rebound = restitution * Math.sqrt(physics1.rebound * physics2.rebound);
+    const impulse = ((1 + rebound) * vn) / inverseMassSum;
 
-    c1.vx -= impulse * nx;
-    c1.vy -= impulse * ny;
-    c2.vx += impulse * nx;
-    c2.vy += impulse * ny;
+    c1.vx -= impulse * nx * inverseMass1;
+    c1.vy -= impulse * ny * inverseMass1;
+    c2.vx += impulse * nx * inverseMass2;
+    c2.vy += impulse * ny * inverseMass2;
 
-    // 접선 방향의 미세한 충격을 더해 공처럼 자연스러운 비스듬한 반사 궤적을 만든다.
     const tangentX = -ny;
     const tangentY = nx;
-    const tangentImpulse = Math.abs(vn) * PHYSICS_TUNING.CHARACTER_TANGENT_DEFLECTION_RATIO * (Math.random() < 0.5 ? -1 : 1);
-    c1.vx += tangentX * tangentImpulse;
-    c1.vy += tangentY * tangentImpulse;
-    c2.vx -= tangentX * tangentImpulse;
-    c2.vy -= tangentY * tangentImpulse;
+    const tangentImpulse = (2 * vn / inverseMassSum) * PHYSICS_TUNING.CHARACTER_TANGENT_DEFLECTION_RATIO *
+      (Math.random() < 0.5 ? -1 : 1);
+    c1.vx += tangentX * tangentImpulse * inverseMass1;
+    c1.vy += tangentY * tangentImpulse * inverseMass1;
+    c2.vx -= tangentX * tangentImpulse * inverseMass2;
+    c2.vy -= tangentY * tangentImpulse * inverseMass2;
 
     if (c1HasInertia && !c2HasInertia) {
       c1.vx = c1VelocityBefore.vx * PHYSICS_TUNING.INERTIA_VELOCITY_PRESERVATION + c1.vx * (1 - PHYSICS_TUNING.INERTIA_VELOCITY_PRESERVATION);
@@ -157,7 +172,7 @@ export function resolveCollision(
       console.log(`💥 [캐릭터 충돌] ${c1.name} | 속도 ${c1Before.speed} → ${c1After.speed}, 각도 ${c1Before.angle}° → ${c1After.angle}° | ${c2.name} | 속도 ${c2Before.speed} → ${c2After.speed}, 각도 ${c2Before.angle}° → ${c2After.angle}°`);
     }
 
-    return true;
+    return { closingSpeed: vn, impulse, normalX: nx, normalY: ny };
   }
 
   return false;
@@ -171,7 +186,7 @@ export function limitMinSpeed(char: CharacterState) {
   // 속도 가중치는 캐릭터 속도 스탯(2.2, 1.1 등)에 비례
   const baseDesiredSpeed = 3.5 * char.speed; 
   const minLimit = baseDesiredSpeed * 0.8;
-  const maxLimit = baseDesiredSpeed * PHYSICS_TUNING.MAX_KNOCKBACK_SPEED_MULTIPLIER;
+  const maxLimit = baseDesiredSpeed * getBaseCharacterPhysics(char).maxSpeedRatio;
 
   if (currentSpeed < minLimit) {
     // 최소 속도 보장
@@ -184,4 +199,17 @@ export function limitMinSpeed(char: CharacterState) {
     char.vx *= ratio;
     char.vy *= ratio;
   }
+}
+
+
+// Relax toward cruise speed without redirecting the ball or restarting a stopped fighter.
+export function recoverFlightSpeed(char: CharacterState, dt: number) {
+  if (char.skillActive || char.isStunned || char.isConfused || char.knockbackInertiaLeft) return;
+  const { recovery } = getBaseCharacterPhysics(char);
+  const speed = Math.hypot(char.vx, char.vy);
+  if (!recovery || speed === 0) return;
+  const cruise = 3.5 * char.speed;
+  const ratio = (cruise + (speed - cruise) * Math.exp(-recovery * dt)) / speed;
+  char.vx *= ratio;
+  char.vy *= ratio;
 }

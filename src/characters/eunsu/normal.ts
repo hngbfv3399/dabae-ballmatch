@@ -1,10 +1,11 @@
 import type { DamageSource } from '../damageMatchups';
 import type { PlayableCharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
-import { isEnemy, rosterId, summonOwnerId } from '../targeting';
+import { isEnemy, nearestEnemy, rosterId, summonOwnerId } from '../targeting';
 
 // #region TYPES
 interface EunsuState extends CharacterState {
   cloneSequence?: number;
+  relayCooldown?: number;
 }
 // #endregion TYPES
 
@@ -16,9 +17,25 @@ const DAMAGE_SOURCES = {
 } as const satisfies Record<string, DamageSource>;
 
 const SKILL_CONSTANTS = {
-  CLONE_HP: 60,
-  CLONE_ATTACK: 11,
-  DAMAGE_TAKEN_PERCENT: { melee: 90, projectile: 110, precision: 95, impact: 105, area: 115, disruption: 100, attrition: 105 },
+  MAX_HP: 141,
+  BASE_SPEED: 1.39,
+  BASE_ATTACK_POWER: 15,
+  BASE_ATTACK_RANGE: 45,
+  CHARGE_PER_SECOND: 11.5,
+  PHYSICS: { mass: 0.97, rebound: 0.98, recovery: 1.0, maxSpeedRatio: 3.2 },
+  BODY_RADIUS: 34,
+  CLONE_HP: 46,
+  CLONE_ATTACK: 10,
+  CLONE_RADIUS: 24,
+  CLONE_SPEED: 1,
+  CLONE_ATTACK_RANGE: 45,
+  FLANK_DISTANCE: 126,
+  CLONE_LAUNCH_SPEED: 3.9,
+  RELAY_RADIUS: 140,
+  RELAY_DELAY: 1.5,
+  RELAY_HIT_DAMAGE: 7,
+  RELAY_STUN: 0.4,
+  DAMAGE_TAKEN_PERCENT: { melee: 90, projectile: 110, precision: 95, impact: 105, area: 110, disruption: 100, attrition: 105 },
 };
 // #endregion CONSTANTS
 
@@ -27,48 +44,51 @@ const SKILL_CONSTANTS = {
 export const eunsuConfig: PlayableCharacterConfig = {
   id: 'eunsu',
   profile: {
-    archetype: '소환', secondary: '제어', trigger: 'gauge',
-    movement: '벽 반사 · 독립적으로 움직이는 분신',
-    strength: '분신으로 타격 기회를 늘리고 접촉 기절',
-    weakness: '소환 실패와 분신을 함께 맞히는 광역 피해',
+    archetype: '소환', secondary: '돌진', trigger: 'gauge',
+    movement: '표적의 반대쪽으로 분신을 보내 협공',
+    strength: '분신 근처에서 본체가 충돌하면 확정 협공',
+    weakness: '분신과의 사각이 생기거나 광역 피해에 노출',
   },
+  physics: SKILL_CONSTANTS.PHYSICS,
+  radius: SKILL_CONSTANTS.BODY_RADIUS,
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '은수',
-  maxHp: 130,
-  speed: 1.3,
-  attackPower: 16,
-  baseAttackRange: 45,
-  skillName: '색욕의 도플갱어',
-  skillDescription: '10초 쿨타임. 스킬 사용 시 80% 확률로 자신과 비슷한 약체 분신(은수 분신)을 소환하고, 20% 확률로 실패합니다. 패시브: 적과 접촉 충돌 시 25% 확률로 상대를 0.8초간 기절시키며 "팡! 팡!" 연속 2연타 타격 대미지를 입힙니다.',
+  maxHp: SKILL_CONSTANTS.MAX_HP,
+  speed: SKILL_CONSTANTS.BASE_SPEED,
+  attackPower: SKILL_CONSTANTS.BASE_ATTACK_POWER,
+  baseAttackRange: SKILL_CONSTANTS.BASE_ATTACK_RANGE,
+  skillName: '도플갱어 협공',
+  skillDescription: `적의 반대편에 체력 ${SKILL_CONSTANTS.CLONE_HP}의 분신 하나를 소환합니다. 분신이 살아 있으면 새 소환은 대기합니다. 본체가 분신 ${SKILL_CONSTANTS.RELAY_RADIUS}px 안에 있는 적과 튕기면 ${SKILL_CONSTANTS.RELAY_DELAY}초 간격으로 ${SKILL_CONSTANTS.RELAY_HIT_DAMAGE}씩 두 번 타격하고 짧게 기절시킵니다.`,
   color: '#ff007f', // 딥 마젠타
-  skillChargeRate: 10, // 10초 쿨타임
+  skillChargeRate: SKILL_CONSTANTS.CHARGE_PER_SECOND,
   tier: 'A',
   role: 'Summoner',
-  detailedDescription: '은수는 접촉으로 적을 기절시키고 도플갱어와 함께 싸우는 소환형 캐릭터입니다. 스킬이 성공할 때마다 약화된 분신 하나가 나타나 본체와 같은 팀에서 적을 공격합니다.',
+  detailedDescription: '은수는 표적의 반대편에 분신을 보내 이동 경로를 교차시킵니다. 분신이 적과 가까워야 본체의 몸통 충돌이 협공으로 이어집니다.',
 // #endregion CONFIG
 
   // ═══════════════════════════════════════════
   // #region SKILL_TRIGGER — spawn clone
   // ═══════════════════════════════════════════
+  canStartSkill(char, ctx) {
+    return !ctx.characters.some((other) => !other.isDead && summonOwnerId(other) === char.id);
+  },
   onSkillTrigger(char: EunsuState, ctx) {
     // Restart cooldown immediately
     char.skillActive = false;
     char.skillDurationLeft = 0;
 
-    // 20% chance to fail clone spawn
-    if (Math.random() < 0.2) {
-      ctx.addFloatingText(char.x, char.y - 50, '⚠️ 분신 소환 실패!', '#888888', 1.5);
-      ctx.logMessage?.(`⚠️ [분신 실패] 은수 ➡️ 20% 소환 실패 확률을 뚫지 못했습니다.`, 'skill');
-      return;
-    }
-
-    // Success: create clone state
+    if (ctx.characters.some((other) => !other.isDead && summonOwnerId(other) === char.id)) return;
+    const target = nearestEnemy(char, ctx.characters);
+    if (!target) return;
     char.cloneSequence = (char.cloneSequence ?? 0) + 1;
     const cloneId = `${char.id}_clone_${char.cloneSequence}`;
-    const angle = Math.random() * Math.PI * 2;
-    const spawnDist = 45;
-    
+    const angle = Math.atan2(target.y - char.y, target.x - char.x);
+    const radius = SKILL_CONSTANTS.CLONE_RADIUS;
+    const x = Math.max(radius, Math.min(ctx.arenaWidth - radius, target.x + Math.cos(angle) * SKILL_CONSTANTS.FLANK_DISTANCE));
+    const y = Math.max(radius, Math.min(ctx.arenaHeight - radius, target.y + Math.sin(angle) * SKILL_CONSTANTS.FLANK_DISTANCE));
+    const heading = Math.atan2(target.y - y, target.x - x);
+
     const cloneState: CharacterState = {
       id: cloneId,
       characterId: rosterId(char),
@@ -78,9 +98,9 @@ export const eunsuConfig: PlayableCharacterConfig = {
       name: '은수 분신',
       maxHp: SKILL_CONSTANTS.CLONE_HP,
       hp: SKILL_CONSTANTS.CLONE_HP,
-      speed: 1.0,
+      speed: SKILL_CONSTANTS.CLONE_SPEED,
       attackPower: SKILL_CONSTANTS.CLONE_ATTACK,
-      baseAttackRange: 45,
+      baseAttackRange: SKILL_CONSTANTS.CLONE_ATTACK_RANGE,
       skillName: '분신 일격',
       skillDescription: '소환된 은수의 복제품입니다.',
       color: '#ff007f',
@@ -88,11 +108,10 @@ export const eunsuConfig: PlayableCharacterConfig = {
       role: 'Summoner',
       detailedDescription: '은수가 소환한 복제 분신체입니다.',
       
-      x: char.x + Math.cos(angle) * spawnDist,
-      y: char.y + Math.sin(angle) * spawnDist,
-      vx: Math.cos(angle + 1) * 3,
-      vy: Math.sin(angle + 1) * 3,
-      radius: 24, // slightly smaller radius
+      x, y,
+      vx: Math.cos(heading) * SKILL_CONSTANTS.CLONE_LAUNCH_SPEED,
+      vy: Math.sin(heading) * SKILL_CONSTANTS.CLONE_LAUNCH_SPEED,
+      radius,
       opacity: 0.6, // translucent clone opacity
       isDead: false,
       skillGauge: 0,
@@ -132,30 +151,24 @@ export const eunsuConfig: PlayableCharacterConfig = {
   // ═══════════════════════════════════════════
   // #region COLLISION — passive stun & double strike
   // ═══════════════════════════════════════════
-  onCollisionWithTarget(char: CharacterState, opponent: CharacterState, ctx) {
-    if (!isEnemy(char, opponent) || summonOwnerId(opponent)) return;
-
-    // Passive: 25% chance to stun (0.8s) and deal double strike
-    if (Math.random() < 0.25) {
-      ctx.applyStun(char, opponent, 0.8);
-
-      ctx.dealDamage(char, opponent, 6, { kind: DAMAGE_SOURCES.doubleHit.kind, text: '🥊 팡!' });
-      ctx.dealDamage(char, opponent, 6, { kind: DAMAGE_SOURCES.doubleHit.kind, text: '🥊 팡!' });
-
-      ctx.addFloatingText(opponent.x, opponent.y - 50, '🥊 팡! 팡! (기절)', '#ff007f', 1.6);
-      ctx.createExplosion((char.x + opponent.x) / 2, (char.y + opponent.y) / 2, '#ff007f', 15);
-      ctx.logMessage?.(`🥊 [패시브] 은수 ➡️ ${opponent.name}에게 충돌 기절(0.8초) 및 2연격 대미지(12)`, 'damage');
+  onCollisionWithTarget(char: EunsuState, opponent: CharacterState, ctx) {
+    if (!isEnemy(char, opponent) || (char.relayCooldown ?? 0) > 0) return;
+    const clone = ctx.characters.find((other) => !other.isDead && summonOwnerId(other) === char.id);
+    if (!clone || Math.hypot(opponent.x - clone.x, opponent.y - clone.y) > SKILL_CONSTANTS.RELAY_RADIUS) return;
+    char.relayCooldown = SKILL_CONSTANTS.RELAY_DELAY;
+    const event = { kind: DAMAGE_SOURCES.doubleHit.kind, fromSkill: true, text: '도플갱어 협공' } as const;
+    if (ctx.dealDamage(char, opponent, SKILL_CONSTANTS.RELAY_HIT_DAMAGE, event)) {
+      ctx.dealDamage(char, opponent, SKILL_CONSTANTS.RELAY_HIT_DAMAGE, event);
+      ctx.applyStun(char, opponent, SKILL_CONSTANTS.RELAY_STUN);
     }
+    ctx.createExplosion(opponent.x, opponent.y, char.color, 12);
   },
   // #endregion COLLISION
 
-  // ═══════════════════════════════════════════
-  // #region UPDATE — passive aura particles
-  // ═══════════════════════════════════════════
-  onUpdate(char: CharacterState, _dt: number, ctx) {
-    if (Math.random() < 0.08) {
-      ctx.createParticle(char.x, char.y, '#ff007f', 2.5, 12);
-    }
+  // #region UPDATE
+  onUpdate(char: EunsuState, dt: number, ctx) {
+    if (char.relayCooldown) char.relayCooldown = Math.max(0, char.relayCooldown - dt);
+    if (Math.random() < 0.08) ctx.createParticle(char.x, char.y, '#ff007f', 2.5, 12);
   },
   // #endregion UPDATE
 

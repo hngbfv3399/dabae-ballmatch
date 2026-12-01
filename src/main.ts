@@ -20,7 +20,7 @@ import {
   type TeamGameType,
 } from "./maps";
 import { GameLounge } from "./maingame/gameLounge";
-import { getBattleBaseStatEntries } from "./battleStatDisplay";
+import { getBattleBaseStatEntries, getBattlePhysicsStatEntries } from "./battleStatDisplay";
 import { formatCombatNumber } from "./formatCombatNumber";
 import { getBasicAttackStats, getDefense, supportsEquipment } from "./maingame/battleItems";
 import { describeEquipment, EQUIPMENT_CATEGORIES, EQUIPMENT_ITEMS, ITEM_GRADES } from "./maingame/equipmentCatalog";
@@ -188,7 +188,7 @@ type GameMode = "solo" | "team";
 
 let currentMode: GameMode = "solo";
 let teamGameType: TeamGameType = "deathmatch";
-const LARGE_SOLO_CHARACTER_RADIUS = 53;
+const LARGE_SOLO_RADIUS_MULTIPLIER = 53 / 35;
 const registeredCharacters = new Map(
   availableCharacters.map((character) => [character.id, character]),
 );
@@ -688,7 +688,7 @@ function initLobby(preserveSelections = false) {
     card.innerHTML = `
       ${modeBadgeHTML}
       <span class="tier-card-badge tier-badge-${currentTier.toLowerCase()}">${currentTier}</span>
-      <div class="row-identity">${getAvatarHTML(char.name, char.image)}<div><div class="char-name">${char.name}</div><div class="row-skill-name">${char.skillName}</div></div></div>
+      <div class="row-identity">${getAvatarHTML(char.name, char.image)}<div><div class="char-name">${char.name}</div><div class="row-skill-name"><span class="row-archetype">${char.profile.archetype}</span> ${char.skillName}</div></div></div>
       <div class="char-stats row-stats"><span>HP <b>${char.maxHp}</b></span><span>SPD <b>${char.speed.toFixed(1)}x</b></span><span>ATK <b>${char.attackPower}</b></span></div>
       <div class="row-winrate">승률 <strong class="text-neon-yellow">${winRateStr}</strong><small>${wins}승/${games}판</small></div>
       <button class="char-detail-trigger-btn" data-id="${char.id}" title="상세 설명 보기">정보</button>
@@ -845,7 +845,7 @@ function startGame() {
       gameCanvas.width,
       gameCanvas.height,
     );
-    if (isLargeSoloMatch) state.radius = LARGE_SOLO_CHARACTER_RADIUS;
+    if (isLargeSoloMatch) state.radius *= LARGE_SOLO_RADIUS_MULTIPLIER;
 
     if (currentMode === "team") state.teamId = selectedRedIds.has(state.id) ? 1 : 2;
     state.cooldownMultiplier = 1.0;
@@ -1075,6 +1075,7 @@ function updateHUD(characters: CharacterState[]) {
   sorted.forEach((char) => {
     const hpPercent = (char.hp / char.maxHp) * 100;
     const skillPercent = char.skillGauge;
+    const profile = registeredCharacters.get(rosterId(char))?.profile;
     const isSkillReady = char.skillGauge >= 100;
     const statusEffects = char.isDead ? [] : getCharacterStatusEffects(char);
     const statusBadges = statusEffects.map((effect) => `
@@ -1123,7 +1124,7 @@ function updateHUD(characters: CharacterState[]) {
       </div>
       <div class="hud-info">
         <div class="hud-name-row">
-          <span style="color: ${char.color}">${char.name}</span>
+          <span style="color: ${char.color}" title="${profile?.movement ?? char.name}">${char.name}</span>
           <span class="hud-hp-text">${char.isDead ? "탈락" : `${formatHp(char.hp)}/${formatHp(char.maxHp)}`}</span>
         </div>
         <!-- HP Bar -->
@@ -1770,6 +1771,19 @@ function openCharacterDetail(charId: string) {
       entries.append(term, description);
     }
     profileEl.replaceChildren(entries);
+  }
+
+  const physicsEl = document.getElementById("detail-physics-stats");
+  if (physicsEl) {
+    const entries = document.createDocumentFragment();
+    for (const [label, value] of getBattlePhysicsStatEntries(char)) {
+      const name = document.createElement("dt");
+      name.textContent = label;
+      const stat = document.createElement("dd");
+      stat.textContent = value;
+      entries.append(name, stat);
+    }
+    physicsEl.replaceChildren(entries);
   }
 
   const damageSourcesEl = document.getElementById("detail-damage-sources");

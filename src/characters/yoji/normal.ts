@@ -1,7 +1,8 @@
+import { steerVelocity } from '../kinetics';
 import type { DamageSource } from '../damageMatchups';
 import { limitMinSpeed } from '../../maingame/physics';
 import type { CharacterBehaviorContext, PlayableCharacterConfig, CharacterState } from '../character.interface';
-import { isEnemy, rosterId } from '../targeting';
+import { isEnemy, nearestEnemy, rosterId } from '../targeting';
 
 // #region TYPES
 interface GossipHold {
@@ -18,27 +19,33 @@ interface GossipHold {
 interface YojiState extends CharacterState {
   gossipHold?: GossipHold;
   gossipSpeechLeft?: number;
+  approachTime?: number;
 }
 // #endregion TYPES
 
 // #region CONSTANTS
 const DAMAGE_SOURCES = {
-  gossip: { label: '개쓰레기발언 · 내상', kind: 'gossip' },
+  gossip: { label: '귓속말 · 내상', kind: 'gossip' },
 } as const satisfies Record<string, DamageSource>;
 
 const SKILL_CONSTANTS = {
+  PHYSICS: { mass: 1.05, rebound: 0.98, recovery: 1.02, maxSpeedRatio: 3.28 },
+  BODY_RADIUS: 36,
   DAMAGE_TAKEN_PERCENT: { melee: 95, projectile: 110, precision: 110, impact: 110, area: 105, disruption: 90, attrition: 95 },
   MAX_HP: 145,
-  SPEED: 1.04,
-  ATTACK_POWER: 12,
+  SPEED: 1.34,
+  ATTACK_POWER: 13,
   ATTACK_RANGE: 48,
   FULL_GAUGE: 100,
   COOLDOWN_SECONDS: 6,
-  CATCH_CHANCE: 0.8,
+  APPROACH_SECONDS: 1.12,
+  WALL_TURN: 0.9,
+  FOLLOW_TURN_RATE: 1.9,
+  FOLLOW_RANGE: 275,
   HOLD_CHANCE: 0.65,
   HOLD_SECONDS: 1.5,
   TICK_SECONDS: 0.5,
-  BASE_TICK_DAMAGE: 12,
+  BASE_TICK_DAMAGE: 15,
   ESCAPE_SPEED: 7,
   BASE_PURITY: 50,
   IMMUNE_TARGET: 'seyeon',
@@ -123,11 +130,13 @@ export const yojiConfig: PlayableCharacterConfig = {
   // #region CONFIG
   id: 'yoji',
   profile: {
-    archetype: '특수', secondary: '제어', trigger: 'gauge-contact',
-    movement: '벽 반사 · 적 접촉으로 포획 시도',
-    strength: '순수도 비례 내상과 연속 포획 판정',
-    weakness: '접촉 실패와 세연의 내상 면역',
+    archetype: '제어', secondary: '반발', trigger: 'gauge-contact',
+    movement: '게이지가 차면 벽 반사 후 포획 각도를 만듦',
+    strength: '실제 접촉으로 첫 내상 구간에 확정 진입',
+    weakness: '벽 반동을 피해 접촉을 끊거나 제어로 방해',
   },
+  physics: SKILL_CONSTANTS.PHYSICS,
+  radius: SKILL_CONSTANTS.BODY_RADIUS,
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '요지',
@@ -139,9 +148,9 @@ export const yojiConfig: PlayableCharacterConfig = {
   baseAttackRange: SKILL_CONSTANTS.ATTACK_RANGE,
   skillChargeRate: SKILL_CONSTANTS.FULL_GAUGE / SKILL_CONSTANTS.COOLDOWN_SECONDS,
   skillChargeFromCombat: false,
-  skillName: '개쓰레기발언',
-  skillDescription: `${SKILL_CONSTANTS.COOLDOWN_SECONDS}초 충전 후 적과 부딪히면 ${SKILL_CONSTANTS.CATCH_CHANCE * 100}% 확률로 ${SKILL_CONSTANTS.TICK_SECONDS}초간 가둡니다. ${SKILL_CONSTANTS.TICK_SECONDS}초마다 기본 ${SKILL_CONSTANTS.BASE_TICK_DAMAGE}의 내상을 주고, 최대 ${SKILL_CONSTANTS.HOLD_SECONDS}초까지 ${SKILL_CONSTANTS.HOLD_CHANCE * 100}% 확률로 포획을 이어갑니다. 첫 포획에 실패하면 적이 피해 없이 튕겨 나가고 쿨타임이 다시 시작됩니다.`,
-  detailedDescription: '붙잡힌 적은 들은 이야기를 계속 곱씹으며 내상을 입습니다. 순수도가 높을수록 내상 피해가 커집니다. 세연은 붙잡혀도 내상 피해를 받지 않습니다.',
+  skillName: '귓속말 · 반사 접근',
+  skillDescription: `게이지가 가득 차면 벽 반동 직후 ${SKILL_CONSTANTS.APPROACH_SECONDS}초 동안 적 쪽으로 궤도를 잡습니다. 접촉 시 상태 이상을 막는 적을 제외하면 첫 포획이 성립합니다. ${SKILL_CONSTANTS.TICK_SECONDS}초마다 순수도에 따른 내상을 주고 이후 유지 여부를 판정합니다. 세연은 내상 면역입니다.`,
+  detailedDescription: '요지는 벽에서 접촉 경로를 잡습니다. 최초 접촉 뒤에는 짧게 적을 붙잡고 순수도에 따라 피해를 주지만 요지가 제어되면 포획이 풀립니다.',
   // #endregion CONFIG
 
   // #region SKILL_TRIGGER
@@ -153,11 +162,18 @@ export const yojiConfig: PlayableCharacterConfig = {
   // #region UPDATE
   onUpdate(char: YojiState, dt, ctx) {
     char.gossipSpeechLeft = Math.max(0, (char.gossipSpeechLeft ?? 0) - dt);
+    char.approachTime = Math.max(0, (char.approachTime ?? 0) - dt);
     const hold = char.gossipHold;
-    if (!hold) return;
+    if (!hold) {
+      if (char.approachTime > 0 && char.skillGauge >= SKILL_CONSTANTS.FULL_GAUGE && !char.isStunned && !char.isConfused && !char.restrainedBy) {
+        const enemy = nearestEnemy(char, ctx.characters, SKILL_CONSTANTS.FOLLOW_RANGE);
+        if (enemy) steerVelocity(char, enemy, SKILL_CONSTANTS.FOLLOW_TURN_RATE * dt);
+      }
+      return;
+    }
 
     const { target } = hold;
-    if (ctx.isGameOver || target.isDead || target.restrainedBy !== char) {
+    if (ctx.isGameOver || char.isStunned || char.isConfused || char.restrainedBy || target.isDead || target.restrainedBy !== char) {
       releaseTarget(char);
       return;
     }
@@ -197,6 +213,14 @@ export const yojiConfig: PlayableCharacterConfig = {
   // #endregion UPDATE
 
   // #region COLLISION
+  onWallCollision(char: YojiState, ctx) {
+    if (char.skillGauge < SKILL_CONSTANTS.FULL_GAUGE || char.gossipHold || char.isStunned || char.isConfused) return;
+    const target = nearestEnemy(char, ctx.characters);
+    if (!target) return;
+    steerVelocity(char, target, SKILL_CONSTANTS.WALL_TURN);
+    char.approachTime = SKILL_CONSTANTS.APPROACH_SECONDS;
+    ctx.addFloatingText(char.x, char.y - char.radius, '포획 접근', GOSSIP_COLOR);
+  },
   onCollisionWithTarget(char: YojiState, target, ctx) {
     if (ctx.isGameOver || char.isDead || char.isStunned || char.isConfused || char.isTyping || char.restrainedBy ||
       char.gossipHold || char.skillGauge < SKILL_CONSTANTS.FULL_GAUGE) return;
@@ -206,12 +230,13 @@ export const yojiConfig: PlayableCharacterConfig = {
     char.gossipSpeechLeft = SPEECH_SECONDS;
     ctx.logMessage?.(`[${char.skillName}] ${char.name}: ${WHISPER}`, 'skill');
 
-    if (Math.random() >= SKILL_CONSTANTS.CATCH_CHANCE ||
-      target.isCcImmune || target.onReceiveCrowdControl?.(target, char, 'stun', SKILL_CONSTANTS.TICK_SECONDS, ctx)) {
+    if (target.isCcImmune || target.onReceiveCrowdControl?.(target, char, 'stun', SKILL_CONSTANTS.TICK_SECONDS, ctx)) {
       sendAway(char, target, ctx);
       return;
     }
 
+    ctx.recordSkillActivation?.(char);
+    char.approachTime = 0;
     const hold: GossipHold = {
       target,
       x: Math.max(target.radius, Math.min(ctx.arenaWidth - target.radius, target.x)),

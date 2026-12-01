@@ -5,11 +5,12 @@ import type {
 } from "../characters/character.interface";
 import { DEFAULT_BASIC_DAMAGE_KIND, getDamageTakenPercent } from "../characters/damageMatchups";
 import type { DamageEvent } from "../characters/damageMatchups";
+import { getBaseCharacterPhysics } from "../characters/characterStats";
 import { isEnemy, rosterId, summonOwnerId } from "../characters/targeting";
 import { formatCombatNumber } from "../formatCombatNumber";
 import { DUEL_FRAME_RATE, encodeDuelFrame } from "./duelPlayback";
 import type { DuelFrame, FloatingText, Particle } from "./duelPlayback";
-import { checkWallCollision, resolveCollision, limitMinSpeed } from "./physics";
+import { checkWallCollision, resolveCollision, limitMinSpeed, recoverFlightSpeed } from "./physics";
 import { finalizeMatchResults } from "./matchResults";
 import { getCharacterStatusEffects } from "./statusEffects";
 import {
@@ -193,6 +194,7 @@ export class GameLounge {
   private getBehaviorContext(): CharacterBehaviorContext {
     return {
       characters: this.characters,
+      recordSkillActivation: (fighter) => this.observe?.({ type: "skill", fighter }),
       createParticle: (
         x: number,
         y: number,
@@ -547,6 +549,7 @@ export class GameLounge {
         char.onAfterPhysics = orig.onAfterPhysics;
         char.onCollisionWithTarget = orig.onCollisionWithTarget;
         char.onWallCollision = orig.onWallCollision;
+        char.onBodyImpact = orig.onBodyImpact;
         char.canBasicAttack = orig.canBasicAttack;
         char.getBasicAttackRange = orig.getBasicAttackRange;
         char.replaceBasicAttack = orig.replaceBasicAttack;
@@ -890,6 +893,7 @@ export class GameLounge {
       }
 
       // 위치 업데이트
+      recoverFlightSpeed(char, dt);
       const moveMultiplier = movementSources.reduce(
         (multiplier, source) => multiplier * (source.isDead ? 1 : source.getMovementMultiplier?.(source, char) ?? 1),
         (char.relicSpeedMultiplier ?? 1) * itemMovementMultiplier(char),
@@ -996,6 +1000,10 @@ export class GameLounge {
           if (!this.isGameOver && isEnemy(c1, c2) && isEnemy(c2, c1)) {
             onEquipmentContact(c1, this.onEquipmentActivated);
             onEquipmentContact(c2, this.onEquipmentActivated);
+            c1.onBodyImpact?.(c1, c2, collided, context);
+            if (!c1.isDead && !c2.isDead && c2.onBodyImpact) {
+              c2.onBodyImpact(c2, c1, { ...collided, normalX: -collided.normalX, normalY: -collided.normalY }, context);
+            }
           }
           // 캐릭터 고유 충돌 효과 위임
           c1.onCollisionWithTarget?.(c1, c2, context);
@@ -1265,7 +1273,7 @@ export class GameLounge {
     });
 
     const angle = Math.atan2(target.y - attacker.y, target.x - attacker.x);
-    const knockback = 1.5 * (itemDamage ? itemKnockbackMultiplier(target) : 1);
+    const knockback = 1.5 * (itemDamage ? itemKnockbackMultiplier(target) : 1) / getBaseCharacterPhysics(target).mass;
     target.vx += Math.cos(angle) * knockback;
     target.vy += Math.sin(angle) * knockback;
     limitMinSpeed(target);

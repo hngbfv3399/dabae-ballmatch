@@ -1,0 +1,2112 @@
+{
+  "seed": 20261201,
+  "scenario": "duel",
+  "roundsPerPair": 100,
+  "stepHz": 60,
+  "startingEquipment": true,
+  "equipmentRule": "constrained",
+  "equipmentRulesVersion": 3,
+  "arena": {
+    "width": 800,
+    "height": 600
+  },
+  "games": 15300,
+  "timeouts": 182,
+  "pairs": [
+    {
+      "left": "doyun",
+      "right": "jiho",
+      "leftWins": 65,
+      "rightWins": 35,
+      "draws": 0
+    },
+    {
+      "left": "doyun",
+      "right": "su",
+      "leftWins": 91,
+      "rightWins": 9,
+      "draws": 0
+    },
+    {
+      "left": "doyun",
+      "right": "chanik",
+      "leftWins": 76,
+      "rightWins": 24,
+      "draws": 0
+    },
+    {
+      "left": "doyun",
+      "right": "chanhwi",
+      "leftWins": 82,
+      "rightWins": 18,
+      "draws": 0
+    },
+    {
+      "left": "doyun",
+      "right": "dongjun",
+      "leftWins": 65,
+      "rightWins": 35,
+      "draws": 0
+    },
+    {
+      "left": "doyun",
+      "right": "seyeon",
+      "leftWins": 50,
+      "rightWins": 50,
+      "draws": 0
+    },
+    {
+      "left": "doyun",
+      "right": "eunsu",
+      "leftWins": 61,
+      "rightWins": 39,
+      "draws": 0
+    },
+    {
+      "left": "doyun",
+      "right": "myeongseok",
+      "leftWins": 24,
+      "rightWins": 76,
+      "draws": 0
+    },
+    {
+      "left": "doyun",
+      "right": "juju",
+      "leftWins": 64,
+      "rightWins": 36,
+      "draws": 0
+    },
+    {
+      "left": "doyun",
+      "right": "mongshil",
+      "leftWins": 67,
+      "rightWins": 33,
+      "draws": 0
+    },
+    {
+      "left": "doyun",
+      "right": "jiwoo",
+      "leftWins": 22,
+      "rightWins": 78,
+      "draws": 0
+    },
+    {
+      "left": "doyun",
+      "right": "junseok",
+      "leftWins": 91,
+      "rightWins": 9,
+      "draws": 0
+    },
+    {
+      "left": "doyun",
+      "right": "gaeun",
+      "leftWins": 81,
+      "rightWins": 19,
+      "draws": 0
+    },
+    {
+      "left": "doyun",
+      "right": "yunji",
+      "leftWins": 12,
+      "rightWins": 88,
+      "draws": 0
+    },
+    {
+      "left": "doyun",
+      "right": "seunghwan",
+      "leftWins": 68,
+      "rightWins": 32,
+      "draws": 0
+    },
+    {
+      "left": "doyun",
+      "right": "hyeonkun",
+      "leftWins": 64,
+      "rightWins": 36,
+      "draws": 0
+    },
+    {
+      "left": "doyun",
+      "right": "yoji",
+      "leftWins": 43,
+      "rightWins": 57,
+      "draws": 0
+    },
+    {
+      "left": "jiho",
+      "right": "su",
+      "leftWins": 58,
+      "rightWins": 42,
+      "draws": 0
+    },
+    {
+      "left": "jiho",
+      "right": "chanik",
+      "leftWins": 48,
+      "rightWins": 52,
+      "draws": 0
+    },
+    {
+      "left": "jiho",
+      "right": "chanhwi",
+      "leftWins": 47,
+      "rightWins": 53,
+      "draws": 0
+    },
+    {
+      "left": "jiho",
+      "right": "dongjun",
+      "leftWins": 45,
+      "rightWins": 55,
+      "draws": 0
+    },
+    {
+      "left": "jiho",
+      "right": "seyeon",
+      "leftWins": 62,
+      "rightWins": 38,
+      "draws": 0
+    },
+    {
+      "left": "jiho",
+      "right": "eunsu",
+      "leftWins": 53,
+      "rightWins": 47,
+      "draws": 0
+    },
+    {
+      "left": "jiho",
+      "right": "myeongseok",
+      "leftWins": 36,
+      "rightWins": 64,
+      "draws": 0
+    },
+    {
+      "left": "jiho",
+      "right": "juju",
+      "leftWins": 60,
+      "rightWins": 40,
+      "draws": 0
+    },
+    {
+      "left": "jiho",
+      "right": "mongshil",
+      "leftWins": 49,
+      "rightWins": 51,
+      "draws": 0
+    },
+    {
+      "left": "jiho",
+      "right": "jiwoo",
+      "leftWins": 63,
+      "rightWins": 37,
+      "draws": 0
+    },
+    {
+      "left": "jiho",
+      "right": "junseok",
+      "leftWins": 37,
+      "rightWins": 63,
+      "draws": 0
+    },
+    {
+      "left": "jiho",
+      "right": "gaeun",
+      "leftWins": 61,
+      "rightWins": 39,
+      "draws": 0
+    },
+    {
+      "left": "jiho",
+      "right": "yunji",
+      "leftWins": 52,
+      "rightWins": 48,
+      "draws": 0
+    },
+    {
+      "left": "jiho",
+      "right": "seunghwan",
+      "leftWins": 68,
+      "rightWins": 32,
+      "draws": 0
+    },
+    {
+      "left": "jiho",
+      "right": "hyeonkun",
+      "leftWins": 38,
+      "rightWins": 62,
+      "draws": 0
+    },
+    {
+      "left": "jiho",
+      "right": "yoji",
+      "leftWins": 8,
+      "rightWins": 92,
+      "draws": 0
+    },
+    {
+      "left": "su",
+      "right": "chanik",
+      "leftWins": 62,
+      "rightWins": 38,
+      "draws": 0
+    },
+    {
+      "left": "su",
+      "right": "chanhwi",
+      "leftWins": 53,
+      "rightWins": 47,
+      "draws": 0
+    },
+    {
+      "left": "su",
+      "right": "dongjun",
+      "leftWins": 58,
+      "rightWins": 42,
+      "draws": 0
+    },
+    {
+      "left": "su",
+      "right": "seyeon",
+      "leftWins": 72,
+      "rightWins": 28,
+      "draws": 0
+    },
+    {
+      "left": "su",
+      "right": "eunsu",
+      "leftWins": 24,
+      "rightWins": 76,
+      "draws": 0
+    },
+    {
+      "left": "su",
+      "right": "myeongseok",
+      "leftWins": 85,
+      "rightWins": 15,
+      "draws": 0
+    },
+    {
+      "left": "su",
+      "right": "juju",
+      "leftWins": 49,
+      "rightWins": 51,
+      "draws": 0
+    },
+    {
+      "left": "su",
+      "right": "mongshil",
+      "leftWins": 76,
+      "rightWins": 24,
+      "draws": 0
+    },
+    {
+      "left": "su",
+      "right": "jiwoo",
+      "leftWins": 73,
+      "rightWins": 27,
+      "draws": 0
+    },
+    {
+      "left": "su",
+      "right": "junseok",
+      "leftWins": 77,
+      "rightWins": 23,
+      "draws": 0
+    },
+    {
+      "left": "su",
+      "right": "gaeun",
+      "leftWins": 37,
+      "rightWins": 63,
+      "draws": 0
+    },
+    {
+      "left": "su",
+      "right": "yunji",
+      "leftWins": 58,
+      "rightWins": 42,
+      "draws": 0
+    },
+    {
+      "left": "su",
+      "right": "seunghwan",
+      "leftWins": 55,
+      "rightWins": 45,
+      "draws": 0
+    },
+    {
+      "left": "su",
+      "right": "hyeonkun",
+      "leftWins": 88,
+      "rightWins": 12,
+      "draws": 0
+    },
+    {
+      "left": "su",
+      "right": "yoji",
+      "leftWins": 21,
+      "rightWins": 79,
+      "draws": 0
+    },
+    {
+      "left": "chanik",
+      "right": "chanhwi",
+      "leftWins": 37,
+      "rightWins": 63,
+      "draws": 0
+    },
+    {
+      "left": "chanik",
+      "right": "dongjun",
+      "leftWins": 57,
+      "rightWins": 43,
+      "draws": 0
+    },
+    {
+      "left": "chanik",
+      "right": "seyeon",
+      "leftWins": 67,
+      "rightWins": 33,
+      "draws": 0
+    },
+    {
+      "left": "chanik",
+      "right": "eunsu",
+      "leftWins": 45,
+      "rightWins": 55,
+      "draws": 0
+    },
+    {
+      "left": "chanik",
+      "right": "myeongseok",
+      "leftWins": 68,
+      "rightWins": 32,
+      "draws": 0
+    },
+    {
+      "left": "chanik",
+      "right": "juju",
+      "leftWins": 55,
+      "rightWins": 45,
+      "draws": 0
+    },
+    {
+      "left": "chanik",
+      "right": "mongshil",
+      "leftWins": 75,
+      "rightWins": 25,
+      "draws": 0
+    },
+    {
+      "left": "chanik",
+      "right": "jiwoo",
+      "leftWins": 43,
+      "rightWins": 57,
+      "draws": 0
+    },
+    {
+      "left": "chanik",
+      "right": "junseok",
+      "leftWins": 46,
+      "rightWins": 54,
+      "draws": 0
+    },
+    {
+      "left": "chanik",
+      "right": "gaeun",
+      "leftWins": 44,
+      "rightWins": 56,
+      "draws": 0
+    },
+    {
+      "left": "chanik",
+      "right": "yunji",
+      "leftWins": 54,
+      "rightWins": 46,
+      "draws": 0
+    },
+    {
+      "left": "chanik",
+      "right": "seunghwan",
+      "leftWins": 49,
+      "rightWins": 51,
+      "draws": 0
+    },
+    {
+      "left": "chanik",
+      "right": "hyeonkun",
+      "leftWins": 70,
+      "rightWins": 30,
+      "draws": 0
+    },
+    {
+      "left": "chanik",
+      "right": "yoji",
+      "leftWins": 28,
+      "rightWins": 72,
+      "draws": 0
+    },
+    {
+      "left": "chanhwi",
+      "right": "dongjun",
+      "leftWins": 51,
+      "rightWins": 49,
+      "draws": 0
+    },
+    {
+      "left": "chanhwi",
+      "right": "seyeon",
+      "leftWins": 63,
+      "rightWins": 37,
+      "draws": 0
+    },
+    {
+      "left": "chanhwi",
+      "right": "eunsu",
+      "leftWins": 83,
+      "rightWins": 17,
+      "draws": 0
+    },
+    {
+      "left": "chanhwi",
+      "right": "myeongseok",
+      "leftWins": 50,
+      "rightWins": 50,
+      "draws": 0
+    },
+    {
+      "left": "chanhwi",
+      "right": "juju",
+      "leftWins": 32,
+      "rightWins": 68,
+      "draws": 0
+    },
+    {
+      "left": "chanhwi",
+      "right": "mongshil",
+      "leftWins": 53,
+      "rightWins": 47,
+      "draws": 0
+    },
+    {
+      "left": "chanhwi",
+      "right": "jiwoo",
+      "leftWins": 23,
+      "rightWins": 75,
+      "draws": 2
+    },
+    {
+      "left": "chanhwi",
+      "right": "junseok",
+      "leftWins": 46,
+      "rightWins": 54,
+      "draws": 0
+    },
+    {
+      "left": "chanhwi",
+      "right": "gaeun",
+      "leftWins": 49,
+      "rightWins": 51,
+      "draws": 0
+    },
+    {
+      "left": "chanhwi",
+      "right": "yunji",
+      "leftWins": 49,
+      "rightWins": 51,
+      "draws": 0
+    },
+    {
+      "left": "chanhwi",
+      "right": "seunghwan",
+      "leftWins": 92,
+      "rightWins": 8,
+      "draws": 0
+    },
+    {
+      "left": "chanhwi",
+      "right": "hyeonkun",
+      "leftWins": 37,
+      "rightWins": 63,
+      "draws": 0
+    },
+    {
+      "left": "chanhwi",
+      "right": "yoji",
+      "leftWins": 36,
+      "rightWins": 64,
+      "draws": 0
+    },
+    {
+      "left": "dongjun",
+      "right": "seyeon",
+      "leftWins": 63,
+      "rightWins": 37,
+      "draws": 0
+    },
+    {
+      "left": "dongjun",
+      "right": "eunsu",
+      "leftWins": 70,
+      "rightWins": 30,
+      "draws": 0
+    },
+    {
+      "left": "dongjun",
+      "right": "myeongseok",
+      "leftWins": 26,
+      "rightWins": 74,
+      "draws": 0
+    },
+    {
+      "left": "dongjun",
+      "right": "juju",
+      "leftWins": 71,
+      "rightWins": 29,
+      "draws": 0
+    },
+    {
+      "left": "dongjun",
+      "right": "mongshil",
+      "leftWins": 34,
+      "rightWins": 66,
+      "draws": 0
+    },
+    {
+      "left": "dongjun",
+      "right": "jiwoo",
+      "leftWins": 67,
+      "rightWins": 33,
+      "draws": 0
+    },
+    {
+      "left": "dongjun",
+      "right": "junseok",
+      "leftWins": 34,
+      "rightWins": 66,
+      "draws": 0
+    },
+    {
+      "left": "dongjun",
+      "right": "gaeun",
+      "leftWins": 66,
+      "rightWins": 34,
+      "draws": 0
+    },
+    {
+      "left": "dongjun",
+      "right": "yunji",
+      "leftWins": 56,
+      "rightWins": 44,
+      "draws": 0
+    },
+    {
+      "left": "dongjun",
+      "right": "seunghwan",
+      "leftWins": 44,
+      "rightWins": 56,
+      "draws": 0
+    },
+    {
+      "left": "dongjun",
+      "right": "hyeonkun",
+      "leftWins": 50,
+      "rightWins": 50,
+      "draws": 0
+    },
+    {
+      "left": "dongjun",
+      "right": "yoji",
+      "leftWins": 31,
+      "rightWins": 69,
+      "draws": 0
+    },
+    {
+      "left": "seyeon",
+      "right": "eunsu",
+      "leftWins": 59,
+      "rightWins": 41,
+      "draws": 0
+    },
+    {
+      "left": "seyeon",
+      "right": "myeongseok",
+      "leftWins": 32,
+      "rightWins": 68,
+      "draws": 0
+    },
+    {
+      "left": "seyeon",
+      "right": "juju",
+      "leftWins": 54,
+      "rightWins": 46,
+      "draws": 0
+    },
+    {
+      "left": "seyeon",
+      "right": "mongshil",
+      "leftWins": 39,
+      "rightWins": 61,
+      "draws": 0
+    },
+    {
+      "left": "seyeon",
+      "right": "jiwoo",
+      "leftWins": 46,
+      "rightWins": 54,
+      "draws": 0
+    },
+    {
+      "left": "seyeon",
+      "right": "junseok",
+      "leftWins": 30,
+      "rightWins": 70,
+      "draws": 0
+    },
+    {
+      "left": "seyeon",
+      "right": "gaeun",
+      "leftWins": 57,
+      "rightWins": 43,
+      "draws": 0
+    },
+    {
+      "left": "seyeon",
+      "right": "yunji",
+      "leftWins": 43,
+      "rightWins": 57,
+      "draws": 0
+    },
+    {
+      "left": "seyeon",
+      "right": "seunghwan",
+      "leftWins": 83,
+      "rightWins": 17,
+      "draws": 0
+    },
+    {
+      "left": "seyeon",
+      "right": "hyeonkun",
+      "leftWins": 30,
+      "rightWins": 70,
+      "draws": 0
+    },
+    {
+      "left": "seyeon",
+      "right": "yoji",
+      "leftWins": 100,
+      "rightWins": 0,
+      "draws": 0
+    },
+    {
+      "left": "eunsu",
+      "right": "myeongseok",
+      "leftWins": 32,
+      "rightWins": 68,
+      "draws": 0
+    },
+    {
+      "left": "eunsu",
+      "right": "juju",
+      "leftWins": 47,
+      "rightWins": 53,
+      "draws": 0
+    },
+    {
+      "left": "eunsu",
+      "right": "mongshil",
+      "leftWins": 16,
+      "rightWins": 84,
+      "draws": 0
+    },
+    {
+      "left": "eunsu",
+      "right": "jiwoo",
+      "leftWins": 39,
+      "rightWins": 61,
+      "draws": 0
+    },
+    {
+      "left": "eunsu",
+      "right": "junseok",
+      "leftWins": 53,
+      "rightWins": 47,
+      "draws": 0
+    },
+    {
+      "left": "eunsu",
+      "right": "gaeun",
+      "leftWins": 74,
+      "rightWins": 26,
+      "draws": 0
+    },
+    {
+      "left": "eunsu",
+      "right": "yunji",
+      "leftWins": 43,
+      "rightWins": 57,
+      "draws": 0
+    },
+    {
+      "left": "eunsu",
+      "right": "seunghwan",
+      "leftWins": 64,
+      "rightWins": 36,
+      "draws": 0
+    },
+    {
+      "left": "eunsu",
+      "right": "hyeonkun",
+      "leftWins": 44,
+      "rightWins": 56,
+      "draws": 0
+    },
+    {
+      "left": "eunsu",
+      "right": "yoji",
+      "leftWins": 93,
+      "rightWins": 7,
+      "draws": 0
+    },
+    {
+      "left": "myeongseok",
+      "right": "juju",
+      "leftWins": 41,
+      "rightWins": 59,
+      "draws": 0
+    },
+    {
+      "left": "myeongseok",
+      "right": "mongshil",
+      "leftWins": 51,
+      "rightWins": 49,
+      "draws": 0
+    },
+    {
+      "left": "myeongseok",
+      "right": "jiwoo",
+      "leftWins": 33,
+      "rightWins": 67,
+      "draws": 0
+    },
+    {
+      "left": "myeongseok",
+      "right": "junseok",
+      "leftWins": 37,
+      "rightWins": 63,
+      "draws": 0
+    },
+    {
+      "left": "myeongseok",
+      "right": "gaeun",
+      "leftWins": 31,
+      "rightWins": 69,
+      "draws": 0
+    },
+    {
+      "left": "myeongseok",
+      "right": "yunji",
+      "leftWins": 52,
+      "rightWins": 48,
+      "draws": 0
+    },
+    {
+      "left": "myeongseok",
+      "right": "seunghwan",
+      "leftWins": 81,
+      "rightWins": 19,
+      "draws": 0
+    },
+    {
+      "left": "myeongseok",
+      "right": "hyeonkun",
+      "leftWins": 28,
+      "rightWins": 72,
+      "draws": 0
+    },
+    {
+      "left": "myeongseok",
+      "right": "yoji",
+      "leftWins": 55,
+      "rightWins": 45,
+      "draws": 0
+    },
+    {
+      "left": "juju",
+      "right": "mongshil",
+      "leftWins": 25,
+      "rightWins": 75,
+      "draws": 0
+    },
+    {
+      "left": "juju",
+      "right": "jiwoo",
+      "leftWins": 48,
+      "rightWins": 52,
+      "draws": 0
+    },
+    {
+      "left": "juju",
+      "right": "junseok",
+      "leftWins": 30,
+      "rightWins": 70,
+      "draws": 0
+    },
+    {
+      "left": "juju",
+      "right": "gaeun",
+      "leftWins": 43,
+      "rightWins": 57,
+      "draws": 0
+    },
+    {
+      "left": "juju",
+      "right": "yunji",
+      "leftWins": 58,
+      "rightWins": 42,
+      "draws": 0
+    },
+    {
+      "left": "juju",
+      "right": "seunghwan",
+      "leftWins": 62,
+      "rightWins": 38,
+      "draws": 0
+    },
+    {
+      "left": "juju",
+      "right": "hyeonkun",
+      "leftWins": 61,
+      "rightWins": 39,
+      "draws": 0
+    },
+    {
+      "left": "juju",
+      "right": "yoji",
+      "leftWins": 56,
+      "rightWins": 44,
+      "draws": 0
+    },
+    {
+      "left": "mongshil",
+      "right": "jiwoo",
+      "leftWins": 56,
+      "rightWins": 44,
+      "draws": 0
+    },
+    {
+      "left": "mongshil",
+      "right": "junseok",
+      "leftWins": 20,
+      "rightWins": 80,
+      "draws": 0
+    },
+    {
+      "left": "mongshil",
+      "right": "gaeun",
+      "leftWins": 42,
+      "rightWins": 58,
+      "draws": 0
+    },
+    {
+      "left": "mongshil",
+      "right": "yunji",
+      "leftWins": 72,
+      "rightWins": 28,
+      "draws": 0
+    },
+    {
+      "left": "mongshil",
+      "right": "seunghwan",
+      "leftWins": 52,
+      "rightWins": 48,
+      "draws": 0
+    },
+    {
+      "left": "mongshil",
+      "right": "hyeonkun",
+      "leftWins": 48,
+      "rightWins": 52,
+      "draws": 0
+    },
+    {
+      "left": "mongshil",
+      "right": "yoji",
+      "leftWins": 52,
+      "rightWins": 48,
+      "draws": 0
+    },
+    {
+      "left": "jiwoo",
+      "right": "junseok",
+      "leftWins": 46,
+      "rightWins": 53,
+      "draws": 1
+    },
+    {
+      "left": "jiwoo",
+      "right": "gaeun",
+      "leftWins": 47,
+      "rightWins": 53,
+      "draws": 0
+    },
+    {
+      "left": "jiwoo",
+      "right": "yunji",
+      "leftWins": 34,
+      "rightWins": 64,
+      "draws": 2
+    },
+    {
+      "left": "jiwoo",
+      "right": "seunghwan",
+      "leftWins": 36,
+      "rightWins": 64,
+      "draws": 0
+    },
+    {
+      "left": "jiwoo",
+      "right": "hyeonkun",
+      "leftWins": 60,
+      "rightWins": 40,
+      "draws": 0
+    },
+    {
+      "left": "jiwoo",
+      "right": "yoji",
+      "leftWins": 65,
+      "rightWins": 35,
+      "draws": 0
+    },
+    {
+      "left": "junseok",
+      "right": "gaeun",
+      "leftWins": 14,
+      "rightWins": 86,
+      "draws": 0
+    },
+    {
+      "left": "junseok",
+      "right": "yunji",
+      "leftWins": 30,
+      "rightWins": 70,
+      "draws": 0
+    },
+    {
+      "left": "junseok",
+      "right": "seunghwan",
+      "leftWins": 61,
+      "rightWins": 39,
+      "draws": 0
+    },
+    {
+      "left": "junseok",
+      "right": "hyeonkun",
+      "leftWins": 76,
+      "rightWins": 24,
+      "draws": 0
+    },
+    {
+      "left": "junseok",
+      "right": "yoji",
+      "leftWins": 18,
+      "rightWins": 82,
+      "draws": 0
+    },
+    {
+      "left": "gaeun",
+      "right": "yunji",
+      "leftWins": 37,
+      "rightWins": 63,
+      "draws": 0
+    },
+    {
+      "left": "gaeun",
+      "right": "seunghwan",
+      "leftWins": 56,
+      "rightWins": 44,
+      "draws": 0
+    },
+    {
+      "left": "gaeun",
+      "right": "hyeonkun",
+      "leftWins": 61,
+      "rightWins": 39,
+      "draws": 0
+    },
+    {
+      "left": "gaeun",
+      "right": "yoji",
+      "leftWins": 29,
+      "rightWins": 71,
+      "draws": 0
+    },
+    {
+      "left": "yunji",
+      "right": "seunghwan",
+      "leftWins": 24,
+      "rightWins": 76,
+      "draws": 0
+    },
+    {
+      "left": "yunji",
+      "right": "hyeonkun",
+      "leftWins": 44,
+      "rightWins": 56,
+      "draws": 0
+    },
+    {
+      "left": "yunji",
+      "right": "yoji",
+      "leftWins": 47,
+      "rightWins": 53,
+      "draws": 0
+    },
+    {
+      "left": "seunghwan",
+      "right": "hyeonkun",
+      "leftWins": 56,
+      "rightWins": 44,
+      "draws": 0
+    },
+    {
+      "left": "seunghwan",
+      "right": "yoji",
+      "leftWins": 42,
+      "rightWins": 58,
+      "draws": 0
+    },
+    {
+      "left": "hyeonkun",
+      "right": "yoji",
+      "leftWins": 87,
+      "rightWins": 13,
+      "draws": 0
+    }
+  ],
+  "equipment": [
+    {
+      "id": "breathing-loop",
+      "name": "호흡 순환기",
+      "games": 12696,
+      "wins": 6116,
+      "draws": 4,
+      "seconds": 497633.39999997313,
+      "contacts": 68792,
+      "activations": 9423,
+      "bonusDamage": 0,
+      "mitigated": 0,
+      "absorbed": 0,
+      "healed": 37692,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.4817265280403277,
+      "winVariance": 0.24966608022253908,
+      "meanSeconds": 39.19607750472378,
+      "meanContacts": 5.418399495904222
+    },
+    {
+      "id": "wall-generator",
+      "name": "반사 발전기",
+      "games": 4098,
+      "wins": 2120,
+      "draws": 1,
+      "seconds": 163191.54999999082,
+      "contacts": 22403,
+      "activations": 31010,
+      "bonusDamage": 0,
+      "mitigated": 0,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 91811.85703123595,
+      "winRate": 0.5173255246461689,
+      "winVariance": 0.249699826195735,
+      "meanSeconds": 39.822242557342804,
+      "meanContacts": 5.466813079551001
+    },
+    {
+      "id": "anchor-boots",
+      "name": "닻 밑창",
+      "games": 7972,
+      "wins": 3951,
+      "draws": 4,
+      "seconds": 317093.9333333168,
+      "contacts": 43865,
+      "activations": 0,
+      "bonusDamage": 0,
+      "mitigated": 0,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.49560963371801303,
+      "winVariance": 0.24998072468391,
+      "meanSeconds": 39.775957517977524,
+      "meanContacts": 5.502383341695936
+    },
+    {
+      "id": "shrouding-coat",
+      "name": "차폐 외투",
+      "games": 6772,
+      "wins": 3179,
+      "draws": 4,
+      "seconds": 269465.7833333191,
+      "contacts": 37280,
+      "activations": 0,
+      "bonusDamage": 0,
+      "mitigated": 20481.255981949962,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.4694329592439457,
+      "winVariance": 0.2490656560194177,
+      "meanSeconds": 39.79116706044287,
+      "meanContacts": 5.505020673360898
+    },
+    {
+      "id": "comeback-ember",
+      "name": "역전의 불씨",
+      "games": 10158,
+      "wins": 5202,
+      "draws": 4,
+      "seconds": 399321.4833333128,
+      "contacts": 55641,
+      "activations": 0,
+      "bonusDamage": 48886.250074395495,
+      "mitigated": 0,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.5121086828115771,
+      "winVariance": 0.24985337980056863,
+      "meanSeconds": 39.311033996191455,
+      "meanContacts": 5.477554636739516
+    },
+    {
+      "id": "pressure-seal",
+      "name": "압력 봉인",
+      "games": 10168,
+      "wins": 4805,
+      "draws": 3,
+      "seconds": 400725.88333331206,
+      "contacts": 55415,
+      "activations": 16544,
+      "bonusDamage": 23310.11803552449,
+      "mitigated": 0,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 42334.28333333333,
+      "gauge": 0,
+      "winRate": 0.4725609756097561,
+      "winVariance": 0.2492470999405116,
+      "meanSeconds": 39.41049206661212,
+      "meanContacts": 5.449940991345398
+    },
+    {
+      "id": "retreat-boots",
+      "name": "도주 부츠",
+      "games": 6238,
+      "wins": 3181,
+      "draws": 2,
+      "seconds": 248272.28333331976,
+      "contacts": 34161,
+      "activations": 0,
+      "bonusDamage": 0,
+      "mitigated": 0,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.5099390830394357,
+      "winVariance": 0.2499012146283352,
+      "meanSeconds": 39.799981297422214,
+      "meanContacts": 5.476274446938121
+    },
+    {
+      "id": "reactor-heart",
+      "name": "피격 변환로",
+      "games": 10542,
+      "wins": 5089,
+      "draws": 2,
+      "seconds": 420463.566666645,
+      "contacts": 58535,
+      "activations": 31322,
+      "bonusDamage": 0,
+      "mitigated": 0,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 212700.24836231442,
+      "winRate": 0.48273572377158036,
+      "winVariance": 0.24970194476630883,
+      "meanSeconds": 39.88461076329396,
+      "meanContacts": 5.552551697970024
+    },
+    {
+      "id": "barrier-crest",
+      "name": "역장 인장",
+      "games": 10118,
+      "wins": 5231,
+      "draws": 3,
+      "seconds": 400488.3833333121,
+      "contacts": 55794,
+      "activations": 19121,
+      "bonusDamage": 0,
+      "mitigated": 0,
+      "absorbed": 95605,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.5169994069974303,
+      "winVariance": 0.24971102016173571,
+      "meanSeconds": 39.58177340712711,
+      "meanContacts": 5.51433089543388
+    },
+    {
+      "id": "duel-hilt",
+      "name": "결전 칼자루",
+      "games": 10668,
+      "wins": 5046,
+      "draws": 4,
+      "seconds": 430218.5666666437,
+      "contacts": 60623,
+      "activations": 0,
+      "bonusDamage": 0,
+      "mitigated": 0,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.4730033745781777,
+      "winVariance": 0.24927118221583383,
+      "meanSeconds": 40.32794963129394,
+      "meanContacts": 5.682695913010874
+    },
+    {
+      "id": "twin-bracer",
+      "name": "교전 손목띠",
+      "games": 7322,
+      "wins": 3682,
+      "draws": 1,
+      "seconds": 297645.38333331805,
+      "contacts": 42514,
+      "activations": 0,
+      "bonusDamage": 0,
+      "mitigated": 43654.56885397492,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.502868068833652,
+      "winVariance": 0.24999177418116544,
+      "meanSeconds": 40.65083082946163,
+      "meanContacts": 5.806337066375307
+    },
+    {
+      "id": "impact-pad",
+      "name": "완충 패드",
+      "games": 6992,
+      "wins": 3753,
+      "draws": 2,
+      "seconds": 281043.6499999852,
+      "contacts": 39609,
+      "activations": 0,
+      "bonusDamage": 0,
+      "mitigated": 64381.627300000095,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.5367562929061785,
+      "winVariance": 0.24864897493179522,
+      "meanSeconds": 40.195030034322826,
+      "meanContacts": 5.664902745995423
+    },
+    {
+      "id": "close-ring",
+      "name": "접전 고리",
+      "games": 7248,
+      "wins": 3824,
+      "draws": 3,
+      "seconds": 280709.21666665236,
+      "contacts": 38532,
+      "activations": 0,
+      "bonusDamage": 50600.58880572581,
+      "mitigated": 0,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.5275938189845475,
+      "winVariance": 0.24923858115384803,
+      "meanSeconds": 38.72919655996859,
+      "meanContacts": 5.316225165562914
+    },
+    {
+      "id": "ricochet-engine",
+      "name": "반동 추진기",
+      "games": 10042,
+      "wins": 4931,
+      "draws": 4,
+      "seconds": 396010.1666666454,
+      "contacts": 55046,
+      "activations": 66911,
+      "bonusDamage": 0,
+      "mitigated": 0,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 143516.96666666557,
+      "gauge": 0,
+      "winRate": 0.4910376419040032,
+      "winVariance": 0.2499196761373591,
+      "meanSeconds": 39.435388036909515,
+      "meanContacts": 5.481577375024895
+    },
+    {
+      "id": "ballistic-plate",
+      "name": "방탄판",
+      "games": 6718,
+      "wins": 3132,
+      "draws": 1,
+      "seconds": 263163.5833333187,
+      "contacts": 35843,
+      "activations": 0,
+      "bonusDamage": 0,
+      "mitigated": 16926.382549999995,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.46621018160166716,
+      "winVariance": 0.24885824817260768,
+      "meanSeconds": 39.17290612285185,
+      "meanContacts": 5.335367668949092
+    },
+    {
+      "id": "spell-coat",
+      "name": "술식 외투",
+      "games": 5862,
+      "wins": 2984,
+      "draws": 3,
+      "seconds": 235080.91666665292,
+      "contacts": 32065,
+      "activations": 0,
+      "bonusDamage": 0,
+      "mitigated": 35348.90051720018,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.5090412828386216,
+      "winVariance": 0.24991825520463204,
+      "meanSeconds": 40.10251051972926,
+      "meanContacts": 5.469976117366087
+    },
+    {
+      "id": "field-dressing",
+      "name": "현장 붕대",
+      "games": 6610,
+      "wins": 3329,
+      "draws": 1,
+      "seconds": 261453.58333331931,
+      "contacts": 36922,
+      "activations": 5802,
+      "bonusDamage": 0,
+      "mitigated": 0,
+      "absorbed": 0,
+      "healed": 29010,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.5036308623298034,
+      "winVariance": 0.24998681683874202,
+      "meanSeconds": 39.554248613210184,
+      "meanContacts": 5.585779122541604
+    },
+    {
+      "id": "arc-amplifier",
+      "name": "비전 증폭기",
+      "games": 9388,
+      "wins": 4794,
+      "draws": 5,
+      "seconds": 368501.91666664754,
+      "contacts": 50894,
+      "activations": 0,
+      "bonusDamage": 36881.32384533498,
+      "mitigated": 0,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.5106518960374947,
+      "winVariance": 0.2498865371108064,
+      "meanSeconds": 39.25244105950655,
+      "meanContacts": 5.421175969322539
+    },
+    {
+      "id": "iron-knuckle",
+      "name": "연철 너클",
+      "games": 7998,
+      "wins": 4080,
+      "draws": 2,
+      "seconds": 322533.0499999828,
+      "contacts": 45041,
+      "activations": 0,
+      "bonusDamage": 0,
+      "mitigated": 0,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.5101275318829708,
+      "winVariance": 0.24989743309795942,
+      "meanSeconds": 40.32671292822991,
+      "meanContacts": 5.631532883220805
+    },
+    {
+      "id": "light-shoes",
+      "name": "가벼운 신발",
+      "games": 6348,
+      "wins": 3232,
+      "draws": 0,
+      "seconds": 252785.01666665325,
+      "contacts": 35454,
+      "activations": 0,
+      "bonusDamage": 0,
+      "mitigated": 0,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.5091367359798362,
+      "winVariance": 0.24991652005563478,
+      "meanSeconds": 39.82120615416718,
+      "meanContacts": 5.585066162570889
+    },
+    {
+      "id": "charge-coil",
+      "name": "충전 코일",
+      "games": 6572,
+      "wins": 3292,
+      "draws": 2,
+      "seconds": 262004.3666666527,
+      "contacts": 36694,
+      "activations": 0,
+      "bonusDamage": 0,
+      "mitigated": 0,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.5009129640900791,
+      "winVariance": 0.24999916649657022,
+      "meanSeconds": 39.86676303509627,
+      "meanContacts": 5.58338405356056
+    },
+    {
+      "id": "emergency-core",
+      "name": "응급 코어",
+      "games": 10172,
+      "wins": 5332,
+      "draws": 4,
+      "seconds": 411313.31666664395,
+      "contacts": 56621,
+      "activations": 8658,
+      "bonusDamage": 0,
+      "mitigated": 0,
+      "absorbed": 0,
+      "healed": 77922,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.5241840346047975,
+      "winVariance": 0.24941513247023395,
+      "meanSeconds": 40.435835299512775,
+      "meanContacts": 5.566358631537554
+    },
+    {
+      "id": "emergency-lining",
+      "name": "긴급 안감",
+      "games": 1122,
+      "wins": 518,
+      "draws": 1,
+      "seconds": 43761.09999999758,
+      "contacts": 6191,
+      "activations": 0,
+      "bonusDamage": 0,
+      "mitigated": 4025,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.46167557932263814,
+      "winVariance": 0.2485312387797446,
+      "meanSeconds": 39.002762923349,
+      "meanContacts": 5.517825311942959
+    },
+    {
+      "id": "precision-sight",
+      "name": "정밀 조준기",
+      "games": 1776,
+      "wins": 967,
+      "draws": 0,
+      "seconds": 62088.29999999649,
+      "contacts": 7221,
+      "activations": 0,
+      "bonusDamage": 17777.215394459996,
+      "mitigated": 0,
+      "absorbed": 0,
+      "healed": 0,
+      "activeSeconds": 0,
+      "gauge": 0,
+      "winRate": 0.5444819819819819,
+      "winVariance": 0.24802135327895464,
+      "meanSeconds": 34.9596283783764,
+      "meanContacts": 4.065878378378378
+    }
+  ],
+  "results": [
+    {
+      "id": "doyun",
+      "name": "도윤",
+      "games": 1700,
+      "wins": 1026,
+      "draws": 0,
+      "winRate": 0.6035294117647059,
+      "winRateCI95": [
+        0.5800676511336779,
+        0.6265243231437433
+      ],
+      "winVariance": 0.23928166089965397,
+      "meanSeconds": 26.928225490194524,
+      "meanSurvival": 26.921617647057285,
+      "dps": 5.300850702248366,
+      "damagePerBodyContact": 13.482734476052892,
+      "bodyContactsPerSecond": 0.3932549285234592,
+      "effectiveHits": 9.993529411764706,
+      "basicAttacks": 6.107058823529412,
+      "skillActivations": 4.9135294117647055,
+      "skillDamageShare": 0.5180090243049913,
+      "meanObservedHealing": 1.9738329411764708,
+      "ehpEstimate": 177.62123333624123,
+      "meanAppliedCcSeconds": 0,
+      "meanTravelSpeed": 293.87938112329294,
+      "meanKnockbackInertiaEvents": 5.1770588235294115,
+      "meanWallBounces": 13.967058823529412,
+      "meanWinningHp": 38.017747953216364,
+      "meanWinSeconds": 26.762102014293458
+    },
+    {
+      "id": "jiho",
+      "name": "지호",
+      "games": 1700,
+      "wins": 820,
+      "draws": 0,
+      "winRate": 0.4823529411764706,
+      "winRateCI95": [
+        0.4586658068333649,
+        0.5061196520966201
+      ],
+      "winVariance": 0.24968858131487887,
+      "meanSeconds": 47.24705882352713,
+      "meanSurvival": 47.23864705882107,
+      "dps": 2.5504433764941483,
+      "damagePerBodyContact": 15.616070437566709,
+      "bodyContactsPerSecond": 0.16335079577166606,
+      "effectiveHits": 6.641764705882353,
+      "basicAttacks": 5.575882352941177,
+      "skillActivations": 4.803529411764706,
+      "skillDamageShare": 0.08221850946430415,
+      "meanObservedHealing": 95.55786164705866,
+      "ehpEstimate": 151.648167542401,
+      "meanAppliedCcSeconds": 0.798235294117647,
+      "meanTravelSpeed": 274.0034402002909,
+      "meanKnockbackInertiaEvents": 3.3958823529411766,
+      "meanWallBounces": 27.480588235294118,
+      "meanWinningHp": 78.04688951219501,
+      "meanWinSeconds": 51.89302845528208
+    },
+    {
+      "id": "su",
+      "name": "수",
+      "games": 1700,
+      "wins": 939,
+      "draws": 0,
+      "winRate": 0.5523529411764706,
+      "winRateCI95": [
+        0.5286234289670458,
+        0.5758463762073319
+      ],
+      "winVariance": 0.24725916955017302,
+      "meanSeconds": 34.04029411764506,
+      "meanSurvival": 34.03283333333131,
+      "dps": 4.024502551474697,
+      "damagePerBodyContact": 33.620893012848256,
+      "bodyContactsPerSecond": 0.11972867032384951,
+      "effectiveHits": 4.907647058823529,
+      "basicAttacks": 0,
+      "skillActivations": 5.091764705882353,
+      "skillDamageShare": 1,
+      "meanObservedHealing": 3.088172941176471,
+      "ehpEstimate": 132.05487975706174,
+      "meanAppliedCcSeconds": 0,
+      "meanTravelSpeed": 338.766846468576,
+      "meanKnockbackInertiaEvents": 0.31470588235294117,
+      "meanWallBounces": 25.494705882352942,
+      "meanWinningHp": 39.915353354632614,
+      "meanWinSeconds": 36.780102946394756
+    },
+    {
+      "id": "chanik",
+      "name": "찬익",
+      "games": 1700,
+      "wins": 852,
+      "draws": 0,
+      "winRate": 0.5011764705882353,
+      "winRateCI95": [
+        0.4774322025238001,
+        0.5249154335475342
+      ],
+      "winVariance": 0.24999861591695502,
+      "meanSeconds": 37.75691176470381,
+      "meanSurvival": 37.74860784313523,
+      "dps": 3.709194834759714,
+      "damagePerBodyContact": 31.191033873968298,
+      "bodyContactsPerSecond": 0.11894478383569128,
+      "effectiveHits": 11.39764705882353,
+      "basicAttacks": 4.83,
+      "skillActivations": 3.9111764705882353,
+      "skillDamageShare": 0.5293679719730281,
+      "meanObservedHealing": 3.095376470588235,
+      "ehpEstimate": 161.7483961112506,
+      "meanAppliedCcSeconds": 0,
+      "meanTravelSpeed": 282.8677418082076,
+      "meanKnockbackInertiaEvents": 0.3652941176470588,
+      "meanWallBounces": 23.129411764705882,
+      "meanWinningHp": 38.03590469483569,
+      "meanWinSeconds": 39.08480046948132
+    },
+    {
+      "id": "chanhwi",
+      "name": "찬휘",
+      "games": 1700,
+      "wins": 845,
+      "draws": 2,
+      "winRate": 0.4970588235294118,
+      "winRateCI95": [
+        0.47332418365928386,
+        0.5208067261623803
+      ],
+      "winVariance": 0.24999134948096885,
+      "meanSeconds": 36.91280392156656,
+      "meanSurvival": 36.90446078431169,
+      "dps": 3.72189554185215,
+      "damagePerBodyContact": 22.605063937282225,
+      "bodyContactsPerSecond": 0.16468597371858024,
+      "effectiveHits": 5.533529411764706,
+      "basicAttacks": 3.211176470588235,
+      "skillActivations": 3.641764705882353,
+      "skillDamageShare": 0.6349134506392821,
+      "meanObservedHealing": 2.847370588235294,
+      "ehpEstimate": 166.1509637318935,
+      "meanAppliedCcSeconds": 1.3014411764705855,
+      "meanTravelSpeed": 217.6458732721036,
+      "meanKnockbackInertiaEvents": 0.22705882352941176,
+      "meanWallBounces": 15.264117647058823,
+      "meanWinningHp": 36.0446426035503,
+      "meanWinSeconds": 36.34520710058968
+    },
+    {
+      "id": "dongjun",
+      "name": "동준",
+      "games": 1700,
+      "wins": 836,
+      "draws": 0,
+      "winRate": 0.49176470588235294,
+      "winRateCI95": [
+        0.4680448059472224,
+        0.5155217415534372
+      ],
+      "winVariance": 0.24993217993079586,
+      "meanSeconds": 48.483225490193426,
+      "meanSurvival": 48.474921568624865,
+      "dps": 2.845261345413946,
+      "damagePerBodyContact": 24.203804371968243,
+      "bodyContactsPerSecond": 0.1175744401491677,
+      "effectiveHits": 7.448823529411765,
+      "basicAttacks": 7.227647058823529,
+      "skillActivations": 7.496470588235294,
+      "skillDamageShare": 0.08362535602078734,
+      "meanObservedHealing": 24.77602341176469,
+      "ehpEstimate": 177.4144928885445,
+      "meanAppliedCcSeconds": 0,
+      "meanTravelSpeed": 304.9817022726255,
+      "meanKnockbackInertiaEvents": 0.5505882352941176,
+      "meanWallBounces": 31.75176470588235,
+      "meanWinningHp": 40.44548038277511,
+      "meanWinSeconds": 50.4518740031872
+    },
+    {
+      "id": "seyeon",
+      "name": "세연",
+      "games": 1700,
+      "wins": 796,
+      "draws": 0,
+      "winRate": 0.4682352941176471,
+      "winRateCI95": [
+        0.4446130826989313,
+        0.49200074337504185
+      ],
+      "winVariance": 0.2489910034602076,
+      "meanSeconds": 42.352362745095675,
+      "meanSurvival": 42.343617647056405,
+      "dps": 3.2912316135800883,
+      "damagePerBodyContact": 26.613369249775356,
+      "bodyContactsPerSecond": 0.12369389650361237,
+      "effectiveHits": 11.084117647058823,
+      "basicAttacks": 6.326470588235294,
+      "skillActivations": 4.540588235294118,
+      "skillDamageShare": 0.34251836499239574,
+      "meanObservedHealing": 3.2436352941176465,
+      "ehpEstimate": 163.1122117724278,
+      "meanAppliedCcSeconds": 1.8698235294117822,
+      "meanTravelSpeed": 312.8876594955752,
+      "meanKnockbackInertiaEvents": 0.6911764705882353,
+      "meanWallBounces": 28.23941176470588,
+      "meanWinningHp": 42.97074020100502,
+      "meanWinSeconds": 41.8752512562791
+    },
+    {
+      "id": "eunsu",
+      "name": "은수",
+      "games": 1700,
+      "wins": 810,
+      "draws": 0,
+      "winRate": 0.4764705882352941,
+      "winRateCI95": [
+        0.45280820180156345,
+        0.5002390767717498
+      ],
+      "winVariance": 0.2494463667820069,
+      "meanSeconds": 43.932490196076,
+      "meanSurvival": 43.92384313725243,
+      "dps": 3.0223962037120127,
+      "damagePerBodyContact": 15.848372231973604,
+      "bodyContactsPerSecond": 0.19074458644107004,
+      "effectiveHits": 11.973529411764705,
+      "basicAttacks": 5.731764705882353,
+      "skillActivations": 2.454705882352941,
+      "skillDamageShare": 0.054443521805022314,
+      "meanObservedHealing": 3.520476470588235,
+      "ehpEstimate": 153.94021450363226,
+      "meanAppliedCcSeconds": 0.22432352941176376,
+      "meanTravelSpeed": 298.1625779116612,
+      "meanKnockbackInertiaEvents": 0.4723529411764706,
+      "meanWallBounces": 28.040588235294116,
+      "meanWinningHp": 39.67311973580245,
+      "meanWinSeconds": 44.91121399176699
+    },
+    {
+      "id": "myeongseok",
+      "name": "명석",
+      "games": 1700,
+      "wins": 856,
+      "draws": 0,
+      "winRate": 0.5035294117647059,
+      "winRateCI95": [
+        0.47978036318427925,
+        0.5272625450297239
+      ],
+      "winVariance": 0.24998754325259515,
+      "meanSeconds": 34.827588235292076,
+      "meanSurvival": 34.81933333333135,
+      "dps": 3.9408733917164005,
+      "damagePerBodyContact": 32.25866124927417,
+      "bodyContactsPerSecond": 0.12219377785386998,
+      "effectiveHits": 9.33764705882353,
+      "basicAttacks": 4.114705882352941,
+      "skillActivations": 5.906470588235294,
+      "skillDamageShare": 0.6959828890196939,
+      "meanObservedHealing": 2.869770000000001,
+      "ehpEstimate": 152.95909998070303,
+      "meanAppliedCcSeconds": 0,
+      "meanTravelSpeed": 252.95999487702983,
+      "meanKnockbackInertiaEvents": 0.731764705882353,
+      "meanWallBounces": 19.09294117647059,
+      "meanWinningHp": 41.575879672897194,
+      "meanWinSeconds": 34.16822429906351
+    },
+    {
+      "id": "juju",
+      "name": "주주",
+      "games": 1700,
+      "wins": 810,
+      "draws": 0,
+      "winRate": 0.4764705882352941,
+      "winRateCI95": [
+        0.45280820180156345,
+        0.5002390767717498
+      ],
+      "winVariance": 0.2494463667820069,
+      "meanSeconds": 47.72100980391904,
+      "meanSurvival": 47.71257843136986,
+      "dps": 2.9163695855179386,
+      "damagePerBodyContact": 25.854286164353606,
+      "bodyContactsPerSecond": 0.11282016930217788,
+      "effectiveHits": 7.874117647058823,
+      "basicAttacks": 5.964117647058823,
+      "skillActivations": 5.919411764705882,
+      "skillDamageShare": 0.40941318182003333,
+      "meanObservedHealing": 3.735244291764706,
+      "ehpEstimate": 190.4274607577904,
+      "meanAppliedCcSeconds": 0.9081176470588295,
+      "meanTravelSpeed": 279.5426041433598,
+      "meanKnockbackInertiaEvents": 0.76,
+      "meanWallBounces": 28.198235294117648,
+      "meanWinningHp": 33.73487956049383,
+      "meanWinSeconds": 45.22259259259016
+    },
+    {
+      "id": "mongshil",
+      "name": "몽실",
+      "games": 1700,
+      "wins": 857,
+      "draws": 0,
+      "winRate": 0.5041176470588236,
+      "winRateCI95": [
+        0.4803674853197639,
+        0.5278492409299063
+      ],
+      "winVariance": 0.24998304498269897,
+      "meanSeconds": 36.9200980392136,
+      "meanSurvival": 36.91183333333125,
+      "dps": 3.8848517912292873,
+      "damagePerBodyContact": 37.11255484018261,
+      "bodyContactsPerSecond": 0.10470100055591455,
+      "effectiveHits": 15.718823529411765,
+      "basicAttacks": 5.271764705882353,
+      "skillActivations": 6.49235294117647,
+      "skillDamageShare": 0.5750147683226081,
+      "meanObservedHealing": 3.1356,
+      "ehpEstimate": 143.38626605560748,
+      "meanAppliedCcSeconds": 0,
+      "meanTravelSpeed": 299.05696736675395,
+      "meanKnockbackInertiaEvents": 0.4505882352941176,
+      "meanWallBounces": 23.355882352941176,
+      "meanWinningHp": 33.85533408541422,
+      "meanWinSeconds": 39.214819136520546
+    },
+    {
+      "id": "jiwoo",
+      "name": "지우",
+      "games": 1700,
+      "wins": 873,
+      "draws": 5,
+      "winRate": 0.5135294117647059,
+      "winRateCI95": [
+        0.48976589990438174,
+        0.5372319149159631
+      ],
+      "winVariance": 0.24981695501730103,
+      "meanSeconds": 52.60566666666395,
+      "meanSurvival": 52.59806862744819,
+      "dps": 2.6438013031043637,
+      "damagePerBodyContact": 23.755066928845565,
+      "bodyContactsPerSecond": 0.11131028258512281,
+      "effectiveHits": 11.717647058823529,
+      "basicAttacks": 7.409411764705882,
+      "skillActivations": 4.779411764705882,
+      "skillDamageShare": 0.26651738535656744,
+      "meanObservedHealing": 3.869382352941176,
+      "ehpEstimate": 211.27887118581754,
+      "meanAppliedCcSeconds": 1.1437176470588226,
+      "meanTravelSpeed": 330.2222321511301,
+      "meanKnockbackInertiaEvents": 0.5605882352941176,
+      "meanWallBounces": 33.77647058823529,
+      "meanWinningHp": 40.76648339060706,
+      "meanWinSeconds": 49.87308132874891
+    },
+    {
+      "id": "junseok",
+      "name": "준석",
+      "games": 1700,
+      "wins": 851,
+      "draws": 1,
+      "winRate": 0.5005882352941177,
+      "winRateCI95": [
+        0.4768452443263285,
+        0.5243285737093388
+      ],
+      "winVariance": 0.24999965397923876,
+      "meanSeconds": 32.19651960784134,
+      "meanSurvival": 32.18820588235118,
+      "dps": 4.2672919079978495,
+      "damagePerBodyContact": 35.40492813400034,
+      "bodyContactsPerSecond": 0.1205593206865204,
+      "effectiveHits": 11.09764705882353,
+      "basicAttacks": 5.0323529411764705,
+      "skillActivations": 4.701176470588235,
+      "skillDamageShare": 0.5898415664876587,
+      "meanObservedHealing": 2.833776470588235,
+      "ehpEstimate": 135.94221507407784,
+      "meanAppliedCcSeconds": 0,
+      "meanTravelSpeed": 294.0306822951269,
+      "meanKnockbackInertiaEvents": 0.6411764705882353,
+      "meanWallBounces": 20.123529411764707,
+      "meanWinningHp": 35.80981433607525,
+      "meanWinSeconds": 34.92113200156482
+    },
+    {
+      "id": "gaeun",
+      "name": "가은",
+      "games": 1700,
+      "wins": 837,
+      "draws": 0,
+      "winRate": 0.4923529411764706,
+      "winRateCI95": [
+        0.4686312722932918,
+        0.5161090932430351
+      ],
+      "winVariance": 0.24994152249134946,
+      "meanSeconds": 32.47635294117464,
+      "meanSurvival": 32.46789215686093,
+      "dps": 4.317072052425721,
+      "damagePerBodyContact": 38.11075865046372,
+      "bodyContactsPerSecond": 0.11330650944749972,
+      "effectiveHits": 10.06235294117647,
+      "basicAttacks": 6.144117647058824,
+      "skillActivations": 4.885294117647059,
+      "skillDamageShare": 0.5041605093969866,
+      "meanObservedHealing": 2.623509411764706,
+      "ehpEstimate": 147.42281400326192,
+      "meanAppliedCcSeconds": 0,
+      "meanTravelSpeed": 343.0284782534234,
+      "meanKnockbackInertiaEvents": 0.32235294117647056,
+      "meanWallBounces": 21.03764705882353,
+      "meanWinningHp": 31.644849223416987,
+      "meanWinSeconds": 34.24761051373763
+    },
+    {
+      "id": "yunji",
+      "name": "윤지",
+      "games": 1700,
+      "wins": 863,
+      "draws": 2,
+      "winRate": 0.5076470588235295,
+      "winRateCI95": [
+        0.483890906756965,
+        0.5313687277067083
+      ],
+      "winVariance": 0.2499415224913495,
+      "meanSeconds": 43.966441176468145,
+      "meanSurvival": 43.958441176468135,
+      "dps": 3.110769221712722,
+      "damagePerBodyContact": 25.11428693022251,
+      "bodyContactsPerSecond": 0.12388706712958852,
+      "effectiveHits": 7.748235294117647,
+      "basicAttacks": 6.373529411764705,
+      "skillActivations": 3.78,
+      "skillDamageShare": 0.394572836251733,
+      "meanObservedHealing": 3.2133574411764707,
+      "ehpEstimate": 192.1343123649544,
+      "meanAppliedCcSeconds": 0,
+      "meanTravelSpeed": 343.1227183700494,
+      "meanKnockbackInertiaEvents": 0.6241176470588236,
+      "meanWallBounces": 30.914117647058823,
+      "meanWinningHp": 45.192167079953606,
+      "meanWinSeconds": 38.0942062572401
+    },
+    {
+      "id": "seunghwan",
+      "name": "승환",
+      "games": 1700,
+      "wins": 703,
+      "draws": 0,
+      "winRate": 0.41352941176470587,
+      "winRateCI95": [
+        0.3903396165380957,
+        0.43710913221883096
+      ],
+      "winVariance": 0.2425228373702422,
+      "meanSeconds": 43.99030392156621,
+      "meanSurvival": 43.98060784313473,
+      "dps": 3.040765217201551,
+      "damagePerBodyContact": 29.775974374754483,
+      "bodyContactsPerSecond": 0.1021439484692733,
+      "effectiveHits": 15.611176470588235,
+      "basicAttacks": 5.83764705882353,
+      "skillActivations": 4.136470588235294,
+      "skillDamageShare": 0.43587088645163735,
+      "meanObservedHealing": 3.6597529411764707,
+      "ehpEstimate": 161.70747169136175,
+      "meanAppliedCcSeconds": 6.832358823529381,
+      "meanTravelSpeed": 216.30836835378238,
+      "meanKnockbackInertiaEvents": 0.778235294117647,
+      "meanWallBounces": 20.688235294117646,
+      "meanWinningHp": 35.07043100995728,
+      "meanWinSeconds": 46.87989568515628
+    },
+    {
+      "id": "hyeonkun",
+      "name": "현쿤",
+      "games": 1700,
+      "wins": 832,
+      "draws": 0,
+      "winRate": 0.4894117647058824,
+      "winRateCI95": [
+        0.4656992685802954,
+        0.5131720067776957
+      ],
+      "winVariance": 0.24988788927335637,
+      "meanSeconds": 38.78214705882134,
+      "meanSurvival": 38.77367647058601,
+      "dps": 3.5794854970413703,
+      "damagePerBodyContact": 33.970667338419496,
+      "bodyContactsPerSecond": 0.10539290983498353,
+      "effectiveHits": 9.103529411764706,
+      "basicAttacks": 16.930588235294117,
+      "skillActivations": 4.671764705882353,
+      "skillDamageShare": 0,
+      "meanObservedHealing": 3.0415047058823523,
+      "ehpEstimate": 152.46183758513976,
+      "meanAppliedCcSeconds": 0,
+      "meanTravelSpeed": 289.60252543050547,
+      "meanKnockbackInertiaEvents": 0.5176470588235295,
+      "meanWallBounces": 23.80294117647059,
+      "meanWinningHp": 48.28496274038462,
+      "meanWinSeconds": 38.5739182692286
+    },
+    {
+      "id": "yoji",
+      "name": "요지",
+      "games": 1700,
+      "wins": 889,
+      "draws": 0,
+      "winRate": 0.5229411764705882,
+      "winRateCI95": [
+        0.4991727177511667,
+        0.5466061856398527
+      ],
+      "winVariance": 0.24947370242214534,
+      "meanSeconds": 33.07308823529225,
+      "meanSurvival": 33.06513725490007,
+      "dps": 4.031948461740485,
+      "damagePerBodyContact": 22.484951229914667,
+      "bodyContactsPerSecond": 0.17936076265388062,
+      "effectiveHits": 10.601764705882353,
+      "basicAttacks": 5.901764705882353,
+      "skillActivations": 2.744705882352941,
+      "skillDamageShare": 0.47826855614359964,
+      "meanObservedHealing": 2.787970588235295,
+      "ehpEstimate": 153.82883894470825,
+      "meanAppliedCcSeconds": 2.66622549019608,
+      "meanTravelSpeed": 282.83957447928884,
+      "meanKnockbackInertiaEvents": 0.33588235294117647,
+      "meanWallBounces": 18.494705882352942,
+      "meanWinningHp": 42.0723734533183,
+      "meanWinSeconds": 30.428533933256592
+    }
+  ]
+}

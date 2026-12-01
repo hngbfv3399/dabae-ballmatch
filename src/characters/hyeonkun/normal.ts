@@ -1,6 +1,7 @@
+import { steerVelocity } from '../kinetics';
 import type { DamageSource } from '../damageMatchups';
 import type { PlayableCharacterConfig, CharacterState } from '../character.interface';
-import { isEnemy, nearestEnemy } from '../targeting';
+import { firstProjectileTarget, isEnemy, nearestEnemy } from '../targeting';
 import { getBasicAttackStats, rollBasicAttack, type BasicAttackStats } from '../../maingame/battleItems';
 
 // #region TYPES
@@ -10,6 +11,8 @@ interface Ashtray {
   targetId: string;
   timeLeft: number;
   spin: number;
+  vx: number;
+  vy: number;
   attack?: BasicAttackStats;
 }
 
@@ -32,15 +35,18 @@ const DAMAGE_SOURCES = {
 } as const satisfies Record<string, DamageSource>;
 
 const SKILL_CONSTANTS = {
+  SMOKE_TURN_RATE: 7,
+  PHYSICS: { mass: 0.94, rebound: 0.97, recovery: 1.12, maxSpeedRatio: 3.2 },
+  BODY_RADIUS: 33,
   DAMAGE_TAKEN_PERCENT: { melee: 110, projectile: 90, precision: 90, impact: 110, area: 105, disruption: 95, attrition: 100 },
-  MAX_HP: 135,
-  SPEED: 1.25,
-  ATTACK_POWER: 12,
-  ATTACK_RANGE: 230,
-  ASHTRAY_SPEED: 480,
+  MAX_HP: 151,
+  SPEED: 1.34,
+  ATTACK_POWER: 15,
+  ATTACK_RANGE: 240,
+  ASHTRAY_SPEED: 580,
   ASHTRAY_RADIUS: 9,
   ASHTRAY_FLIGHT_SECONDS: 1.5,
-  CRIT_CHANCE: 0.15,
+  CRIT_CHANCE: 0.14,
   CRIT_MULTIPLIER: 1.5,
   CHARGE_SECONDS: 7,
   SMOKE_SECONDS: 3,
@@ -84,16 +90,18 @@ export const hyeonkunConfig: PlayableCharacterConfig = {
   // #region CONFIG
   id: 'hyeonkun',
   profile: {
-    archetype: '원거리', secondary: '제어', trigger: 'gauge',
-    movement: '벽 반사 · 적 추적 재떨이와 연막',
-    strength: '긴 평타 사거리와 연막 감속',
-    weakness: '근접·충돌 압박과 명중 전 타깃 상실',
+    archetype: '원거리', secondary: '영역', trigger: 'gauge',
+    movement: '재떨이가 직진하다 적이 연막에 들어오면 조향',
+    strength: '연막 지역에 갇힌 적을 따라가는 투사체',
+    weakness: '연막 바깥에서는 재떨이 궤도를 피할 수 있음',
   },
+  physics: SKILL_CONSTANTS.PHYSICS,
+  radius: SKILL_CONSTANTS.BODY_RADIUS,
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '현쿤',
   color: '#78cbbb',
-  role: 'Specialist',
+  role: 'Sniper',
   maxHp: SKILL_CONSTANTS.MAX_HP,
   speed: SKILL_CONSTANTS.SPEED,
   attackPower: SKILL_CONSTANTS.ATTACK_POWER,
@@ -101,9 +109,9 @@ export const hyeonkunConfig: PlayableCharacterConfig = {
   criticalMultiplier: SKILL_CONSTANTS.CRIT_MULTIPLIER,
   baseAttackRange: SKILL_CONSTANTS.ATTACK_RANGE,
   skillChargeRate: 100 / SKILL_CONSTANTS.CHARGE_SECONDS,
-  skillName: '연막',
-  skillDescription: `가까운 적 위치에 ${SKILL_CONSTANTS.SMOKE_SECONDS}초 동안 연막을 깔아, 안에 있는 적의 이동속도를 ${Math.round((1 - SKILL_CONSTANTS.SMOKE_SPEED_MULTIPLIER) * 100)}% 줄입니다.`,
-  detailedDescription: `기본 공격으로 사거리 안의 적을 추적하는 재떨이를 던집니다. 적중 시 ${SKILL_CONSTANTS.CRIT_CHANCE * 100}% 확률로 ${SKILL_CONSTANTS.CRIT_MULTIPLIER}배의 치명타 피해를 줍니다.`,
+  skillName: '연막 유도선',
+  skillDescription: `평타 재떨이는 기본적으로 직진합니다. 발동한 연막 안의 표적을 향해 날 때만 궤도를 틉니다. 연막은 ${SKILL_CONSTANTS.SMOKE_SECONDS}초 동안 반경 ${SKILL_CONSTANTS.SMOKE_RADIUS}px 안 적을 늦춥니다.`,
+  detailedDescription: '현쿤은 연막을 전술 유도 구역으로 씁니다. 연막 밖에서는 투사체를 옆으로 피할 수 있고, 연막 안에 머무르면 추적 재떨이를 상대해야 합니다.',
   // #endregion CONFIG
 
   // #region SKILL_TRIGGER
@@ -126,27 +134,26 @@ export const hyeonkunConfig: PlayableCharacterConfig = {
     const ashtrays = char.ashtrays?.filter((ashtray) => {
       if (char.isDead) return false;
       const target = ctx.characters.find((candidate) => candidate.id === ashtray.targetId);
-      if (!target || !isEnemy(char, target) || target.isTargetable?.(target) === false) return false;
-
-      const dx = target.x - ashtray.x;
-      const dy = target.y - ashtray.y;
-      const distance = Math.hypot(dx, dy);
+      const smoke = char.smokeScreen;
       const step = SKILL_CONSTANTS.ASHTRAY_SPEED * Math.min(dt, ashtray.timeLeft);
-      if (!target.airborneHeight && distance <= step + SKILL_CONSTANTS.ASHTRAY_RADIUS + target.radius) {
+      if (smoke && target && isEnemy(char, target) && !target.airborneHeight && target.isTargetable?.(target) !== false &&
+          Math.hypot(target.x - smoke.x, target.y - smoke.y) <= SKILL_CONSTANTS.SMOKE_RADIUS) {
+        steerVelocity(ashtray, target, dt * SKILL_CONSTANTS.SMOKE_TURN_RATE);
+      }
+      const hit = firstProjectileTarget(char, {
+        x: ashtray.x, y: ashtray.y, directionX: ashtray.vx, directionY: ashtray.vy,
+      }, SKILL_CONSTANTS.ASHTRAY_RADIUS, step, ctx.characters);
+      if (hit) {
         const { critical, damage } = rollBasicAttack(ashtray.attack ?? getBasicAttackStats(char));
-        ctx.createExplosion(target.x, target.y, '#becdce', 8);
-        ctx.dealDamage(char, target, damage, { kind: DAMAGE_SOURCES.basicAshtray.kind, text: critical ? '✦ 재떨이 치명타' : '재떨이 투척' });
+        ctx.createExplosion(hit.x, hit.y, '#becdce', 8);
+        ctx.dealDamage(char, hit, damage, { kind: DAMAGE_SOURCES.basicAshtray.kind, text: critical ? '✦ 재떨이 치명타' : '재떨이 투척' });
         return false;
       }
-
-      if (distance > 0) {
-        const fraction = Math.min(1, step / distance);
-        ashtray.x += dx * fraction;
-        ashtray.y += dy * fraction;
-      }
+      ashtray.x += ashtray.vx * step;
+      ashtray.y += ashtray.vy * step;
       ashtray.timeLeft -= dt;
       ashtray.spin += dt * 10;
-      return ashtray.timeLeft > 0;
+      return ashtray.timeLeft > 0 && ashtray.x >= 0 && ashtray.x <= ctx.arenaWidth && ashtray.y >= 0 && ashtray.y <= ctx.arenaHeight;
     });
     if (char.isDead) return;
     char.ashtrays = ashtrays;
@@ -179,6 +186,8 @@ export const hyeonkunConfig: PlayableCharacterConfig = {
       targetId: target.id,
       timeLeft: SKILL_CONSTANTS.ASHTRAY_FLIGHT_SECONDS,
       spin: angle,
+      vx: Math.cos(angle),
+      vy: Math.sin(angle),
       attack: getBasicAttackStats(char),
     });
   },

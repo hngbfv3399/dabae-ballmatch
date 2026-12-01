@@ -27,7 +27,8 @@ export function getCharacterStatusEffects(char: CharacterState, showEquipment = 
   return [
     ...(char.isStunned ? [timed('💫', '기절', char.stunTimeLeft, '#facc15')] : []),
     ...(char.isConfused ? [timed('🌀', '혼란', char.confusedTimeLeft, '#fb7185')] : []),
-    ...(char.isImmune || char.isSuInvisible ? [timed('🛡', '무적', char.immuneTimeLeft, '#67e8f9')] : []),
+    ...(char.isImmune ? [timed('🛡', '무적', char.immuneTimeLeft, '#67e8f9')] : []),
+    ...(char.isSuInvisible ? [timed('◌', '은신', char.skillDurationLeft, '#67e8f9')] : []),
     ...(char.statusIndicators ?? []),
     ...(char.getStatusEffects?.(char) ?? []),
     ...(equipment ?? []),

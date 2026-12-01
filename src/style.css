@@ -2102,6 +2102,8 @@ body {
 .row-identity { min-width: 0; gap: 0.55rem; }
 .character-row .avatar-img, .character-row .avatar-text { width: 38px; height: 38px; flex: 0 0 38px; font-size: 0.68rem; }
 .character-row .char-name { margin: 0; font-size: 1rem; line-height: 1.1; }
+.row-archetype { color: var(--neon-cyan); margin-inline-end: 0.25rem; }
+
 .row-skill-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 0.2rem; color: #969dbd; font-size: 0.7rem; }
 .character-row .char-stats { width: auto; margin: 0; padding: 0; border: 0; }
 .row-stats { justify-content: space-between; gap: 0.4rem; color: #9298b5; font-family: 'Orbit', sans-serif; font-size: 0.63rem; }

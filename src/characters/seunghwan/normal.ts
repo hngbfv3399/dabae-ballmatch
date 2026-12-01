@@ -1,6 +1,6 @@
 import type { DamageSource } from '../damageMatchups';
 import type { CharacterBehaviorContext, PlayableCharacterConfig, CharacterState } from '../character.interface';
-import { nearestEnemy } from '../targeting';
+import { isEnemy, nearestEnemy } from '../targeting';
 
 // #region TYPES
 interface Cage {
@@ -24,6 +24,7 @@ interface Cage {
 
 interface SeunghwanState extends CharacterState {
   cage?: Cage;
+  cageWarning?: { target: CharacterState; x: number; y: number; timeLeft: number };
 }
 // #endregion TYPES
 
@@ -33,15 +34,19 @@ const DAMAGE_SOURCES = {
 } as const satisfies Record<string, DamageSource>;
 
 const SKILL_CONSTANTS = {
+  WARNING_SECONDS: 0.23,
+  WARNING_RADIUS: 89,
+  PHYSICS: { mass: 1.27, rebound: 0.92, recovery: 0.82, maxSpeedRatio: 2.92 },
+  BODY_RADIUS: 37,
   DAMAGE_TAKEN_PERCENT: { melee: 90, projectile: 105, precision: 110, impact: 95, area: 105, disruption: 105, attrition: 110 },
-  MAX_HP: 155,
+  MAX_HP: 147,
   SPEED: 1.22,
   ATTACK_POWER: 14,
   ATTACK_RANGE: 48,
   CHARGE_SECONDS: 8,
   REACH: 120,
   PULL_SECONDS: 0.18,
-  DURATION: 3,
+  DURATION: 1.9,
   HIT_INTERVAL: 0.5,
   DAMAGE_PER_HIT: 6,
   FIGHTER_GAP: 8,
@@ -103,6 +108,11 @@ function holdFighters(char: CharacterState, cage: Cage) {
 }
 
 function release(char: SeunghwanState) {
+  if (char.cageWarning) {
+    char.cageWarning = undefined;
+    char.skillActive = false;
+    char.skillDurationLeft = 0;
+  }
   const cage = char.cage;
   if (!cage) return;
 
@@ -127,11 +137,13 @@ export const seunghwanConfig: PlayableCharacterConfig = {
   // #region CONFIG
   id: 'seunghwan',
   profile: {
-    archetype: '제어', secondary: '지속', trigger: 'gauge-in-range',
-    movement: '벽 반사 · 철장 시전 중 제자리에서 적 포획',
-    strength: '한 명을 고정해 연속 난타',
-    weakness: '제어기를 받으면 철장 즉시 해제',
+    archetype: '제어', secondary: '중량', trigger: 'gauge-in-range',
+    movement: '가까운 적 위치에 철장을 예고한 뒤 잠금',
+    strength: '예고 영역을 피하지 못한 적에게 제한된 난타',
+    weakness: '예고 중 이탈하거나 시전자를 제어',
   },
+  physics: SKILL_CONSTANTS.PHYSICS,
+  radius: SKILL_CONSTANTS.BODY_RADIUS,
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '승환',
@@ -142,9 +154,9 @@ export const seunghwanConfig: PlayableCharacterConfig = {
   attackPower: SKILL_CONSTANTS.ATTACK_POWER,
   baseAttackRange: SKILL_CONSTANTS.ATTACK_RANGE,
   skillChargeRate: 100 / SKILL_CONSTANTS.CHARGE_SECONDS,
-  skillName: '영역전개 · 철장 난타',
-  skillDescription: `가장자리가 ${SKILL_CONSTANTS.REACH}px 이내인 적 중 가장 가까운 한 명을 승환 쪽으로 끌어당깁니다. 철장에 가둔 뒤 ${SKILL_CONSTANTS.DURATION}초 동안 ${SKILL_CONSTANTS.HIT_INTERVAL}초마다 ${SKILL_CONSTANTS.DAMAGE_PER_HIT} 피해를 줍니다.`,
-  detailedDescription: '승환이 제자리에 철장을 펼치고 적을 안으로 끌어옵니다. 승환에게 기절, 혼란, 매혹, 속박이 적용되면 철장이 즉시 열립니다.',
+  skillName: '철장 · 잠금 예고',
+  skillDescription: `충전해 가까운 적 위치에 철장을 ${SKILL_CONSTANTS.WARNING_SECONDS}초 예고합니다. 대상이 표식 ${SKILL_CONSTANTS.WARNING_RADIUS}px 안에 남아 있으면 붙잡아 ${SKILL_CONSTANTS.DURATION}초간 난타합니다. 적이 이탈하거나 승환이 제어되면 철장이 닫히지 않거나 풀립니다.`,
+  detailedDescription: '승환은 먼저 잠글 원을 표시합니다. 원에 남는 적을 잡지만, 상대는 잠금 전에 뛰쳐나가거나 시전자를 제어할 수 있습니다.',
   // #endregion CONFIG
 
   // #region SKILL_TRIGGER
@@ -153,20 +165,41 @@ export const seunghwanConfig: PlayableCharacterConfig = {
   },
   onSkillTrigger(char: SeunghwanState, ctx) {
     const target = findGrabTarget(char, ctx.characters);
-    if (!target || target.isCcImmune || target.onReceiveCrowdControl?.(target, char, 'stun', SKILL_CONSTANTS.DURATION, ctx)) {
+    if (!target) {
       char.skillActive = false;
       return;
     }
-
-    char.cage = buildCage(char, target, ctx);
-    char.skillDurationLeft = SKILL_CONSTANTS.DURATION;
-    ctx.applyRestraint(char, target);
-    holdFighters(char, char.cage);
+    char.cageWarning = { target, x: target.x, y: target.y, timeLeft: SKILL_CONSTANTS.WARNING_SECONDS };
+    char.skillDurationLeft = SKILL_CONSTANTS.WARNING_SECONDS;
+    ctx.addFloatingText(target.x, target.y - target.radius, '철장 잠금 예고', CAGE_COLOR);
   },
   // #endregion SKILL_TRIGGER
 
   // #region UPDATE
   onUpdate(char: SeunghwanState, dt, ctx) {
+    const warning = char.cageWarning;
+    if (warning) {
+      if (char.isStunned || char.isConfused || char.isCharmed || char.restrainedBy) {
+        release(char);
+        return;
+      }
+      warning.timeLeft -= dt;
+      char.skillDurationLeft = Math.max(0, warning.timeLeft);
+      if (warning.timeLeft > 0) return;
+      const target = warning.target;
+      char.cageWarning = undefined;
+      if (!isEnemy(char, target) || target.restrainedBy || target.airborneHeight || target.isTargetable?.(target) === false ||
+          Math.hypot(target.x - warning.x, target.y - warning.y) > SKILL_CONSTANTS.WARNING_RADIUS ||
+          target.isCcImmune || target.onReceiveCrowdControl?.(target, char, 'stun', SKILL_CONSTANTS.DURATION, ctx)) {
+        char.skillActive = false;
+        return;
+      }
+      char.cage = buildCage(char, target, ctx);
+      char.skillDurationLeft = SKILL_CONSTANTS.DURATION;
+      ctx.applyRestraint(char, target);
+      holdFighters(char, char.cage);
+      return;
+    }
     const cage = char.cage;
     if (!cage) return;
 
@@ -211,6 +244,16 @@ export const seunghwanConfig: PlayableCharacterConfig = {
 
   // #region RENDER
   onRenderBackground(char: SeunghwanState, ctx) {
+    if (char.cageWarning) {
+      const { x, y } = char.cageWarning;
+      ctx.save();
+      ctx.strokeStyle = CAGE_COLOR;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.arc(x, y, SKILL_CONSTANTS.WARNING_RADIUS, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
     if (!char.cage) return;
     const { x, y, radius } = char.cage;
     ctx.save();

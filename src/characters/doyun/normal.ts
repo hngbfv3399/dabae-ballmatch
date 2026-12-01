@@ -1,22 +1,39 @@
+import { nearestEnemy, isEnemy } from '../targeting';
+import { steerVelocity } from '../kinetics';
 import type { DamageSource } from '../damageMatchups';
 import type { PlayableCharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
 import { formatCombatNumber } from '../../formatCombatNumber';
 import { getAttackPower } from '../../maingame/battleItems';
 
 // ═══════════════════════════════════════════
+// #region TYPES
+interface DoyunState extends CharacterState { slamTargetId?: string; }
+// #endregion TYPES
+
 // #region CONSTANTS
 // ═══════════════════════════════════════════
 const DAMAGE_SOURCES = {
-  slam: { label: '불꽃 덩크슛 슬램', kind: 'impact' },
+  slam: { label: '관성 덩크', kind: 'impact' },
 } as const satisfies Record<string, DamageSource>;
 
 const SKILL_CONSTANTS = {
+  MAX_HP: 146,
+  BASE_SPEED: 1.24,
+  BASE_ATTACK_POWER: 12,
+  BASE_ATTACK_RANGE: 44,
+  FLIGHT_SECONDS: 0.74,
+  LOCK_WINDOW: 0.34,
+  TURN_PER_SECOND: 5,
+  LAUNCH_FACTOR: 10,
+  RECOIL_SPEED: 8,
+  PHYSICS: { mass: 1.22, rebound: 0.95, recovery: 0.7, maxSpeedRatio: 3.1 },
+  BODY_RADIUS: 37,
   DAMAGE_TAKEN_PERCENT: { melee: 90, projectile: 95, precision: 110, impact: 90, area: 100, disruption: 110, attrition: 110 },
-  COOLDOWN: 5,
-  SPLASH_RADIUS: 100,
-  DMG_MULTIPLIER: 2.2,
+  COOLDOWN: 5.65,
+  SPLASH_RADIUS: 93,
+  DMG_MULTIPLIER: 2.0,
   DMG_BASE: -5,
-  SHIELD_AMOUNT: 6,
+  SHIELD_AMOUNT: 5,
   SHIELD_DURATION: 3.0,
 };
 // #endregion CONSTANTS
@@ -27,69 +44,48 @@ const SKILL_CONSTANTS = {
 export const doyunConfig: PlayableCharacterConfig = {
   id: 'doyun',
   profile: {
-    archetype: '방어', secondary: '제어', trigger: 'gauge',
-    movement: '벽 반사 · 적 추적 덩크',
-    strength: '덩크 적중 후 보호막과 넉백',
-    weakness: '적중하지 못하면 보호막 공백',
+    archetype: '돌진', secondary: '방어', trigger: 'gauge',
+    movement: '짧게 노린 뒤 덩크 궤도 고정',
+    strength: '유효 착지로 넉백과 보호막',
+    weakness: '궤도 고정 뒤 옆으로 빠지는 상대',
   },
+  physics: SKILL_CONSTANTS.PHYSICS,
+  radius: SKILL_CONSTANTS.BODY_RADIUS,
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '도윤',
-  maxHp: 150,
-  speed: 1.2,
-  attackPower: 13,
-  baseAttackRange: 45,
-  skillName: '불꽃 덩크슛 슬램',
-  skillDescription: `${SKILL_CONSTANTS.COOLDOWN}초 쿨타임. 가장 가까운 적에게 공중 도약(크기 확대) 후 유도 돌진하여 내리꽂아 반경 ${SKILL_CONSTANTS.SPLASH_RADIUS}px 내의 모든 적에게 광역 폭발 피해(공격력의 ${SKILL_CONSTANTS.DMG_MULTIPLIER}배 + ${SKILL_CONSTANTS.DMG_BASE})를 주고 밀쳐냅니다. 돌진이 적에게 적중했을 경우에만 ${SKILL_CONSTANTS.SHIELD_DURATION}초간 ${SKILL_CONSTANTS.SHIELD_AMOUNT} 대미지를 막아내는 실드를 획득합니다.`,
+  maxHp: SKILL_CONSTANTS.MAX_HP,
+  speed: SKILL_CONSTANTS.BASE_SPEED,
+  attackPower: SKILL_CONSTANTS.BASE_ATTACK_POWER,
+  baseAttackRange: SKILL_CONSTANTS.BASE_ATTACK_RANGE,
+  skillName: '관성 덩크',
+  skillDescription: `충전 후 가까운 적을 향해 뛰어오릅니다. 마지막 ${SKILL_CONSTANTS.LOCK_WINDOW}초에는 방향을 바꾸지 않습니다. 적과 충돌하거나 도약이 끝날 때 몸통 중심에서 반경 ${SKILL_CONSTANTS.SPLASH_RADIUS}px에 공격력 ${SKILL_CONSTANTS.DMG_MULTIPLIER}배 - ${-SKILL_CONSTANTS.DMG_BASE}의 피해를 주고, 유효 적중 시 ${SKILL_CONSTANTS.SHIELD_DURATION}초간 보호막 ${SKILL_CONSTANTS.SHIELD_AMOUNT}을 얻습니다.`,
   color: '#ff6600',       // 주황색
   skillChargeRate: 100 / SKILL_CONSTANTS.COOLDOWN,
   tier: 'C',
-  role: 'Guardian',
-  detailedDescription: `도윤은 뛰어난 군중 제어(CC)와 생존 장벽을 겸비한 수호형 캐릭터입니다. 스킬 사용 시 공중으로 도약한 뒤 적에게 내려꽂히는 유도 덩크슛 공격을 시전하여 주변 적들을 일시에 기절시키고 멀리 밀쳐냅니다. 돌진이 적에게 적중했을 때에만 ${SKILL_CONSTANTS.SHIELD_DURATION}초간 피해를 막아주는 전용 보호막(Shield)을 생성해, 정확한 판단이 요구되는 리스크-리턴형 캐릭터입니다.`,
+  role: 'Juggernaut',
+  detailedDescription: '도윤은 접근할 때 덩크 각도를 정하고 마지막 구간은 속도를 실어 직진합니다. 착지에 성공해야 보호막으로 다음 교전을 이어갑니다.',
 // #endregion CONFIG
 
   // ═══════════════════════════════════════════
   // #region SKILL_TRIGGER — air launch & targeting
   // ═══════════════════════════════════════════
-  onSkillTrigger(char: CharacterState, ctx) {
-    char.skillActive = true;
-    char.skillDurationLeft = 1.0;
-    char.scaleMultiplier = 1.6; // Scale up for jump
-
-    // Target closest enemy
-    let closestEnemy: CharacterState | null = null;
-    let minDist = Infinity;
-    ctx.characters.forEach((enemy) => {
-      if (enemy.isDead || enemy.id === char.id) return;
-      if (isSameTeam(char, enemy)) return;
-      const dist = Math.hypot(enemy.x - char.x, enemy.y - char.y);
-      if (dist < minDist) {
-        minDist = dist;
-        closestEnemy = enemy;
-      }
-    });
-
-    if (closestEnemy) {
-      const targetEnemy = closestEnemy as CharacterState;
-      const angle = Math.atan2(targetEnemy.y - char.y, targetEnemy.x - char.x);
-      const launchSpeed = char.speed * 14;
-      char.vx = Math.cos(angle) * launchSpeed;
-      char.vy = Math.sin(angle) * launchSpeed;
-      (char as any).slamTargetId = targetEnemy.id;
-    } else {
-      // Random direction dash if no enemies
-      const angle = Math.random() * Math.PI * 2;
-      char.vx = Math.cos(angle) * (char.speed * 10);
-      char.vy = Math.sin(angle) * (char.speed * 10);
-      (char as any).slamTargetId = null;
-    }
+  onSkillTrigger(char: DoyunState, ctx) {
+    const target = nearestEnemy(char, ctx.characters);
+    char.skillDurationLeft = SKILL_CONSTANTS.FLIGHT_SECONDS;
+    char.scaleMultiplier = 1.6;
+    char.slamTargetId = target?.id;
+    const aim = target ? Math.atan2(target.y - char.y, target.x - char.x) : Math.atan2(char.vy, char.vx);
+    const speed = char.speed * SKILL_CONSTANTS.LAUNCH_FACTOR;
+    char.vx = Math.cos(aim) * speed;
+    char.vy = Math.sin(aim) * speed;
   },
   // #endregion SKILL_TRIGGER
 
   // ═══════════════════════════════════════════
   // #region UPDATE — slam timing & shield decay
   // ═══════════════════════════════════════════
-  onUpdate(char: CharacterState, dt: number, ctx) {
+  onUpdate(char: DoyunState, dt: number, ctx) {
     // Shield timer update
     if (char.doyunShield && char.doyunShieldTimeLeft !== undefined && char.doyunShieldTimeLeft > 0) {
       char.doyunShieldTimeLeft -= dt;
@@ -121,47 +117,17 @@ export const doyunConfig: PlayableCharacterConfig = {
       return;
     }
 
-    // Slam movement update
-    if (char.skillActive) {
-      if (Math.random() < 0.5) {
-        ctx.createParticle(char.x, char.y, '#ff6600', 8, 15);
-      }
-
-      // Homing logic: update angle toward target every frame
-      const targetId = (char as any).slamTargetId;
-      let targetEnemy = ctx.characters.find((c) => c.id === targetId && !c.isDead) as CharacterState | undefined;
-      
-      if (!targetEnemy) {
-        let closest: CharacterState | null = null;
-        let minDist = Infinity;
-        const chars = ctx.characters;
-        for (const enemy of chars) {
-          if (enemy.isDead || enemy.id === char.id) continue;
-          if (isSameTeam(char, enemy)) continue;
-          const dist = Math.hypot(enemy.x - char.x, enemy.y - char.y);
-          if (dist < minDist) {
-            minDist = dist;
-            closest = enemy;
-          }
-        }
-        if (closest) {
-          targetEnemy = closest;
-          (char as any).slamTargetId = closest.id;
-        }
-      }
-
-      if (targetEnemy) {
-        const angle = Math.atan2(targetEnemy.y - char.y, targetEnemy.x - char.x);
-        const launchSpeed = char.speed * 14;
-        char.vx = Math.cos(angle) * launchSpeed;
-        char.vy = Math.sin(angle) * launchSpeed;
-      }
-
-      char.skillDurationLeft -= dt;
-      if (char.skillDurationLeft <= 0) {
-        executeDunkSlam(char, targetEnemy, ctx);
-      }
+    if (!char.skillActive) return;
+    const target = ctx.characters.find((enemy) => enemy.id === char.slamTargetId && isEnemy(char, enemy));
+    if (target && char.skillDurationLeft > SKILL_CONSTANTS.LOCK_WINDOW) {
+      steerVelocity(char, target, SKILL_CONSTANTS.TURN_PER_SECOND * dt);
     }
+    if (char.skillDurationLeft > SKILL_CONSTANTS.LOCK_WINDOW &&
+        char.skillDurationLeft - dt <= SKILL_CONSTANTS.LOCK_WINDOW) {
+      ctx.addFloatingText(char.x, char.y - char.radius, '궤도 고정', char.color);
+    }
+    char.skillDurationLeft -= dt;
+    if (char.skillDurationLeft <= 0) executeDunkSlam(char, ctx);
   },
   // #endregion UPDATE
 
@@ -169,8 +135,8 @@ export const doyunConfig: PlayableCharacterConfig = {
   // #region COLLISION — explode on target hit
   // ═══════════════════════════════════════════
   onCollisionWithTarget(char: CharacterState, opponent: CharacterState, ctx) {
-    if (char.skillActive && !isSameTeam(char, opponent)) {
-      executeDunkSlam(char, opponent, ctx);
+    if (char.skillActive && isEnemy(char, opponent)) {
+      executeDunkSlam(char, ctx);
     }
   },
   // #endregion COLLISION
@@ -234,16 +200,14 @@ export const doyunConfig: PlayableCharacterConfig = {
 // ═══════════════════════════════════════════
 // #region HELPERS — dunk slam execution
 // ═══════════════════════════════════════════
-function executeDunkSlam(char: CharacterState, target: CharacterState | undefined, ctx: CharacterBehaviorContext) {
+function executeDunkSlam(char: DoyunState, ctx: CharacterBehaviorContext) {
   if (!char.skillActive) return;
   char.skillActive = false;
   char.scaleMultiplier = 1.0; // scale back
 
-  const slamX = target ? target.x : char.x;
-  const slamY = target ? target.y : char.y;
-
-  console.log(`🏀 [덩크 슬램] 도윤 -> 내리꽂기 폭발 작동! (유도 추적 대상: ${target ? target.name : '지면'})`);
-  ctx.logMessage?.(`🏀 [덩크 슬램] 도윤 ➡️ 내리꽂기 폭발! (대상: ${target ? target.name : '지면'})`, 'skill');
+  const slamX = char.x;
+  const slamY = char.y;
+  char.slamTargetId = undefined;
 
   ctx.createExplosion(slamX, slamY, '#ff6600', 30);
   ctx.createExplosion(slamX, slamY, '#ffd700', 15);
@@ -253,18 +217,17 @@ function executeDunkSlam(char: CharacterState, target: CharacterState | undefine
 
   // Splash damage and knockback within splash radius
   ctx.characters.forEach((enemy: CharacterState) => {
-    if (enemy.isDead || enemy.id === char.id) return;
-    if (isSameTeam(char, enemy)) return;
+    if (!isEnemy(char, enemy) || enemy.airborneHeight) return;
     const dist = Math.hypot(enemy.x - slamX, enemy.y - slamY);
     if (dist <= SKILL_CONSTANTS.SPLASH_RADIUS) {
       const damage = Math.round(getAttackPower(char) * SKILL_CONSTANTS.DMG_MULTIPLIER) + SKILL_CONSTANTS.DMG_BASE;
-      ctx.dealDamage(char, enemy, damage, { kind: DAMAGE_SOURCES.slam.kind, fromSkill: true, text: 'DUNK SLAM!' });
+      if (!ctx.dealDamage(char, enemy, damage, { kind: DAMAGE_SOURCES.slam.kind, fromSkill: true, text: '관성 덩크' })) return;
       hitEnemy = true;
 
       // Strong knockback
       const kAngle = Math.atan2(enemy.y - slamY, enemy.x - slamX);
-      enemy.vx = Math.cos(kAngle) * 14;
-      enemy.vy = Math.sin(kAngle) * 14;
+      enemy.vx = Math.cos(kAngle) * SKILL_CONSTANTS.RECOIL_SPEED;
+      enemy.vy = Math.sin(kAngle) * SKILL_CONSTANTS.RECOIL_SPEED;
 
       // Min speed guarantee
       const curSpd = Math.hypot(enemy.vx, enemy.vy);
@@ -294,7 +257,4 @@ function executeDunkSlam(char: CharacterState, target: CharacterState | undefine
   char.vy = (char.vy / (currentSpeed || 1)) * (char.speed * 3.5);
 }
 
-function isSameTeam(source: CharacterState, target: CharacterState): boolean {
-  return source.teamId !== undefined && target.teamId !== undefined && source.teamId === target.teamId;
-}
 // #endregion HELPERS

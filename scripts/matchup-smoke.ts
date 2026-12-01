@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { availableCharacters, createCharacterState } from '../src/characterManager.ts';
-import type { CharacterConfig } from '../src/characters/character.interface.ts';
-import { CHARACTER_STAT_LIMITS, getBaseCharacterStats, SKILL_TRIGGER_LABELS } from '../src/characters/characterStats.ts';
+import type { CharacterConfig, CharacterState } from '../src/characters/character.interface.ts';
+import { CHARACTER_PHYSICS_LIMITS, CHARACTER_STAT_LIMITS, getBaseCharacterPhysics, getBaseCharacterStats, SKILL_TRIGGER_LABELS } from '../src/characters/characterStats.ts';
 import { summonOwnerId } from '../src/characters/targeting.ts';
 import { DAMAGE_SOURCE_LABELS, getDamageTakenPercent, MATCHUP_DAMAGE_LABELS } from '../src/characters/damageMatchups.ts';
 import type { MatchupDamageKind } from '../src/characters/damageMatchups.ts';
@@ -10,6 +10,7 @@ import { formatCombatNumber } from '../src/formatCombatNumber.ts';
 import { encodeDuelFrame, restoreDuelReferences } from '../src/maingame/duelPlayback.ts';
 import type { DuelFrame } from '../src/maingame/duelPlayback.ts';
 import { GameLounge } from '../src/maingame/gameLounge.ts';
+import { checkWallCollision, recoverFlightSpeed, resolveCollision } from '../src/maingame/physics.ts';
 
 const arenaSize = { width: 800, height: 600 };
 const configs = new Map(availableCharacters.map((character) => [character.id, character]));
@@ -52,8 +53,11 @@ const dance = makeDuel(config('seyeon'), config('jiho'));
 dance.attacker.x = 320;
 dance.target.x = 400;
 dance.arena['triggerSkill'](dance.attacker);
-dance.attacker.onUpdate?.(dance.attacker, 1, dance.dispatch);
-assert.ok(Math.abs(dance.target.maxHp - dance.target.hp - 5.7) < 1e-8, 'Dance applies 6 base damage with 95% attrition matchup');
+dance.attacker.onUpdate?.(dance.attacker, 0.5, dance.dispatch);
+assert.ok(Math.abs(dance.target.maxHp - dance.target.hp - 9.5) < 1e-8, 'One pulse applies the attrition matchup');
+assert.equal(dance.target.isStunned, false, 'A pulse leaves movement available between beats');
+dance.attacker.onUpdate?.(dance.attacker, 0.1, dance.dispatch);
+assert.ok(Math.abs(dance.target.maxHp - dance.target.hp - 9.5) < 1e-8);
 
 for (const [index, defender] of availableCharacters.entries()) {
   assert.ok(defender.damageSources?.length, `${defender.name} damage source display`);
@@ -67,9 +71,13 @@ for (const [index, defender] of availableCharacters.entries()) {
     const [min, max] = CHARACTER_STAT_LIMITS[stat as keyof typeof CHARACTER_STAT_LIMITS];
     assert.ok(Number.isFinite(value) && value >= min && value <= max, `${defender.id} ${stat}`);
   }
+  for (const [stat, value] of Object.entries(getBaseCharacterPhysics(defender))) {
+    const [min, max] = CHARACTER_PHYSICS_LIMITS[stat as keyof typeof CHARACTER_PHYSICS_LIMITS];
+    assert.ok(Number.isFinite(value) && value >= min && value <= max, `${defender.id} ${stat}`);
+  }
   assert.equal(state.defense, 0, `${defender.name} base defense`);
   const percentages = kinds.map((kind) => defender.damageTakenPercent?.[kind]);
-  assert.ok(percentages.every((percent) => typeof percent === 'number' && percent >= 85 && percent <= 115), defender.name);
+  assert.ok(percentages.every((percent) => typeof percent === 'number' && percent >= 90 && percent <= 110), defender.name);
   assert.ok(matchupGuide.includes(`| ${defender.name} | ${percentages.map((percent) => `${percent}%`).join(' | ')} |`));
 
   for (const kind of kinds) {
@@ -91,8 +99,9 @@ const reflection = makeDuel(config('hyeonkun'), config('jiwoo'));
 reflection.target.skillActive = true;
 assert.equal(reflection.dispatch.dealDamage(reflection.attacker, reflection.target, 20, { kind: 'projectile' }), false);
 assert.equal(reflection.target.hp, reflection.target.maxHp);
-assert.equal(reflection.attacker.hp, reflection.attacker.maxHp - 19);
-assert.equal(reflection.target.reflectedDamage, 19);
+assert.ok(Math.abs(reflection.attacker.hp - (reflection.attacker.maxHp - 13.3)) < 1e-8);
+assert.ok(Math.abs(reflection.target.reflectedDamage! - 13.3) < 1e-8);
+assert.equal(reflection.dispatch.dealDamage(reflection.attacker, reflection.target, 40, { kind: 'projectile' }), true, 'The guard budget can run out');
 
 const fixed = makeDuel(config('su'), config('gaeun'));
 fixed.dispatch.dealDamage(fixed.attacker, fixed.target, 20, { kind: 'fixedHp' });
@@ -103,6 +112,13 @@ mirrorReflection.attacker.skillActive = mirrorReflection.target.skillActive = tr
 assert.equal(mirrorReflection.dispatch.dealDamage(mirrorReflection.attacker, mirrorReflection.target, 20, { kind: 'melee' }), false);
 assert.equal(mirrorReflection.attacker.hp, mirrorReflection.attacker.maxHp);
 assert.equal(mirrorReflection.target.hp, mirrorReflection.target.maxHp);
+const fractureVictim = createCharacterState(config('doyun'), 0, 1, arenaSize.width, arenaSize.height);
+const fractureContext = { ...mirrorReflection.dispatch, characters: [fractureVictim, mirrorReflection.attacker, mirrorReflection.target] };
+mirrorReflection.attacker.onBasicAttack?.(mirrorReflection.attacker, fractureVictim, fractureContext, true);
+mirrorReflection.target.onBasicAttack?.(mirrorReflection.target, fractureVictim, fractureContext, true);
+assert.equal(fractureVictim.statusIndicators?.length, 2, 'Two casters can show separate fracture stacks');
+mirrorReflection.attacker.onDeath?.(mirrorReflection.attacker, fractureVictim, fractureContext);
+assert.deepEqual(fractureVictim.statusIndicators?.map(({ sourceId }) => sourceId), [mirrorReflection.target.id]);
 
 const cloneArena = new GameLounge(arenaSize, () => {}, () => {}, () => {});
 const mirrorOwners = ['left', 'right'].map((id, index) => {
@@ -137,10 +153,9 @@ gossip.dispatch.dealDamage(gossip.attacker, gossip.target, 18, { kind: 'gossip' 
 assert.equal(gossip.target.hp, gossip.target.maxHp - 18);
 
 const gossipAttempts = [
-  { rolls: [0.8], ticks: 0 },
-  { rolls: [0.79, 0.65], ticks: 1 },
-  { rolls: [0.79, 0.64, 0.65], ticks: 2 },
-  { rolls: [0.79, 0.64, 0.64], ticks: 3 },
+  { rolls: [0.65], ticks: 1 },
+  { rolls: [0.64, 0.65], ticks: 2 },
+  { rolls: [0.64, 0.64], ticks: 3 },
 ];
 for (const { rolls, ticks } of gossipAttempts) {
   const { attacker, target, dispatch } = makeDuel(config('yoji'), config('jiho'));
@@ -159,14 +174,14 @@ for (const { rolls, ticks } of gossipAttempts) {
     attacker.skillGauge = 100;
     attacker.onCollisionWithTarget?.(attacker, target, dispatch);
     assert.equal(attacker.skillGauge, 0);
-    assert.equal(target.restrainedBy, ticks > 0 ? attacker : undefined);
+    assert.equal(target.restrainedBy, attacker);
 
     attacker.onCollisionWithTarget?.(attacker, target, dispatch);
-    assert.equal(rollsUsed, 1, 'Cooldown blocks another capture attempt');
+    assert.equal(rollsUsed, 0, 'First valid contact takes no random roll');
     attacker.onUpdate?.(attacker, 0.49, dispatch);
     assert.equal(target.hp, target.maxHp, 'Damage starts at the first interval boundary');
     attacker.onUpdate?.(attacker, 1.01, dispatch);
-    assert.equal(target.hp, target.maxHp - 18 * ticks);
+    assert.equal(target.hp, target.maxHp - 22.5 * ticks);
     assert.equal(attacker.totalCcDuration, 0.5 * ticks);
     assert.equal(target.restrainedBy, undefined);
     assert.equal(rollsUsed, rolls.length);
@@ -189,7 +204,7 @@ bowling.attacker.x = 320;
 bowling.target.x = 390;
 bowling.arena['performBasicAttack'](bowling.attacker, bowling.target);
 bowling.attacker.onUpdate?.(bowling.attacker, 1, bowling.dispatch);
-assert.ok(Math.abs(bowling.target.maxHp - bowling.target.hp - 11.9) < 1e-8);
+assert.ok(Math.abs(bowling.target.maxHp - bowling.target.hp - 9.9) < 1e-8);
 
 const landing = makeDuel(config('gaeun'), config('jiho'));
 landing.attacker.x = 320;
@@ -203,8 +218,8 @@ assert.equal(landing.dispatch.dealDamage(landing.target, landing.attacker, 20, {
 landing.attacker.onUpdate?.(landing.attacker, 0.6, landing.dispatch);
 assert.equal(landing.dispatch.dealDamage(landing.target, landing.attacker, 20, { kind: 'area' }), false);
 landing.attacker.onUpdate?.(landing.attacker, 0.6, landing.dispatch);
-assert.equal(landing.target.maxHp - landing.target.hp, 21);
-assert.equal(nearby.maxHp - nearby.hp, 18);
+assert.ok(Math.abs(landing.target.maxHp - landing.target.hp - 19.95) < 1e-8);
+assert.ok(Math.abs(nearby.maxHp - nearby.hp - 17.1) < 1e-8);
 assert.equal(landing.attacker.hp, landing.attacker.maxHp);
 assert.equal(landing.attacker.airborneHeight, 0);
 assert.equal(landing.dispatch.dealDamage(landing.target, landing.attacker, 20, { kind: 'area' }), true);
@@ -225,6 +240,8 @@ function startCage() {
   duel.attacker.x = 320;
   duel.target.x = 400;
   duel.arena['triggerSkill'](duel.attacker);
+  assert.equal(duel.target.restrainedBy, undefined, 'The warning gives a chance to move');
+  duel.attacker.onUpdate?.(duel.attacker, 0.3, duel.dispatch);
   assert.equal(duel.target.restrainedBy, duel.attacker);
   return duel;
 }
@@ -337,9 +354,14 @@ try {
   Math.random = savedBugRandom;
 }
 assert.equal(bug.target.speed, config('junseok').speed);
-assert.equal(bug.attacker.getMovementMultiplier?.(bug.attacker, bug.target), 0.7);
-bug.attacker.onUpdate?.(bug.attacker, 3, bug.dispatch);
+assert.ok(Math.abs((bug.attacker.getMovementMultiplier?.(bug.attacker, bug.target) ?? 0) - 0.82) < 1e-8);
+bug.attacker.onUpdate?.(bug.attacker, 4, bug.dispatch);
 assert.equal(bug.attacker.getMovementMultiplier?.(bug.attacker, bug.target), 1);
+bug.attacker.onBasicAttack?.(bug.attacker, bug.target, bug.dispatch, true);
+assert.equal(bug.target.hp, bug.target.maxHp);
+bug.attacker.onBasicAttack?.(bug.attacker, bug.target, bug.dispatch, true);
+assert.equal(bug.target.maxHp - bug.target.hp, 9);
+assert.equal(bug.target.isStunned, true);
 
 const barrage = makeDuel(config('chanik'), config('jiho'));
 barrage.arena['triggerSkill'](barrage.attacker);
@@ -370,6 +392,176 @@ const playback = restoreDuelReferences(JSON.parse(encodeDuelFrame({
 })) as DuelFrame);
 assert.equal(playback.characters[1].hp, self.target.hp);
 assert.equal(playback.characters[1].damageTakenPercent, undefined);
+
+const approach = makeDuel(config('doyun'), config('gaeun'));
+Object.assign(approach.attacker, { x: 200, y: 300 });
+Object.assign(approach.target, { x: 600, y: 300 });
+approach.arena['triggerSkill'](approach.attacker);
+approach.attacker.onUpdate?.(approach.attacker, 0.42, approach.dispatch);
+const lockedVx = approach.attacker.vx;
+const lockedVy = approach.attacker.vy;
+approach.target.y = 100;
+approach.attacker.onUpdate?.(approach.attacker, 0.16, approach.dispatch);
+assert.equal(approach.attacker.vx, lockedVx, 'The final dunk trajectory cannot steer');
+assert.equal(approach.attacker.vy, lockedVy);
+approach.attacker.onUpdate?.(approach.attacker, 0.2, approach.dispatch);
+assert.equal(approach.target.hp, approach.target.maxHp, 'Dunk timeout hits only at the caster');
+
+const rangeShot = (distance: number) => {
+  const shot = makeDuel(config('su'), config('jiho'));
+  Object.assign(shot.attacker, { x: 300, y: 300 });
+  Object.assign(shot.target, { x: 300 + distance, y: 300 });
+  shot.arena['triggerSkill'](shot.attacker);
+  assert.ok(shot.attacker.vx < 0);
+  return shot.target.maxHp - shot.target.hp;
+};
+assert.ok(rangeShot(240) > rangeShot(80), 'Distance, not a random roll, determines precision damage');
+
+const artillery = makeDuel(config('chanik'), config('jiho'));
+Object.assign(artillery.target, { x: 400, y: 300, vx: 4, vy: 0 });
+artillery.arena['triggerSkill'](artillery.attacker);
+const chanik = artillery.attacker as CharacterState & { activeStrikes: { points: { x: number; y: number }[] }[] };
+const points = chanik.activeStrikes[0].points;
+assert.equal(points.length, 5);
+assert.ok(points[0].x > artillery.target.x);
+assert.ok(new Set(points.map(({ x }) => x)).size > 1, 'Artillery is a predicted path');
+assert.ok(points.every(({ x, y }) => x >= 0 && x <= arenaSize.width && y >= 0 && y <= arenaSize.height));
+
+const blast = makeDuel(config('chanhwi'), config('jiho'));
+const edge = createCharacterState({ ...config('jiho'), id: 'edge' }, 2, 3, 800, 600);
+Object.assign(blast.target, { x: 420, y: 300 });
+Object.assign(edge, { x: 735, y: 530 });
+blast.dispatch.characters.push(edge);
+blast.arena['triggerSkill'](blast.attacker);
+blast.attacker.onUpdate?.(blast.attacker, 2.85, blast.dispatch);
+assert.ok(blast.target.hp < blast.target.maxHp);
+assert.equal(edge.hp, edge.maxHp, 'The blast leaves the outside of its telegraph safe');
+
+const merit = makeDuel(config('dongjun'), config('jiho'));
+merit.arena['triggerSkill'](merit.attacker);
+assert.equal(merit.attacker.attackPower, config('dongjun').attackPower, 'A cast without merit does not promote');
+merit.attacker.onUpdate?.(merit.attacker, 3, merit.dispatch);
+merit.attacker.onWallCollision?.(merit.attacker, merit.dispatch);
+merit.arena['triggerSkill'](merit.attacker);
+assert.ok(merit.attacker.attackPower > config('dongjun').attackPower);
+
+const relay = makeDuel(config('eunsu'), config('jiho'));
+relay.arena['triggerSkill'](relay.attacker);
+relay.arena['triggerSkill'](relay.attacker);
+const relayClone = relay.dispatch.characters[2];
+assert.equal(relay.dispatch.characters.length, 3);
+Object.assign(relayClone, { x: relay.target.x, y: relay.target.y + 55 });
+relay.attacker.onCollisionWithTarget?.(relay.attacker, relay.target, relay.dispatch);
+assert.ok(relay.target.hp < relay.target.maxHp && relay.target.isStunned);
+const relayedHp = relay.target.hp;
+relay.attacker.onCollisionWithTarget?.(relay.attacker, relay.target, relay.dispatch);
+assert.equal(relay.target.hp, relayedHp, 'The same rebound cannot relay again during recovery');
+
+const bank = makeDuel(config('myeongseok'), config('jiho'));
+Object.assign(bank.attacker, { x: 740, y: 300 });
+Object.assign(bank.target, { x: 770, y: 300 });
+bank.arena['triggerSkill'](bank.attacker);
+bank.target.x = 500;
+bank.target.y = 390;
+bank.attacker.onUpdate?.(bank.attacker, 0.1, bank.dispatch);
+const banked = (bank.attacker as CharacterState & { bowlingBalls: { banked: boolean }[] }).bowlingBalls[0];
+assert.equal(banked.banked, true);
+
+const vortex = makeDuel(config('juju'), config('jiho'));
+Object.assign(vortex.attacker, { x: 320, y: 300 });
+Object.assign(vortex.target, { x: 460, y: 300, vx: 4, vy: 0 });
+vortex.arena['triggerSkill'](vortex.attacker);
+vortex.attacker.onUpdate?.(vortex.attacker, 0.3, vortex.dispatch);
+assert.equal(vortex.target.isStunned, false);
+assert.notEqual(vortex.target.vy, 0, 'The vortex curves velocity instead of refreshing stun');
+assert.equal(vortex.dispatch.dealDamage(vortex.target, vortex.attacker, 20, { kind: 'projectile' }), true);
+
+const catalyst = makeDuel(config('mongshil'), config('jiho'));
+Object.assign(catalyst.attacker, { x: 350, y: 300 });
+Object.assign(catalyst.target, { x: 400, y: 300 });
+const residue = { x: 401, y: 300, timeLeft: 4, affectedIds: [] };
+Object.assign(catalyst.attacker, { magicResidues: [residue] });
+catalyst.arena['performBasicAttack'](catalyst.attacker, catalyst.target);
+assert.equal(residue.timeLeft, 0, 'A landed cut spends one overlapping residue');
+
+const echo = makeDuel(config('jiwoo'), config('jiho'));
+Object.assign(echo.attacker, { x: 320, y: 300 });
+Object.assign(echo.target, { x: 385, y: 300 });
+echo.arena['triggerSkill'](echo.attacker);
+echo.dispatch.dealDamage(echo.target, echo.attacker, 12, { kind: 'melee' });
+echo.attacker.x = 700;
+const beforeEcho = echo.target.hp;
+echo.attacker.onUpdate?.(echo.attacker, 4, echo.dispatch);
+assert.equal(echo.attacker.x, 320);
+assert.ok(echo.target.hp < beforeEcho, 'Stored guard energy is delivered at the original location');
+
+const roadblock = makeDuel(config('junseok'), config('jiho'));
+Object.assign(roadblock.target, { x: 300, y: 300, vx: 4, vy: 0 });
+roadblock.arena['triggerSkill'](roadblock.attacker);
+roadblock.target.x = 450;
+assert.equal(roadblock.attacker.getMovementMultiplier?.(roadblock.attacker, roadblock.target), 0.84);
+roadblock.target.y = 400;
+assert.equal(roadblock.attacker.getMovementMultiplier?.(roadblock.attacker, roadblock.target), 1);
+
+const route = makeDuel(config('gaeun'), config('jiho'));
+Object.assign(route.attacker, { x: 310, y: 300 });
+Object.assign(route.target, { x: 450, y: 300 });
+route.arena['triggerSkill'](route.attacker);
+route.target.y = 410;
+route.attacker.onUpdate?.(route.attacker, 1, route.dispatch);
+assert.equal(route.attacker.y, 300, 'The marked landing point does not follow the target');
+assert.equal(route.target.hp, route.target.maxHp);
+
+const guidance = makeDuel(config('yunji'), config('jiho'));
+Object.assign(guidance.attacker, { x: 300, y: 300, vx: 4, vy: 0 });
+Object.assign(guidance.target, { x: 305, y: 405 });
+guidance.arena['triggerSkill'](guidance.attacker);
+for (let bounce = 0; bounce < 2; bounce++) guidance.attacker.onWallCollision?.(guidance.attacker, guidance.dispatch);
+assert.equal(guidance.attacker.vy, 0);
+guidance.attacker.onWallCollision?.(guidance.attacker, guidance.dispatch);
+assert.ok(guidance.attacker.vy > 0, 'The third wall rebound changes the approach angle');
+
+const dodge = makeDuel(config('seunghwan'), config('jiho'));
+Object.assign(dodge.attacker, { x: 310, y: 300 });
+Object.assign(dodge.target, { x: 410, y: 300 });
+dodge.arena['triggerSkill'](dodge.attacker);
+dodge.target.y = 420;
+dodge.attacker.onUpdate?.(dodge.attacker, 0.3, dodge.dispatch);
+assert.equal(dodge.target.restrainedBy, undefined);
+assert.equal(dodge.attacker.skillActive, false);
+
+function smokeLift(cast: boolean) {
+  const thrower = makeDuel(config('hyeonkun'), config('jiho'));
+  Object.assign(thrower.attacker, { x: 250, y: 300 });
+  Object.assign(thrower.target, { x: 480, y: 300 });
+  if (cast) thrower.arena['triggerSkill'](thrower.attacker);
+  thrower.arena['performBasicAttack'](thrower.attacker, thrower.target);
+  thrower.target.y = 370;
+  thrower.attacker.onUpdate?.(thrower.attacker, 0.05, thrower.dispatch);
+  return (thrower.attacker as CharacterState & { ashtrays: { y: number }[] }).ashtrays[0].y;
+}
+assert.equal(smokeLift(false), 300);
+assert.ok(smokeLift(true) > 300);
+
+const refocus = makeDuel(config('yoji'), config('jiho'));
+Object.assign(refocus.attacker, { x: 130, y: 280, vx: 5, vy: 0, skillGauge: 100 });
+Object.assign(refocus.target, { x: 135, y: 400 });
+refocus.attacker.onWallCollision?.(refocus.attacker, refocus.dispatch);
+assert.ok(refocus.attacker.vy > 0, 'A charged wall rebound can seek contact');
+
+const collision = makeDuel(config('doyun'), config('su'));
+Object.assign(collision.attacker, { x: 300, y: 300, vx: 8, vy: 0 });
+Object.assign(collision.target, { x: 350, y: 300, vx: -6, vy: 0 });
+const impact = resolveCollision(collision.attacker, collision.target, 1, false);
+assert.ok(impact && impact.closingSpeed === 14 && impact.impulse > 0 && impact.normalX === 1);
+assert.ok(300 - collision.attacker.x < collision.target.x - 350, 'The heavier ball is separated less');
+const geometry = collision.attacker;
+Object.assign(geometry, { x: geometry.radius - 2, vx: 5, vy: 0 });
+assert.equal(checkWallCollision(geometry, 800, 600, 1, false), false, 'An already inward velocity is not reflected again');
+assert.equal(geometry.x, geometry.radius);
+geometry.vx = 9;
+recoverFlightSpeed(geometry, 1);
+assert.ok(geometry.vx > geometry.speed * 3.5 && geometry.vx < 9);
 
 let duels = 0;
 let seed = 20261128;

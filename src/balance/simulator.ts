@@ -1,7 +1,7 @@
 import { createCharacterState } from "../characterManager";
 import type { CharacterConfig, CharacterState } from "../characters/character.interface";
 import { summonOwnerId } from "../characters/targeting";
-import { drawStartingEquipment, EQUIPMENT_RULES_VERSION, isLegalLoadout, loadoutPowerBudget, supportsEquipment } from "../maingame/battleItems";
+import { drawStartingEquipment, EQUIPMENT_RULES_VERSION, isLegalLegacyLoadout, isLegalLoadout, LEGACY_THREE_SLOT_RULES, loadoutPowerBudget, supportsEquipment } from "../maingame/battleItems";
 import type { EquipmentItem } from "../maingame/equipmentCatalog";
 import { GameLounge, type BattleObservation } from "../maingame/gameLounge";
 import { defaultArena } from "../maps";
@@ -25,7 +25,7 @@ export interface BalanceOptions {
   seed?: number;
   roundsPerPair?: number;
   startingEquipment?: boolean;
-  equipmentRule?: "constrained" | "unconstrained";
+  equipmentRule?: "constrained" | "unconstrained" | "legacy-three";
   equipmentAssignments?: ReadonlyMap<string, readonly EquipmentItem[]>;
   onlyPairsWith?: string;
   arena?: Arena;
@@ -122,6 +122,7 @@ export function runBalanceSimulation(configs: readonly CharacterConfig[], option
   const scenario = options.scenario ?? "duel";
   const startingEquipment = options.startingEquipment ?? true;
   const equipmentRule = options.equipmentRule ?? "constrained";
+  const legacyEquipment = equipmentRule === "legacy-three";
   const arenaSize = options.arena ?? (scenario === "teams" ? teamDeathmatchArena : defaultArena);
   if (configs.length < (scenario === "teams" ? 4 : 2) || new Set(configs.map(({ id }) => id)).size !== configs.length) {
     throw new Error("Expected distinct roster characters");
@@ -170,7 +171,7 @@ export function runBalanceSimulation(configs: readonly CharacterConfig[], option
       startingEquipment,
       equipmentFor: (fighter) => options.equipmentAssignments
         ? options.equipmentAssignments.get(fighter.characterId ?? fighter.id) ?? []
-        : drawStartingEquipment(fighter, createSeededRandom(seedFor(matchSeed, fighter.id, 0)), equipmentRule === "constrained"),
+        : drawStartingEquipment(fighter, createSeededRandom(seedFor(matchSeed, fighter.id, 0)), equipmentRule !== "unconstrained", legacyEquipment ? LEGACY_THREE_SLOT_RULES : undefined),
     });
     const tracks = players.map((fighter, index) => ({
       fighter, entry: entries[index], hp: fighter.hp, x: fighter.x, y: fighter.y, alive: !fighter.isDead,
@@ -230,7 +231,7 @@ export function runBalanceSimulation(configs: readonly CharacterConfig[], option
       const ids = inventory.equipment.map(({ id }) => id).sort();
       const key = ids.join(":");
       const loadout = loadoutTotals.get(key) ?? {
-        ids, budget: loadoutPowerBudget(inventory.equipment), legal: isLegalLoadout(inventory.equipment), games: 0, wins: 0, draws: 0,
+        ids, budget: loadoutPowerBudget(inventory.equipment), legal: legacyEquipment ? isLegalLegacyLoadout(inventory.equipment) : isLegalLoadout(inventory.equipment), games: 0, wins: 0, draws: 0,
       };
       loadout.games++;
       loadout.wins += count.wins;
@@ -284,7 +285,7 @@ export function runBalanceSimulation(configs: readonly CharacterConfig[], option
     console.log = originalLog;
   }
   return {
-    seed, scenario, roundsPerPair, stepHz, startingEquipment, equipmentRule: !startingEquipment ? "none" : options.equipmentAssignments ? "fixed" : equipmentRule, equipmentRulesVersion: EQUIPMENT_RULES_VERSION, arena: { width: arenaSize.width, height: arenaSize.height },
+    seed, scenario, roundsPerPair, stepHz, startingEquipment, equipmentRule: !startingEquipment ? "none" : options.equipmentAssignments ? "fixed" : equipmentRule, equipmentRulesVersion: legacyEquipment ? 2 : EQUIPMENT_RULES_VERSION, arena: { width: arenaSize.width, height: arenaSize.height },
     games, timeouts, pairs,
     equipment: [...equipmentTotals.values()].map(reportEquipment),
     loadouts: [...loadoutTotals.values()].map((loadout) => {

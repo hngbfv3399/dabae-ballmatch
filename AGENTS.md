@@ -40,11 +40,12 @@ Convex agent skills for common tasks can be installed by running
 ## 캐릭터 설계 및 밸런스 필수 규칙
 
 - 캐릭터 추가·수정 전에 [지역 구간 지도](docs/CHARACTERS.md), [전체 로스터](docs/game-design/CHARACTER_ROSTER.md), [공통 전투 표준](docs/game-design/CHARACTER_SYSTEM.md), [신규 생성 절차](docs/game-design/CHARACTER_CREATION_GUIDE.md)를 읽는다.
-- 등록 캐릭터는 `PlayableCharacterConfig`를 사용한다. 피해 유형 7종, 행동·발동·강약점 프로필을 제공하고, 기본 스탯의 단위와 `CHARACTER_STAT_LIMITS`를 지킨다. UI에는 런타임과 같은 기본값 공급원을 사용한다.
-- 전체 캐릭터를 비교해 핵심 정체성과 고유 스킬을 보존한다. 기존 전투 물리·훅을 재사용하며, 공통 공식을 변경할 경우 상대별·전장별 파급 근거를 남긴다.
+- 등록 캐릭터는 `PlayableCharacterConfig`를 사용한다. 피해 유형 7종, 행동·발동·강약점 프로필과 물리 프로필을 제공하고 `CHARACTER_STAT_LIMITS`, `CHARACTER_PHYSICS_LIMITS`의 단위와 범위를 지킨다. UI와 스킬 설명은 런타임 상수와 조건에서 파생시킨다.
+- 캐릭터마다 수치 차이를 넘어 고유 메커니즘, 강점, 약점과 상대가 피하거나 끊을 수 있는 조건을 정의한다. 신규 캐릭터는 전체 로스터와 비교해 유사 동작을 조사하고 테마·행동·물리·스킬이 연결되게 설계한다. [유형 설계 기준](docs/game-design/CHARACTER_ARCHETYPES.md)
+- 일반 밸런스 패치는 핵심 정체성과 메커니즘을 보존한다. 사용자가 요청한 전면 리워크는 기존 스킬·역할·상성의 교체와 제거를 허용하는 예외다. 두 경우 모두 공통 물리·훅을 재사용하고 공식 변경의 상대별·전장별 파급 근거를 남긴다. [전면 리워크 원칙](docs/game-design/CHARACTER_CREATION_GUIDE.md#패치-운영)
 - 스킬은 중첩 상한 또는 유한한 종료 조건, 죽음·부활·팀·소환자·면역·반사·동시 적용을 검증한다. 피해·상태이상과 표적 규칙을 구분한다.
-- 수치 또는 메커니즘 변경 전후에는 [밸런스 테스트](docs/BALANCE_TESTING.md)를 동일 조건으로 실행하고, 신규 캐릭터의 모든 상대 조합과 미러전은 별도 시드로도 확인한다. 통과한 테스트와 실패·미실행 항목을 구분하고 승률을 조작하거나 추정치를 실측으로 표시하지 않는다.
-- 변경 후 로스터, [피해 유형 상성](docs/MATCHUPS.md), [실측 상성](docs/game-design/MATCHUP_MATRIX.md), [변경 이력](docs/game-design/BALANCE_CHANGELOG.md) 중 영향을 받은 문서를 갱신한다.
+- 모든 상대와의 상성을 검토하고, [밸런스 테스트](docs/BALANCE_TESTING.md)는 기본·무장 해제와 실제 시작 장비를 나눠 동일 조건 전후 및 별도 시드로 확인한다. 미러·팀·전장 차이를 확인하고 영향이 큰 조합은 표본을 늘린다. 통과, 실패, 미실행을 구분하고 목표를 실측으로 표시하지 않는다.
+- 변경 후 관련 테스트, 로스터, [피해 유형 상성](docs/MATCHUPS.md), [목표 상성](docs/game-design/TARGET_MATCHUP_MATRIX.md), [실측 상성](docs/game-design/MATCHUP_MATRIX.md), [아이템 궁합](docs/game-design/CHARACTER_ITEM_MATRIX.md), [변경 이력](docs/game-design/BALANCE_CHANGELOG.md) 중 영향을 받은 내용을 갱신한다.
 
 ## 장착형 장비 개발 및 검증 규칙
 

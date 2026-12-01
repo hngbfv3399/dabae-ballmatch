@@ -1,35 +1,37 @@
 import type { DamageSource } from '../damageMatchups';
 import type { PlayableCharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
-import { formatCombatNumber } from '../../formatCombatNumber';
+import { isEnemy } from '../targeting';
 
 // ═══════════════════════════════════════════
 // #region CONSTANTS
 // ═══════════════════════════════════════════
 const DAMAGE_SOURCES = {
-  repulsion: { label: '신라천정', kind: 'fixedHp' },
+  repulsion: { label: '신라천정', kind: 'area' },
 } as const satisfies Record<string, DamageSource>;
 
 const SKILL_CONSTANTS = {
-  DAMAGE_TAKEN_PERCENT: { melee: 95, projectile: 95, precision: 110, impact: 90, area: 90, disruption: 110, attrition: 115 },
-  MAX_HP: 65,
-  CHARGE_SECONDS: 7.5,
-  TOTAL_DURATION: 17.4,       // 2.0s slide + 15.0s casting + 0.4s blast
-  SLIDE_DURATION: 2.0,        // teleport slide to center
-  CASTING_DURATION: 15.0,     // casting phase with quotes
-  BLAST_DURATION: 0.4,        // shockwave expansion
-  BLAST_TRIGGER_TIME: 17.0,   // when blast fires (TOTAL - BLAST)
-  DMG_REDUCTION: 0.03,        // 97% reduction = only 3% taken
-  // Distance-based HP ratio thresholds
-  CLOSE_RANGE: 200,           // <= 200px
-  CLOSE_HP_RATIO: 0.03,       // leave 3% HP
-  MID_RANGE: 400,             // <= 400px
-  MID_HP_RATIO: 0.18,         // leave 18% HP
-  FAR_HP_RATIO: 0.38,         // leave 38% HP
-  STUN_DURATION: 1.8,
-  BLAST_VISUAL_RADIUS: 850,
+  BASE_SPEED: 1.32,
+  BASE_ATTACK_POWER: 17,
+  BASE_ATTACK_RANGE: 43,
+  PHYSICS: { mass: 1.25, rebound: 0.91, recovery: 0.7, maxSpeedRatio: 2.8 },
+  BODY_RADIUS: 38,
+  DAMAGE_TAKEN_PERCENT: { melee: 95, projectile: 95, precision: 110, impact: 90, area: 90, disruption: 110, attrition: 110 },
+  MAX_HP: 128,
+  CHARGE_SECONDS: 7.8,
+  TOTAL_DURATION: 3.1,
+  SLIDE_DURATION: 0.7,
+  CASTING_DURATION: 2.0,
+  BLAST_DURATION: 0.4,
+  BLAST_TRIGGER_TIME: 2.7,
+  DMG_REDUCTION: 0.60,
+  CLOSE_RANGE: 150,
+  BLAST_VISUAL_RADIUS: 290,
+  INNER_DAMAGE: 56,
+  OUTER_DAMAGE: 39,
+  STUN_DURATION: 0.55,
   SHAKE_MAX_CASTING: 10,      // max screen shake px during casting
   SHAKE_MAX_BLAST: 25,        // max screen shake px at blast
-  QUOTE_INTERVAL: 2.1,        // seconds between quote lines
+  QUOTE_INTERVAL: 0.38,        // seconds between quote lines
 };
 
 const QUOTES = [
@@ -46,43 +48,38 @@ const FINAL_QUOTE = '신라... 텐세!!!';
 // #endregion CONSTANTS
 
 // ═══════════════════════════════════════════
-// #region HELPERS
-// ═══════════════════════════════════════════
-function isEnemy(first: CharacterState, second: CharacterState): boolean {
-  return first.teamId === undefined || second.teamId === undefined || first.teamId !== second.teamId;
-}
-// #endregion HELPERS
-
-// ═══════════════════════════════════════════
 // #region CONFIG — character stats & metadata
 // ═══════════════════════════════════════════
 export const chanhwiConfig: PlayableCharacterConfig = {
   id: 'chanhwi',
   profile: {
-    archetype: '폭발', secondary: '방어', trigger: 'gauge',
-    movement: '전장 중앙으로 이동한 뒤 정지',
-    strength: '시전 중 피해 감면과 전장 전체 비례 피해',
-    weakness: '낮은 기본 체력과 긴 시전',
+    archetype: '중량', secondary: '폭발', trigger: 'gauge',
+    movement: '중앙으로 이동한 뒤 예고된 원 안에 방출',
+    strength: '중앙에 머문 적에게 높은 척력 피해',
+    weakness: '척력권 밖에서 대기하거나 시전 중 압박',
   },
+  physics: SKILL_CONSTANTS.PHYSICS,
+  radius: SKILL_CONSTANTS.BODY_RADIUS,
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '찬휘',
   maxHp: SKILL_CONSTANTS.MAX_HP,
-  speed: 1.6,
-  attackPower: 25,
-  baseAttackRange: 45,
-  skillName: '신라천정 (Shinra Tensei)',
-  skillDescription: `기본 충전 시간 ${SKILL_CONSTANTS.CHARGE_SECONDS}초. 스킬 시전 시 2초간 현재 전장 중앙으로 부드럽게 이끌려가며 순간이동 궤적을 그리고, 이후 15초 동안 공중 부양(부동 상태)한 채 화면을 암전시키고 신라천정 대사를 전장 중앙에 렌더링합니다. 이후 적의 체력을 거리 비례(200px 이하 3%, 200px~400px 18%, 400px 초과 38%)로 남기고 1.8초간 기절시킵니다. 아군은 영향을 받지 않습니다. 캐스팅 및 방출 동안 받는 피해가 97% 감소(3%만 피해 적용)합니다.`,
+  speed: SKILL_CONSTANTS.BASE_SPEED,
+  attackPower: SKILL_CONSTANTS.BASE_ATTACK_POWER,
+  baseAttackRange: SKILL_CONSTANTS.BASE_ATTACK_RANGE,
+  skillName: '신라천정 · 척력권',
+  skillDescription: `중앙으로 이동해 척력권을 예고합니다. 발동 후 ${SKILL_CONSTANTS.BLAST_TRIGGER_TIME}초에 반경 ${SKILL_CONSTANTS.BLAST_VISUAL_RADIUS}px에 광역 피해를 주며, ${SKILL_CONSTANTS.CLOSE_RANGE}px 안쪽은 ${SKILL_CONSTANTS.INNER_DAMAGE}, 바깥쪽은 ${SKILL_CONSTANTS.OUTER_DAMAGE} 피해와 ${SKILL_CONSTANTS.STUN_DURATION}초 기절입니다. 시전 동안 받는 피해 40% 감소, 평타 사용 불가.`,
   color: '#8a2be2', // 보라색
   skillChargeRate: 100 / SKILL_CONSTANTS.CHARGE_SECONDS,
   tier: 'S',
   role: 'Nuker',
-  detailedDescription: '찬휘는 엄청난 충격파로 필드의 모든 적을 궤멸시키는 맵 지배형 누커 캐릭터입니다. 스킬 게이지가 완료되면 화면 중앙으로 공중 도약하여 대사를 외치며, 적에게만 거리 비례 파멸적인 체력 고정 대미지와 기절을 가합니다.',
+  detailedDescription: '찬휘는 중심에 자리를 잡고 경계를 먼저 보여 줍니다. 적이 원 안에 남으면 강한 척력에 맞지만 바깥으로 움직인 적은 피할 수 있습니다.',
 // #endregion CONFIG
 
   // ═══════════════════════════════════════════
   // #region SKILL_TRIGGER — skill activation
   // ═══════════════════════════════════════════
+  canBasicAttack: (char) => !char.skillActive,
   onSkillTrigger(char: CharacterState) {
     char.skillActive = true;
     char.skillDurationLeft = SKILL_CONSTANTS.TOTAL_DURATION;
@@ -158,35 +155,17 @@ export const chanhwiConfig: PlayableCharacterConfig = {
         if (elapsed >= SKILL_CONSTANTS.BLAST_TRIGGER_TIME && !(char as any).blastTriggered) {
           (char as any).blastTriggered = true;
 
-          console.log(`💥 [신라천정 격발] 찬휘 -> 전 화면 무차별 전탄 척력파 방출! 전원 체력 거리 비례 감소 및 기절!`);
-          ctx.logMessage?.(`💥 [신라천정 격발] 찬휘 ➡️ 전 화면 무차별 척력파 방출!`, 'skill');
-          ctx.addFloatingText(char.x, char.y - 60, 'SHINRA TENSEI!!!', '#ffcc00', 2.0);
-          ctx.createExplosion(char.x, char.y, '#da70d6', 50);
-          ctx.createExplosion(char.x, char.y, '#8a2be2', 35);
-
-          // Hit all alive enemies
-          const chars = (ctx as any).characters as CharacterState[];
-          chars.forEach((enemy) => {
-            if (enemy.isDead || enemy.id === char.id || !isEnemy(char, enemy)) return;
-
-            const dist = Math.hypot(enemy.x - char.x, enemy.y - char.y);
-            let hpRatio = SKILL_CONSTANTS.FAR_HP_RATIO;
-            if (dist <= SKILL_CONSTANTS.CLOSE_RANGE) {
-              hpRatio = SKILL_CONSTANTS.CLOSE_HP_RATIO;
-            } else if (dist <= SKILL_CONSTANTS.MID_RANGE) {
-              hpRatio = SKILL_CONSTANTS.MID_HP_RATIO;
+          ctx.addFloatingText(char.x, char.y - 60, '척력권 방출', '#ffcc00', 1.1);
+          ctx.createExplosion(char.x, char.y, '#da70d6', 30);
+          for (const enemy of ctx.characters) {
+            if (!isEnemy(char, enemy) || enemy.airborneHeight) continue;
+            const distance = Math.hypot(enemy.x - char.x, enemy.y - char.y);
+            if (distance > SKILL_CONSTANTS.BLAST_VISUAL_RADIUS) continue;
+            const damage = distance <= SKILL_CONSTANTS.CLOSE_RANGE ? SKILL_CONSTANTS.INNER_DAMAGE : SKILL_CONSTANTS.OUTER_DAMAGE;
+            if (ctx.dealDamage(char, enemy, damage, { kind: DAMAGE_SOURCES.repulsion.kind, fromSkill: true, text: '척력권' })) {
+              ctx.applyStun(char, enemy, SKILL_CONSTANTS.STUN_DURATION);
             }
-
-            const targetHp = Math.round(enemy.maxHp * hpRatio);
-            const damage = Math.max(1, enemy.hp - targetHp);
-            ctx.dealDamage(char, enemy, damage, { kind: DAMAGE_SOURCES.repulsion.kind, fromSkill: true, text: `💥 신라천정(${Math.round(hpRatio * 100)}%)` });
-            ctx.applyStun(char, enemy, SKILL_CONSTANTS.STUN_DURATION);
-
-            const effectText = `거리: ${Math.round(dist)}px, HP ${Math.round(hpRatio * 100)}%만 남김, ${SKILL_CONSTANTS.STUN_DURATION}초 기절 (넉백 없음)`;
-            const shownDamage = formatCombatNumber(damage);
-            console.log(`💥 [신라천정 타격] 찬휘 -> ${enemy.name} | 대미지: ${shownDamage} (${effectText})`);
-            ctx.logMessage?.(`💥 [신라천정 타격] 찬휘 ➡️ ${enemy.name} | ${shownDamage} 피해 (${effectText})`, 'skill');
-          });
+          }
         }
       }
 
@@ -223,7 +202,7 @@ export const chanhwiConfig: PlayableCharacterConfig = {
   // ═══════════════════════════════════════════
   onTakeDamage(target: CharacterState, _attacker: CharacterState, damage: number, _ctx: CharacterBehaviorContext) {
     if (target.skillActive) {
-      // 97% damage reduction during Shinra Tensei
+      // Partial guard while visibly staging the blast.
       let finalDamage = Math.round(damage * SKILL_CONSTANTS.DMG_REDUCTION);
       if (finalDamage < 1 && damage >= 1) {
         finalDamage = 1; // Minimum 1 damage
@@ -314,6 +293,16 @@ export const chanhwiConfig: PlayableCharacterConfig = {
       const elapsed = SKILL_CONSTANTS.TOTAL_DURATION - char.skillDurationLeft;
 
       // Gravity energy lines during casting
+      if (elapsed < SKILL_CONSTANTS.BLAST_TRIGGER_TIME) {
+        canvasCtx.save();
+        canvasCtx.strokeStyle = 'rgba(220, 159, 255, .8)';
+        canvasCtx.setLineDash([7, 5]);
+        canvasCtx.beginPath();
+        canvasCtx.arc(canvasCtx.canvas.width / 2, canvasCtx.canvas.height / 2, SKILL_CONSTANTS.BLAST_VISUAL_RADIUS, 0, Math.PI * 2);
+        canvasCtx.stroke();
+        canvasCtx.restore();
+      }
+
       if (elapsed >= SKILL_CONSTANTS.SLIDE_DURATION && elapsed < SKILL_CONSTANTS.BLAST_TRIGGER_TIME) {
         canvasCtx.save();
         canvasCtx.strokeStyle = 'rgba(138, 43, 226, 0.2)';

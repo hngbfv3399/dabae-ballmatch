@@ -1,3 +1,5 @@
+import { steerVelocity } from '../kinetics';
+import { isEnemy, nearestEnemy } from '../targeting';
 import type { DamageSource } from '../damageMatchups';
 import type { PlayableCharacterConfig, CharacterState } from '../character.interface';
 import { firstProjectileTarget } from '../targeting';
@@ -16,6 +18,7 @@ interface BowlingBall {
   timeLeft: number;
   lastHitTargetId: string; // Used to manage hit cooldowns for the same target
   hitCooldown: number;
+  banked?: boolean;
 }
 
 interface MyeongseokState extends CharacterState {
@@ -44,12 +47,20 @@ const DAMAGE_SOURCES = {
 } as const satisfies Record<string, DamageSource>;
 
 const SKILL_CONSTANTS = {
-  DAMAGE_TAKEN_PERCENT: { melee: 90, projectile: 90, precision: 105, impact: 90, area: 105, disruption: 115, attrition: 110 },
-  COOLDOWN: 5,
-  BALL_DURATION: 3.0,          // reduced from 5s to 3s (nerf)
-  BALL_START_DMG: 18,
+  MAX_HP: 136,
+  BASE_SPEED: 1.19,
+  BASE_ATTACK_POWER: 11,
+  BASE_ATTACK_RANGE: 45,
+  PHYSICS: { mass: 1.29, rebound: 0.93, recovery: 0.72, maxSpeedRatio: 2.9 },
+  BODY_RADIUS: 38,
+  DAMAGE_TAKEN_PERCENT: { melee: 90, projectile: 90, precision: 105, impact: 90, area: 105, disruption: 110, attrition: 110 },
+  COOLDOWN: 6.2,
+  BALL_DURATION: 2.8,          // reduced from 5s to 3s (nerf)
+  BALL_START_DMG: 15,
   WALL_DMG_INCREMENT: 4,
-  CHAR_DMG_INCREMENT: 6,
+  CHAR_DMG_INCREMENT: 4,
+  MAX_BALL_DAMAGE: 27,
+  BANK_TURN: Math.PI / 4,
   BALL_SPEED: 11.5,
   BALL_RADIUS: 15,
   BASIC_BALL_RADIUS: 22,
@@ -63,25 +74,27 @@ const SKILL_CONSTANTS = {
 export const myeongseokConfig: PlayableCharacterConfig = {
   id: 'myeongseok',
   profile: {
-    archetype: '원거리', secondary: '성장', trigger: 'gauge',
-    movement: '벽 반사 · 독립적으로 튕기는 볼링공',
-    strength: '투사체 기본 공격과 반사할수록 커지는 스킬 피해',
-    weakness: '투사체 회피와 교란 피해',
+    archetype: '반발', secondary: '원거리', trigger: 'gauge',
+    movement: '볼링공의 첫 벽 반사에서 조향',
+    strength: '벽을 쓴 공은 한 번 궤도가 보정됨',
+    weakness: '첫 반사 각도를 피하거나 가까이 접근',
   },
+  physics: SKILL_CONSTANTS.PHYSICS,
+  radius: SKILL_CONSTANTS.BODY_RADIUS,
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '명석',
-  maxHp: 145,
-  speed: 1.2,
-  attackPower: 14,
-  baseAttackRange: 45,
-  skillName: '퍼펙트 스트라이크',
-  skillDescription: `기본 공격의 볼링공은 첫 적에게 피해를 줍니다. ${SKILL_CONSTANTS.COOLDOWN}초 충전 후 퍼펙트 스트라이크를 던지면 ${SKILL_CONSTANTS.BALL_DURATION}초 동안 튕기며 벽 충돌당 피해 +${SKILL_CONSTANTS.WALL_DMG_INCREMENT}, 캐릭터 충돌당 피해 +${SKILL_CONSTANTS.CHAR_DMG_INCREMENT}가 중첩됩니다.`,
+  maxHp: SKILL_CONSTANTS.MAX_HP,
+  speed: SKILL_CONSTANTS.BASE_SPEED,
+  attackPower: SKILL_CONSTANTS.BASE_ATTACK_POWER,
+  baseAttackRange: SKILL_CONSTANTS.BASE_ATTACK_RANGE,
+  skillName: '퍼펙트 뱅크 샷',
+  skillDescription: `스킬 볼링공은 ${SKILL_CONSTANTS.BALL_DURATION}초간 튕깁니다. 첫 벽 반사에서 가까운 적을 향해 최대 45도 조향하며, 벽이나 적에 튕길 때마다 피해가 올라 최대 ${SKILL_CONSTANTS.MAX_BALL_DAMAGE}가 됩니다.`,
   color: '#4a154b', // Heavy eggplant / purple
   skillChargeRate: 100 / SKILL_CONSTANTS.COOLDOWN, // 6s cooldown
   tier: 'B',
-  role: 'Juggernaut',
-  detailedDescription: `명석은 튕길수록 강해지는 볼링공을 던지는 돌격형 캐릭터입니다. 볼링공이 유지되는 ${SKILL_CONSTANTS.BALL_DURATION}초 동안 벽이나 캐릭터에 많이 부딪힐수록 다음 타격의 피해가 커집니다.`,
+  role: 'Sniper',
+  detailedDescription: '명석은 첫 벽에서 공의 각도를 보정해 두 번째 궤도를 만드는 볼러입니다. 공 자체의 반사와 본체의 움직임은 따로 계산됩니다.',
 // #endregion CONFIG
 
   // ═══════════════════════════════════════════
@@ -92,22 +105,8 @@ export const myeongseokConfig: PlayableCharacterConfig = {
     char.skillActive = false;
     char.skillDurationLeft = 0;
 
-    let closestEnemy: any = null;
-    let minDist = Infinity;
-
-    ctx.characters.forEach((enemy) => {
-      if (enemy.isDead || enemy.id === char.id) return;
-      const dist = Math.hypot(enemy.x - char.x, enemy.y - char.y);
-      if (dist < minDist) {
-        minDist = dist;
-        closestEnemy = enemy;
-      }
-    });
-
-    // Determine launch angle (random if no enemies)
-    const angle = closestEnemy 
-      ? Math.atan2(closestEnemy.y - char.y, closestEnemy.x - char.x)
-      : Math.random() * Math.PI * 2;
+    const target = nearestEnemy(char, ctx.characters);
+    const angle = target ? Math.atan2(target.y - char.y, target.x - char.x) : Math.atan2(char.vy, char.vx);
 
     const ms = char as MyeongseokState;
     const bowlingBalls = ms.bowlingBalls || [];
@@ -175,8 +174,8 @@ export const myeongseokConfig: PlayableCharacterConfig = {
         ball.x = ball.radius;
         ball.vx = -ball.vx * restitution;
         wallHit = true;
-      } else if (ball.x + ball.radius > 800) {
-        ball.x = 800 - ball.radius;
+      } else if (ball.x + ball.radius > ctx.arenaWidth) {
+        ball.x = ctx.arenaWidth - ball.radius;
         ball.vx = -ball.vx * restitution;
         wallHit = true;
       }
@@ -185,14 +184,20 @@ export const myeongseokConfig: PlayableCharacterConfig = {
         ball.y = ball.radius;
         ball.vy = -ball.vy * restitution;
         wallHit = true;
-      } else if (ball.y + ball.radius > 600) {
-        ball.y = 600 - ball.radius;
+      } else if (ball.y + ball.radius > ctx.arenaHeight) {
+        ball.y = ctx.arenaHeight - ball.radius;
         ball.vy = -ball.vy * restitution;
         wallHit = true;
       }
 
       if (wallHit) {
-        ball.damage += SKILL_CONSTANTS.WALL_DMG_INCREMENT;
+        ball.damage = Math.min(SKILL_CONSTANTS.MAX_BALL_DAMAGE, ball.damage + SKILL_CONSTANTS.WALL_DMG_INCREMENT);
+        if (!ball.banked) {
+          ball.banked = true;
+          const target = nearestEnemy(char, ctx.characters);
+          if (target) steerVelocity(ball, target, SKILL_CONSTANTS.BANK_TURN);
+          ctx.addFloatingText(ball.x, ball.y - ball.radius, '뱅크 샷', char.color);
+        }
         ball.lastHitTargetId = ''; // Reset hit lock on wall bounce
         ctx.addFloatingText(ball.x, ball.y - 12, `🎳 +${SKILL_CONSTANTS.WALL_DMG_INCREMENT} 대미지 (벽)`, '#ffc107', 0.8);
         ctx.createExplosion(ball.x, ball.y, '#ffffff', 4);
@@ -200,7 +205,7 @@ export const myeongseokConfig: PlayableCharacterConfig = {
 
       // 3. Enemy collision handling (bounce & damage increase +6, apply damage)
       ctx.characters.forEach((enemy) => {
-        if (enemy.isDead || enemy.id === char.id) return;
+        if (!isEnemy(char, enemy) || enemy.airborneHeight) return;
         
         // Cooldown check
         if (ball.lastHitTargetId === enemy.id && ball.hitCooldown > 0) return;
@@ -212,8 +217,8 @@ export const myeongseokConfig: PlayableCharacterConfig = {
           // Bounce mathematics
           const dx = enemy.x - ball.x;
           const dy = enemy.y - ball.y;
-          const nx = dx / dist;
-          const ny = dy / dist;
+          const nx = dist > 0 ? dx / dist : 1;
+          const ny = dist > 0 ? dy / dist : 0;
 
           // Push out of overlapping circles
           ball.x -= nx * ((minDist - dist) / 2);
@@ -227,6 +232,8 @@ export const myeongseokConfig: PlayableCharacterConfig = {
             // Speed reflection
             ball.vx -= vn * nx * 2;
             ball.vy -= vn * ny * 2;
+          } else {
+            return;
           }
 
           // Damage application & knockback
@@ -235,7 +242,7 @@ export const myeongseokConfig: PlayableCharacterConfig = {
           enemy.vx += nx * 4.5;
           enemy.vy += ny * 4.5;
           
-          ball.damage += SKILL_CONSTANTS.CHAR_DMG_INCREMENT;
+          ball.damage = Math.min(SKILL_CONSTANTS.MAX_BALL_DAMAGE, ball.damage + SKILL_CONSTANTS.CHAR_DMG_INCREMENT);
           ball.lastHitTargetId = enemy.id;
           ball.hitCooldown = 0.5; // 0.5s hit immunity for same target
 

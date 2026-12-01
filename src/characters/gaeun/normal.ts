@@ -1,13 +1,12 @@
+import { predictBounce } from '../kinetics';
 import type { DamageSource } from '../damageMatchups';
-import type { CharacterBehaviorContext, PlayableCharacterConfig, CharacterState } from '../character.interface';
+import type { PlayableCharacterConfig, CharacterState } from '../character.interface';
 import { isEnemy, nearestEnemy } from '../targeting';
 
 // #region TYPES
 interface Leap {
-  target: CharacterState;
   directionX: number;
   directionY: number;
-  approachOffset: number;
   speed: number;
   landingX: number;
   landingY: number;
@@ -24,27 +23,25 @@ const DAMAGE_SOURCES = {
 } as const satisfies Record<string, DamageSource>;
 
 const SKILL_CONSTANTS = {
-  DAMAGE_TAKEN_PERCENT: { melee: 95, projectile: 85, precision: 95, impact: 100, area: 105, disruption: 115, attrition: 105 },
+  PHYSICS: { mass: 0.82, rebound: 1.02, recovery: 1.32, maxSpeedRatio: 3.6 },
+  BODY_RADIUS: 32,
+  DAMAGE_TAKEN_PERCENT: { melee: 95, projectile: 90, precision: 95, impact: 100, area: 105, disruption: 110, attrition: 105 },
   MAX_HP: 130,
-  SPEED: 1.45,
-  ATTACK_POWER: 13,
-  ATTACK_RANGE: 44,
-  CHARGE_SECONDS: 6,
-  FLIGHT_SECONDS: 1.2,
+  SPEED: 1.52,
+  ATTACK_POWER: 12,
+  ATTACK_RANGE: 43,
+  CHARGE_SECONDS: 6.7,
+  FLIGHT_SECONDS: 0.66,
   FLIGHT_HEIGHT: 62,
-  LANDING_RADIUS: 72,
-  LANDING_DAMAGE: 20,
+  LANDING_RADIUS: 65,
+  LANDING_DAMAGE: 19,
+  LEAD_SECONDS: 0.45,
+  MAX_FLIGHT_DISTANCE: 440,
+  EXIT_SPEED_MULTIPLIER: 1.22,
 };
 // #endregion CONSTANTS
 
 // #region HELPERS
-function updateLandingPoint(char: CharacterState, leap: Leap, ctx: CharacterBehaviorContext) {
-  const x = leap.target.x - leap.directionX * leap.approachOffset;
-  const y = leap.target.y - leap.directionY * leap.approachOffset;
-  leap.landingX = Math.min(ctx.arenaWidth - char.radius, Math.max(char.radius, x));
-  leap.landingY = Math.min(ctx.arenaHeight - char.radius, Math.max(char.radius, y));
-}
-
 function clearLeap(char: GaeunState) {
   char.leap = undefined;
   char.airborneHeight = 0;
@@ -57,11 +54,13 @@ export const gaeunConfig: PlayableCharacterConfig = {
   // #region CONFIG
   id: 'gaeun',
   profile: {
-    archetype: '고속', secondary: '폭발', trigger: 'gauge',
-    movement: '벽 반사 · 적을 추적하는 공중 도약',
-    strength: '도약 중 충돌·피해 회피와 확정 위치 압박',
-    weakness: '도약 사이 교란 피해',
+    archetype: '고속', secondary: '회피', trigger: 'gauge',
+    movement: '예고 착지점으로 활공하고 같은 방향으로 재가속',
+    strength: '공중 회피와 착지 후 빠른 교전 이탈',
+    weakness: '미리 표시된 착지점을 벗어나면 강타 회피',
   },
+  physics: SKILL_CONSTANTS.PHYSICS,
+  radius: SKILL_CONSTANTS.BODY_RADIUS,
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '가은',
@@ -72,9 +71,9 @@ export const gaeunConfig: PlayableCharacterConfig = {
   attackPower: SKILL_CONSTANTS.ATTACK_POWER,
   baseAttackRange: SKILL_CONSTANTS.ATTACK_RANGE,
   skillChargeRate: 100 / SKILL_CONSTANTS.CHARGE_SECONDS,
-  skillName: '바람 타기',
-  skillDescription: `가장 가까운 적을 향해 ${SKILL_CONSTANTS.FLIGHT_SECONDS}초 동안 도약한 뒤, 착지 지점 주변의 적에게 기본 ${SKILL_CONSTANTS.LANDING_DAMAGE} 피해를 줍니다. 착지 공격이 끝날 때까지 피해를 받지 않습니다.`,
-  detailedDescription: '도약 중 다른 공 위를 지나가며 처음 조준한 적을 따라갑니다. 바닥의 원으로 착지 지점을 확인할 수 있습니다.',
+  skillName: '바람 항로',
+  skillDescription: `가장 가까운 적의 예상 위치를 표시하고 ${SKILL_CONSTANTS.FLIGHT_SECONDS}초 동안 그쪽으로 활공합니다. 착지 지점에 ${SKILL_CONSTANTS.LANDING_DAMAGE} 충돌 피해를 주고 이동 방향을 유지하며 착지 후 재가속합니다. 공중에서는 피해와 몸통 충돌을 피합니다.`,
+  detailedDescription: '가은은 이륙 순간에 항로를 확정합니다. 상대는 착지 원을 보고 피할 수 있고, 가은은 같은 방향으로 가속해 다음 반사를 노립니다.',
   // #endregion CONFIG
 
   // #region SKILL_TRIGGER
@@ -88,19 +87,19 @@ export const gaeunConfig: PlayableCharacterConfig = {
       return;
     }
 
-    const dx = target.x - char.x;
-    const dy = target.y - char.y;
-    const angle = Math.atan2(dy, dx);
+    const predicted = predictBounce(target, SKILL_CONSTANTS.LEAD_SECONDS, ctx);
+    const dx = predicted.x - char.x;
+    const dy = predicted.y - char.y;
+    const distance = Math.hypot(dx, dy);
+    const fraction = distance === 0 ? 1 : Math.min(1, SKILL_CONSTANTS.MAX_FLIGHT_DISTANCE / distance);
+    const angle = distance > 0 ? Math.atan2(dy, dx) : Math.atan2(char.vy, char.vx);
     char.leap = {
-      target,
       directionX: Math.cos(angle),
       directionY: Math.sin(angle),
-      approachOffset: Math.min(char.radius + target.radius, Math.hypot(dx, dy)),
-      speed: Math.hypot(char.vx, char.vy) || 3.5 * char.speed,
-      landingX: char.x,
-      landingY: char.y,
+      speed: 3.5 * char.speed * SKILL_CONSTANTS.EXIT_SPEED_MULTIPLIER,
+      landingX: Math.min(ctx.arenaWidth - char.radius, Math.max(char.radius, char.x + dx * fraction)),
+      landingY: Math.min(ctx.arenaHeight - char.radius, Math.max(char.radius, char.y + dy * fraction)),
     };
-    updateLandingPoint(char, char.leap, ctx);
     char.skillDurationLeft = SKILL_CONSTANTS.FLIGHT_SECONDS;
     char.airborneHeight = 1;
     char.vx = 0;
@@ -119,9 +118,6 @@ export const gaeunConfig: PlayableCharacterConfig = {
       return;
     }
 
-    if (isEnemy(char, leap.target) && leap.target.isTargetable?.(leap.target) !== false) {
-      updateLandingPoint(char, leap, ctx);
-    }
     const travelFraction = Math.min(1, dt / char.skillDurationLeft);
     char.x += (leap.landingX - char.x) * travelFraction;
     char.y += (leap.landingY - char.y) * travelFraction;
@@ -139,7 +135,7 @@ export const gaeunConfig: PlayableCharacterConfig = {
     char.vy = leap.directionY * leap.speed;
     ctx.createExplosion(char.x, char.y, '#e9e3ff', 24);
     for (const enemy of ctx.characters) {
-      if (isEnemy(char, enemy) && Math.hypot(enemy.x - char.x, enemy.y - char.y) <= SKILL_CONSTANTS.LANDING_RADIUS + enemy.radius) {
+      if (isEnemy(char, enemy) && !enemy.airborneHeight && Math.hypot(enemy.x - char.x, enemy.y - char.y) <= SKILL_CONSTANTS.LANDING_RADIUS + enemy.radius) {
         ctx.dealDamage(char, enemy, SKILL_CONSTANTS.LANDING_DAMAGE, { kind: DAMAGE_SOURCES.landing.kind, fromSkill: true, text: '🍃 도약 강타' });
       }
     }

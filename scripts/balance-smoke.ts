@@ -2,20 +2,22 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { availableCharacters } from "../src/characterManager";
-import { getBaseCharacterStats } from "../src/characters/characterStats";
+import { getBaseCharacterPhysics, getBaseCharacterStats } from "../src/characters/characterStats";
 import { BALANCE_ARENAS, runBalanceSimulation } from "../src/balance/simulator";
 
 const { values } = parseArgs({
   options: {
     rounds: { type: "string" }, seed: { type: "string" }, output: { type: "string" },
-    scenario: { type: "string" }, arena: { type: "string" }, "no-gear": { type: "boolean" }, smoke: { type: "boolean" },
+    scenario: { type: "string" }, arena: { type: "string" }, "no-gear": { type: "boolean" }, "legacy-gear": { type: "boolean" }, smoke: { type: "boolean" },
     fighters: { type: "string" }, unconstrained: { type: "boolean" }, roster: { type: "boolean" }, hz: { type: "string" },
     compare: { type: "string" }, matrix: { type: "string" },
   },
 });
 if (values.roster) {
-  const roster = availableCharacters.map(({ id, name, role, skillName, profile, ...config }) => ({
-    id, name, role, skillName, profile, ...getBaseCharacterStats({ id, name, role, skillName, ...config }),
+  const roster = availableCharacters.map((config) => ({
+    id: config.id, name: config.name, role: config.role, image: config.image, color: config.color, profile: config.profile,
+    skillName: config.skillName, skillDescription: config.skillDescription, detailedDescription: config.detailedDescription,
+    ...getBaseCharacterStats(config), physics: getBaseCharacterPhysics(config),
   }));
   const json = JSON.stringify(roster, null, 2) + "\n";
   if (values.output) writeFileSync(values.output, json);
@@ -26,11 +28,11 @@ const scenario = values.scenario ?? "duel";
 assert.ok(scenario === "duel" || scenario === "mirror" || scenario === "teams");
 const arena = values.arena ? BALANCE_ARENAS[values.arena as keyof typeof BALANCE_ARENAS] : undefined;
 assert.ok(!values.arena || arena, "Use --arena standard, large, or team");
-assert.ok(!values["no-gear"] || !values.unconstrained, "Unarmed and unconstrained are different conditions");
+assert.ok([values["no-gear"], values["legacy-gear"], values.unconstrained].filter(Boolean).length <= 1, "Choose one alternative equipment rule");
 const options = {
   roundsPerPair: Number(values.rounds ?? (values.smoke ? "2" : "100")),
   seed: Number(values.seed ?? "20261201"),
-  scenario, arena, stepHz: Number(values.hz ?? "60"), startingEquipment: !values["no-gear"], equipmentRule: values.unconstrained ? "unconstrained" : "constrained",
+  scenario, arena, stepHz: Number(values.hz ?? "60"), startingEquipment: !values["no-gear"], equipmentRule: values["legacy-gear"] ? "legacy-three" : values.unconstrained ? "unconstrained" : "constrained",
 } as const;
 const requestedIds = values.fighters?.split(",");
 const roster = requestedIds ? availableCharacters.filter(({ id }) => requestedIds.includes(id)) : availableCharacters;

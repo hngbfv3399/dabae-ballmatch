@@ -1,3 +1,4 @@
+import { isEnemy } from '../targeting';
 import type { DamageSource } from '../damageMatchups';
 import type { PlayableCharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
 
@@ -17,8 +18,22 @@ const DAMAGE_SOURCES = {
 } as const satisfies Record<string, DamageSource>;
 
 const SKILL_CONSTANTS = {
-  DAMAGE_TAKEN_PERCENT: { melee: 100, projectile: 110, precision: 110, impact: 105, area: 105, disruption: 85, attrition: 90 },
-  DANCE_DAMAGE_PER_TICK: 6,
+  MAX_HP: 154,
+  BASE_SPEED: 1.35,
+  BASE_ATTACK_POWER: 16,
+  BASE_ATTACK_RANGE: 47,
+  CHARGE_PER_SECOND: 14.3,
+  PHYSICS: { mass: 0.98, rebound: 1.015, recovery: 0.87, maxSpeedRatio: 3.1 },
+  BODY_RADIUS: 34,
+  DAMAGE_TAKEN_PERCENT: { melee: 100, projectile: 110, precision: 110, impact: 105, area: 105, disruption: 90, attrition: 90 },
+  DANCE_DAMAGE_PER_TICK: 10,
+  AURA_RADIUS: 204,
+  DANCE_DURATION: 3.0,
+  FIRST_BEAT: 0.24,
+  BEAT_INTERVAL: 0.76,
+  CHARM_TIME: 0.38,
+  PULL_SPEED: 3.2,
+  DANCE_SPEED: 1.12,
 };
 // #endregion CONSTANTS
 
@@ -27,137 +42,73 @@ const SKILL_CONSTANTS = {
 export const seyeonConfig: PlayableCharacterConfig = {
   id: 'seyeon',
   profile: {
-    archetype: '제어', secondary: '지속', trigger: 'gauge',
-    movement: '벽 반사 · 댄스 중 주변 적을 끌어당김',
-    strength: '매혹한 적의 공격 차단과 지속 피해',
-    weakness: '매혹 범위 밖의 투사체와 저격',
+    archetype: '제어', secondary: '영역', trigger: 'gauge',
+    movement: '주변에 간격을 두고 유혹 파동',
+    strength: '맥동에 맞은 적은 주의를 빼앗기고 조금 당겨짐',
+    weakness: '박자 사이에 이탈하는 상대와 원거리',
   },
+  physics: SKILL_CONSTANTS.PHYSICS,
+  radius: SKILL_CONSTANTS.BODY_RADIUS,
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '세연',
-  maxHp: 130,
-  speed: 1.3,
-  attackPower: 14,
-  baseAttackRange: 45,
-  skillName: '치명적인 유혹의 댄스',
-  skillDescription: `7초 쿨타임. 4초 동안 매혹의 댄스를 추며 이동 속도가 50% 증가하고 자신이 매혹한 적의 피해를 막습니다. 주변 220px 영역에 매혹 아우라를 전개하여 범위 내 모든 적을 기절(봉쇄)시키고 세연에게로 강렬하게 끌어당깁니다. 아우라 내 적들은 매초 기본 지속 피해 ${SKILL_CONSTANTS.DANCE_DAMAGE_PER_TICK}을 입습니다.`,
+  maxHp: SKILL_CONSTANTS.MAX_HP,
+  speed: SKILL_CONSTANTS.BASE_SPEED,
+  attackPower: SKILL_CONSTANTS.BASE_ATTACK_POWER,
+  baseAttackRange: SKILL_CONSTANTS.BASE_ATTACK_RANGE,
+  skillName: '유혹의 맥동',
+  skillDescription: `충전 후 ${SKILL_CONSTANTS.DANCE_DURATION}초간 반경 ${SKILL_CONSTANTS.AURA_RADIUS}px에 ${SKILL_CONSTANTS.BEAT_INTERVAL}초 간격으로 맥동을 일으킵니다. 맥동에 맞은 적은 ${SKILL_CONSTANTS.DANCE_DAMAGE_PER_TICK} 지속 피해와 ${SKILL_CONSTANTS.CHARM_TIME}초 매혹을 받고 세연 쪽으로 살짝 끌려갑니다. 세연은 자신이 매혹한 적에게서 받는 피해를 막습니다.`,
   color: '#ff66b2', // 하트 핑크
-  skillChargeRate: 14.3, // 7초 쿨타임
+  skillChargeRate: SKILL_CONSTANTS.CHARGE_PER_SECOND,
   tier: 'S',
-  role: 'Guardian',
-  detailedDescription: '세연은 주변 적을 끌어당기고 매혹·기절시킵니다. 자신이 매혹한 적에게서 받는 피해를 막고, 자신이 매혹 상태에 걸린 경우 받는 피해가 50% 증가합니다.',
+  role: 'Disabler',
+  detailedDescription: '세연은 박자마다 짧게 상대를 유혹합니다. 파동과 파동 사이에는 자유롭게 움직일 수 있어 서로의 궤도가 교전의 길이를 결정합니다.',
 // #endregion CONFIG
 
   // ═══════════════════════════════════════════
   // #region SKILL_TRIGGER — start dancing & grant immunity
   // ═══════════════════════════════════════════
-  onSkillTrigger(char: CharacterState, ctx) {
-    char.skillActive = true;
-    char.skillDurationLeft = 4.0; // 4 seconds duration
-
-    // Increase speed by 50%.
-    char.speed = 1.3 * 1.5; // Buff speed (1.95)
-
-    const sy = char as SeyeonState;
-    sy.charmAuraRadius = 220;
-    sy.charmDamageTimer = 1.0;
-
-    ctx.addFloatingText(char.x, char.y - 65, '💃 치명적 유혹의 댄스!', '#ff66b2', 2.0);
-    ctx.createExplosion(char.x, char.y, '#ff66b2', 20);
-    ctx.logMessage?.(`💃 [유혹의 댄스] 세연 ➡️ 4초간 아우라 전개, 속도 50% 증가 및 매혹한 적의 피해 차단!`, 'skill');
+  onSkillTrigger(char: SeyeonState, ctx) {
+    char.skillDurationLeft = SKILL_CONSTANTS.DANCE_DURATION;
+    char.charmAuraRadius = SKILL_CONSTANTS.AURA_RADIUS;
+    char.charmDamageTimer = SKILL_CONSTANTS.FIRST_BEAT;
+    ctx.addFloatingText(char.x, char.y - char.radius, '유혹의 맥동', char.color);
   },
   // #endregion SKILL_TRIGGER
 
-  // ═══════════════════════════════════════════
-  // #region UPDATE — dance timer, dot ticks, pull enemies
-  // ═══════════════════════════════════════════
-  onUpdate(char: CharacterState, dt: number, ctx) {
-    const sy = char as SeyeonState;
-
-    if (char.skillActive) {
-      char.skillDurationLeft -= dt;
-
-      const auraRadius = sy.charmAuraRadius || 220;
-
-      // Manage DOT timer (1 second ticks)
-      if (sy.charmDamageTimer === undefined) sy.charmDamageTimer = 1.0;
-      sy.charmDamageTimer -= dt;
-      let dealTick = false;
-      if (sy.charmDamageTimer <= 0) {
-        sy.charmDamageTimer = 1.0;
-        dealTick = true;
-      }
-
-      // Charm, pull, stun, and tick damage to all enemies in radius
-      ctx.characters.forEach((enemy) => {
-        if (enemy.isDead || enemy.id === char.id) return;
-        // 팀전과 보스전에서는 아군/같은 도전자 팀을 매혹·기절·흡입 대상에서 제외한다.
-        if (
-          char.teamId !== undefined &&
-          enemy.teamId !== undefined &&
-          char.teamId === enemy.teamId
-        ) return;
-
+  // #region UPDATE
+  onUpdate(char: SeyeonState, dt: number, ctx) {
+    if (!char.skillActive) return;
+    const step = Math.min(dt, char.skillDurationLeft);
+    char.skillDurationLeft -= step;
+    char.charmDamageTimer = (char.charmDamageTimer ?? SKILL_CONSTANTS.FIRST_BEAT) - step;
+    while (char.charmDamageTimer <= 0) {
+      char.charmDamageTimer += SKILL_CONSTANTS.BEAT_INTERVAL;
+      ctx.createExplosion(char.x, char.y, char.color, 8);
+      for (const enemy of ctx.characters) {
+        if (!isEnemy(char, enemy) || enemy.airborneHeight) continue;
         const dx = char.x - enemy.x;
         const dy = char.y - enemy.y;
-        const dist = Math.hypot(dx, dy);
-
-        if (dist <= auraRadius) {
-          // A. Set charmed and stunned states
-          if (!ctx.applyCharm(char, enemy, 0.2)) return;
-          if (!ctx.applyStun(char, enemy, 0.2)) return;
-
-          // B. Pull towards Seyeon
-          enemy.vx = 0;
-          enemy.vy = 0;
-          if (dist > 15) {
-            const pullSpeed = 4.5;
-            const angle = Math.atan2(dy, dx);
-            enemy.x += Math.cos(angle) * pullSpeed * (dt * 60);
-            enemy.y += Math.sin(angle) * pullSpeed * (dt * 60);
-          }
-
-          // C. Apply the scheduled damage tick.
-          if (dealTick) {
-            ctx.dealDamage(char, enemy, SKILL_CONSTANTS.DANCE_DAMAGE_PER_TICK, { kind: DAMAGE_SOURCES.dance.kind, fromSkill: true, text: '💖 LOVE TICK' });
-            ctx.createExplosion(enemy.x, enemy.y, '#ff66b2', 4);
-          }
-
-          // Emit charm particles
-          if (Math.random() < 0.2) {
-            ctx.createParticle(enemy.x, enemy.y, '#ff66b2', 2.5, 12);
-          }
+        const distance = Math.hypot(dx, dy);
+        if (distance > SKILL_CONSTANTS.AURA_RADIUS) continue;
+        if (ctx.applyCharm(char, enemy, SKILL_CONSTANTS.CHARM_TIME) && distance > 0) {
+          enemy.vx += dx / distance * SKILL_CONSTANTS.PULL_SPEED;
+          enemy.vy += dy / distance * SKILL_CONSTANTS.PULL_SPEED;
         }
-      });
-
-      // Heart swirl particles around Seyeon
-      if (Math.random() < 0.6) {
-        const randAngle = Math.random() * Math.PI * 2;
-        const dist = Math.random() * auraRadius;
-        const px = char.x + Math.cos(randAngle) * dist;
-        const py = char.y + Math.sin(randAngle) * dist;
-        ctx.createParticle(px, py, '#ff66b2', 2, 15);
-      }
-
-      // Skill end rollback
-      if (char.skillDurationLeft <= 0) {
-        char.skillActive = false;
-        char.speed = 1.3; // Restore speed
-
-        // Reset charmed status of other characters
-        ctx.characters.forEach((enemy) => {
-          if (enemy.charmedById === char.id) {
-            enemy.isCharmed = false;
-            enemy.charmedById = undefined;
-            enemy.charmTimeLeft = 0;
-          }
-        });
-
-        ctx.createExplosion(char.x, char.y, '#ff66b2', 15);
-        ctx.addFloatingText(char.x, char.y - 45, '💨 댄스 종료', '#888888', 1.2);
-        ctx.logMessage?.(`💃 [유혹의 댄스 만료] 세연 ➡️ 일반 상태 복귀 및 주변 매혹 해제`, 'skill');
+        ctx.dealDamage(char, enemy, SKILL_CONSTANTS.DANCE_DAMAGE_PER_TICK, { kind: DAMAGE_SOURCES.dance.kind, fromSkill: true, text: '유혹의 맥동' });
       }
     }
+    if (char.skillDurationLeft > 0) return;
+    char.skillActive = false;
+    for (const enemy of ctx.characters) {
+      if (enemy.charmedById !== char.id) continue;
+      enemy.isCharmed = false;
+      enemy.charmedById = undefined;
+      enemy.charmTimeLeft = 0;
+    }
+  },
+  getMovementMultiplier(char, target) {
+    return char === target && char.skillActive ? SKILL_CONSTANTS.DANCE_SPEED : 1;
   },
   // #endregion UPDATE
 

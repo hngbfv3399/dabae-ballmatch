@@ -1,5 +1,5 @@
 import { DEFAULT_CRITICAL_MULTIPLIER } from '../maingame/battleItems';
-import type { CharacterConfig } from './character.interface';
+import type { CharacterConfig, CharacterPhysics } from './character.interface';
 
 export const CHARACTER_STAT_LIMITS = {
   maxHp: [1, 500],
@@ -25,6 +25,21 @@ export function getBaseCharacterStats(config: CharacterConfig) {
     baseAttackRange: config.baseAttackRange,
     skillChargeRate: config.skillChargeRate,
   };
+}
+
+export const CHARACTER_PHYSICS_LIMITS = {
+  mass: [0.65, 1.65], rebound: [0.8, 1.08], recovery: [0, 2], maxSpeedRatio: [2, 4],
+} as const;
+
+const DEFAULT_CHARACTER_PHYSICS: Readonly<CharacterPhysics> = {
+  mass: 1,
+  rebound: 1,
+  recovery: 0,
+  maxSpeedRatio: 4,
+};
+
+export function getBaseCharacterPhysics(character: CharacterConfig): Readonly<CharacterPhysics> {
+  return character.physics ?? DEFAULT_CHARACTER_PHYSICS;
 }
 
 export const SKILL_TRIGGER_LABELS = {

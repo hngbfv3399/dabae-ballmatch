@@ -302,7 +302,7 @@ Object.assign(dunkTarget, { x: 400, y: 300 });
 equip(dunker, 'iron-knuckle');
 dunkArena['triggerSkill'](dunker);
 dunker.onCollisionWithTarget?.(dunker, dunkTarget, dunkArena['getBehaviorContext']());
-assert.equal(dunkTarget.hp, 74, 'Attack-scaled skills use the equipment bonus');
+assert.equal(dunkTarget.hp, 79, 'Attack-scaled skills use the equipment bonus on an in-range collision');
 
 const crescentArena = makeArena(false, [createCharacterState(yunjiConfig, 0, 2, size.width, size.height), fighter('foe', 1)]);
 const [yunji, marked] = crescentArena['characters'];

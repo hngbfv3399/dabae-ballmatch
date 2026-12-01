@@ -1,3 +1,4 @@
+import { isEnemy, nearestEnemy } from '../targeting';
 import type { DamageSource } from '../damageMatchups';
 import type { PlayableCharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
 
@@ -26,27 +27,33 @@ const DAMAGE_SOURCES = {
 } as const satisfies Record<string, DamageSource>;
 
 const SKILL_CONSTANTS = {
+  MAX_HP: 157,
+  BASE_SPEED: 1.28,
+  BASE_ATTACK_POWER: 15,
+  BASE_ATTACK_RANGE: 45,
+  CHARGE_PER_SECOND: 16.0,
+  PHYSICS: { mass: 1.04, rebound: 0.93, recovery: 0.89, maxSpeedRatio: 3.0 },
+  BODY_RADIUS: 35,
   DAMAGE_TAKEN_PERCENT: { melee: 105, projectile: 100, precision: 110, impact: 95, area: 90, disruption: 90, attrition: 110 },
-  BLACK_HOLE_DURATION: 3.0,
-  BLACK_HOLE_RADIUS: 250,
-  BLACK_HOLE_PULL_SPEED: 4.8,
-  BLACK_HOLE_COLLAPSE_DAMAGE: 24,
-  BLACK_HOLE_KNOCKBACK_SPEED: 28.5,
+  BLACK_HOLE_DURATION: 2.25,
+  CORE_RADIUS: 167,
+  AIM_OFFSET: 115,
+  CORE_STUN: 0.45,
+  ACTIVE_DAMAGE_FACTOR: 0.74,
+  SPIN_FRACTION: 0.38,
+  BLACK_HOLE_RADIUS: 217,
+  BLACK_HOLE_PULL_SPEED: 17,
+  BLACK_HOLE_COLLAPSE_DAMAGE: 31,
+  BLACK_HOLE_KNOCKBACK_SPEED: 10,
   EMERGENCY_HP_RATIO: 0.10,
-  EMERGENCY_ENEMY_STUN_DURATION: 1.0,
-  EMERGENCY_IMMUNITY_DURATION: 3.0,
+  EMERGENCY_IMMUNITY_DURATION: 0.3,
   EMERGENCY_SAFE_MARGIN: 72,
-  EMERGENCY_PULL_RING_RADIUS: 14,
 } as const;
 // #endregion CONSTANTS
 
 // ═══════════════════════════════════════════
 // #region HELPERS
 // ═══════════════════════════════════════════
-function isEnemy(char: CharacterState, target: CharacterState) {
-  return char.teamId === undefined || target.teamId === undefined || char.teamId !== target.teamId;
-}
-
 function findSafestEscapePoint(target: CharacterState, enemies: CharacterState[], ctx: CharacterBehaviorContext) {
   const margin = Math.max(target.radius + SKILL_CONSTANTS.EMERGENCY_SAFE_MARGIN, SKILL_CONSTANTS.EMERGENCY_SAFE_MARGIN);
   const candidates = [
@@ -70,25 +77,27 @@ function findSafestEscapePoint(target: CharacterState, enemies: CharacterState[]
 export const jujuConfig: PlayableCharacterConfig = {
   id: 'juju',
   profile: {
-    archetype: '제어', secondary: '방어', trigger: 'gauge',
-    movement: '벽 반사 · 블랙홀 흡입과 긴급 위치 교환',
-    strength: '광역 제어와 빈사 시 1회 탈출',
-    weakness: '무적이 끝난 뒤 저격과 지속 피해',
+    archetype: '영역', secondary: '반격', trigger: 'gauge',
+    movement: '고정된 특이점이 이동을 곡선으로 굽힘',
+    strength: '붕괴 중심에 남은 적을 넉백과 단발 제어',
+    weakness: '특이점 외곽 또는 감면 중 원거리 압박',
   },
+  physics: SKILL_CONSTANTS.PHYSICS,
+  radius: SKILL_CONSTANTS.BODY_RADIUS,
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '주주',
-  maxHp: 135,
-  speed: 1.25,
-  attackPower: 14,
-  baseAttackRange: 45,
-  skillName: '전술적 특이점 블랙홀',
-  skillDescription: `7초 쿨타임. 스킬 시전 시 현재 위치에 3초간 블랙홀을 소환합니다. 주변 250px 내 적들의 움직임을 원천 봉쇄(기절)하고 블랙홀 중심부로 강력하게 끌고 들어갑니다. 블랙홀 지속 중 주주는 완전 무적입니다. 만료 시 기본 광역 피해 ${SKILL_CONSTANTS.BLACK_HOLE_COLLAPSE_DAMAGE}와 넉백을 줍니다. 체력 10% 이하의 위기에 처하면 한 번 블랙홀을 즉시 생성해 모든 적을 가두고, 가장 안전한 전장 가장자리로 탈출해 3초간 피해에 면역이 됩니다.`,
+  maxHp: SKILL_CONSTANTS.MAX_HP,
+  speed: SKILL_CONSTANTS.BASE_SPEED,
+  attackPower: SKILL_CONSTANTS.BASE_ATTACK_POWER,
+  baseAttackRange: SKILL_CONSTANTS.BASE_ATTACK_RANGE,
+  skillName: '나선 특이점',
+  skillDescription: `적 방향에 ${SKILL_CONSTANTS.BLACK_HOLE_DURATION}초 동안 반경 ${SKILL_CONSTANTS.BLACK_HOLE_RADIUS}px의 특이점을 만듭니다. 적의 방향을 나선으로 틀며 붕괴 순간 중심 ${SKILL_CONSTANTS.CORE_RADIUS}px 안에 ${SKILL_CONSTANTS.BLACK_HOLE_COLLAPSE_DAMAGE} 피해와 짧은 기절을 줍니다. 활성 중 피해가 26% 감소하고, 빈사 시 한 번 안전 지점으로 이탈합니다.`,
   color: '#00bfff', // 홀로그램 하늘색
-  skillChargeRate: 14.3, // 7초 쿨타임
+  skillChargeRate: SKILL_CONSTANTS.CHARGE_PER_SECOND,
   tier: 'S',
   role: 'Disabler',
-  detailedDescription: '주주는 다수를 일거에 무력화하는 무적 영역 전개 능력을 가진 제어형 특수 포지션 캐릭터입니다. 스킬 작동 시 3초 동안 자신은 완전 무적(Invulnerable) 상태가 되며 적들을 기절시킨 채 한 지점으로 빨아들이는 블랙홀을 배치합니다. 소멸 시 강력한 충격파를 주고 튕겨내며, 빈사 상태 돌입 시 블랙홀에 적 전원을 강제 이동시킨 뒤 가장 안전한 전장 가장자리로 탈출하는 생존 패시브도 탑재하고 있습니다.',
+  detailedDescription: '주주는 적의 움직임을 지우는 대신 특이점을 중심으로 이동 방향을 휘게 만듭니다. 상대는 붕괴 전에 중심에서 벗어날 수 있습니다.',
 // #endregion CONFIG
 
   // ═══════════════════════════════════════════
@@ -99,17 +108,15 @@ export const jujuConfig: PlayableCharacterConfig = {
     char.skillDurationLeft = SKILL_CONSTANTS.BLACK_HOLE_DURATION;
 
     const js = char as JujuState;
-    // Set center of black hole at current location
-    js.blackHoleX = js.x;
-    js.blackHoleY = js.y;
+    const target = nearestEnemy(char, ctx.characters);
+    const dx = (target?.x ?? char.x) - char.x;
+    const dy = (target?.y ?? char.y) - char.y;
+    const rate = Math.min(1, SKILL_CONSTANTS.AIM_OFFSET / (Math.hypot(dx, dy) || 1));
+    js.blackHoleX = char.x + dx * rate;
+    js.blackHoleY = char.y + dy * rate;
     
-    // Apply damage immunity
-    char.isImmune = true;
-    char.immuneTimeLeft = SKILL_CONSTANTS.BLACK_HOLE_DURATION;
-
-    ctx.addFloatingText(char.x, char.y - 65, '🌀 특이점 블랙홀 소환! (무적)', '#00bfff', 1.8);
+    ctx.addFloatingText(char.x, char.y - char.radius, '나선 특이점', char.color);
     ctx.createExplosion(char.x, char.y, '#00bfff', 15);
-    ctx.logMessage?.(`🌀 [블랙홀 시동] 주주 ➡️ 현재 위치(${Math.round(js.blackHoleX)}, ${Math.round(js.blackHoleY)})에 블랙홀 기동 및 3초 피해 면역 무적!`, 'skill');
   },
   // #endregion SKILL_TRIGGER
 
@@ -134,31 +141,16 @@ export const jujuConfig: PlayableCharacterConfig = {
         const bX = js.blackHoleX;
         const bY = js.blackHoleY;
 
-        // Pull nearby enemies within 250px (exclude self)
-        ctx.characters.forEach((enemy: CharacterState) => {
-          if (enemy.isDead || enemy.id === js.id || !isEnemy(char, enemy)) return;
-          
+        for (const enemy of ctx.characters) {
+          if (!isEnemy(char, enemy) || enemy.airborneHeight || enemy.restrainedBy) continue;
           const dx = bX - enemy.x;
           const dy = bY - enemy.y;
-          const dist = Math.hypot(dx, dy);
-
-          if (dist <= SKILL_CONSTANTS.BLACK_HOLE_RADIUS) {
-            // A. Stun opponent to block movement (refresh 0.2s duration)
-            if (!ctx.applyStun(char, enemy, 0.2)) return;
-
-            // B. Cancel velocity
-            enemy.vx = 0;
-            enemy.vy = 0;
-
-            // C. Force coordinate draw towards center
-            if (dist > 15) {
-              const pullSpeed = SKILL_CONSTANTS.BLACK_HOLE_PULL_SPEED;
-              const angle = Math.atan2(dy, dx);
-              enemy.x += Math.cos(angle) * pullSpeed * (dt * 60);
-              enemy.y += Math.sin(angle) * pullSpeed * (dt * 60);
-            }
-          }
-        });
+          const distance = Math.hypot(dx, dy);
+          if (distance <= 0 || distance > SKILL_CONSTANTS.BLACK_HOLE_RADIUS) continue;
+          const pull = SKILL_CONSTANTS.BLACK_HOLE_PULL_SPEED * dt * (1 - distance / SKILL_CONSTANTS.BLACK_HOLE_RADIUS);
+          enemy.vx += (dx - dy * SKILL_CONSTANTS.SPIN_FRACTION) / distance * pull;
+          enemy.vy += (dy + dx * SKILL_CONSTANTS.SPIN_FRACTION) / distance * pull;
+        }
 
         // Suction particle trail effects
         if (Math.random() < 0.7) {
@@ -185,14 +177,15 @@ export const jujuConfig: PlayableCharacterConfig = {
 
           // Apply damage and knockback
           ctx.characters.forEach((enemy: CharacterState) => {
-            if (enemy.isDead || enemy.id === js.id || !isEnemy(char, enemy)) return;
+            if (!isEnemy(char, enemy) || enemy.airborneHeight) return;
             
             const dx = enemy.x - bX;
             const dy = enemy.y - bY;
             const dist = Math.hypot(dx, dy);
 
-            if (dist <= SKILL_CONSTANTS.BLACK_HOLE_RADIUS) {
-              ctx.dealDamage(js, enemy, SKILL_CONSTANTS.BLACK_HOLE_COLLAPSE_DAMAGE, { kind: DAMAGE_SOURCES.collapse.kind, fromSkill: true, text: '💥 SINGULARITY!' });
+            if (dist <= SKILL_CONSTANTS.CORE_RADIUS &&
+                ctx.dealDamage(js, enemy, SKILL_CONSTANTS.BLACK_HOLE_COLLAPSE_DAMAGE, { kind: DAMAGE_SOURCES.collapse.kind, fromSkill: true, text: '특이점 붕괴' })) {
+              ctx.applyStun(char, enemy, SKILL_CONSTANTS.CORE_STUN);
               
               // Knockback outwards (speed 28.5)
               const angle = Math.atan2(dy, dx);
@@ -233,6 +226,8 @@ export const jujuConfig: PlayableCharacterConfig = {
       return { finalDamage: 0, blocked: true };
     }
 
+    if (target.skillActive) damage *= SKILL_CONSTANTS.ACTIVE_DAMAGE_FACTOR;
+
     // 2. Emergency Black-Hole Escape Passive (triggers once when HP drops to 10% or below)
     const js = target as JujuState;
     if (!js.hasEmergencySwapped) {
@@ -242,25 +237,10 @@ export const jujuConfig: PlayableCharacterConfig = {
         const origin = { x: target.x, y: target.y };
         const enemies = ctx.characters.filter((enemy) => !enemy.isDead && enemy.id !== target.id && isEnemy(target, enemy));
 
-        // Form the black hole first, then place every enemy inside its core on a small ring.
-        target.skillActive = true;
-        target.skillDurationLeft = SKILL_CONSTANTS.BLACK_HOLE_DURATION;
-        js.blackHoleX = origin.x;
-        js.blackHoleY = origin.y;
         const escapePoint = enemies.length > 0 ? findSafestEscapePoint(target, enemies, ctx) : origin;
-        enemies.forEach((enemy, index) => {
-          const angle = (Math.PI * 2 * index) / Math.max(1, enemies.length);
-          enemy.x = origin.x + Math.cos(angle) * SKILL_CONSTANTS.EMERGENCY_PULL_RING_RADIUS;
-          enemy.y = origin.y + Math.sin(angle) * SKILL_CONSTANTS.EMERGENCY_PULL_RING_RADIUS;
-          enemy.vx = 0;
-          enemy.vy = 0;
-          ctx.applyStun(target, enemy, SKILL_CONSTANTS.EMERGENCY_ENEMY_STUN_DURATION);
-        });
 
         target.x = escapePoint.x;
         target.y = escapePoint.y;
-        target.vx = 0;
-        target.vy = 0;
         target.isImmune = true;
         target.immuneTimeLeft = SKILL_CONSTANTS.EMERGENCY_IMMUNITY_DURATION;
 
@@ -270,9 +250,9 @@ export const jujuConfig: PlayableCharacterConfig = {
         ctx.createExplosion(origin.x, origin.y, '#1c0d24', 28);
         ctx.createExplosion(origin.x, origin.y, '#00bfff', 22);
         ctx.createExplosion(escapePoint.x, escapePoint.y, '#00bfff', 18);
-        ctx.addFloatingText(origin.x, origin.y - 65, '🌀 비상 블랙홀!', '#00bfff', 1.8);
-        ctx.addFloatingText(target.x, target.y - 70, '🛡️ 안전 지대로 탈출! (무적 3초)', '#00bfff', 2.0);
-        ctx.logMessage?.(`🌀 [비상 블랙홀 탈출] 주주 ➡️ 체력 10% 이하에서 적 ${enemies.length}명을 특이점에 강제 이동시키고 안전 지대로 이탈!`, 'skill');
+        ctx.addFloatingText(origin.x, origin.y - 65, '비상 전이', '#00bfff', 1.8);
+        ctx.addFloatingText(target.x, target.y - 70, '안전 지대 이탈', '#00bfff', 2.0);
+        ctx.logMessage?.(`🌀 [비상 블랙홀 탈출] 주주 ➡️ 체력 10% 이하에서 안전 지대로 이탈!`, 'skill');
         return { finalDamage: 0, blocked: true };
       }
     }

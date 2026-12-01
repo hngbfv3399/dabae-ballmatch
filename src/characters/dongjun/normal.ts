@@ -1,13 +1,13 @@
+import { isEnemy } from '../targeting';
 import type { DamageSource } from '../damageMatchups';
-import type { PlayableCharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
+import type { PlayableCharacterConfig, CharacterState } from '../character.interface';
 
 // ═══════════════════════════════════════════
 // #region TYPES
 // ═══════════════════════════════════════════
 interface DongjunState extends CharacterState {
   currentRank?: number; // 0: Recruit, 1: Private, 2: Private First Class, 3: Corporal, 4: Sergeant, 5: Discharged
-  promotionTimer?: number;
-  dongjunSkillSpeedApplied?: boolean;
+  merit?: number;
 }
 // #endregion TYPES
 
@@ -21,18 +21,29 @@ const DAMAGE_SOURCES = {
 } as const satisfies Record<string, DamageSource>;
 
 const SKILL_CONSTANTS = {
+  MAX_HP: 165,
+  BASE_ATTACK_RANGE: 50,
+  PHYSICS: { mass: 1.1, rebound: 0.96, recovery: 0.72, maxSpeedRatio: 3.1 },
+  BODY_RADIUS: 36,
   DAMAGE_TAKEN_PERCENT: { melee: 95, projectile: 100, precision: 105, impact: 105, area: 90, disruption: 95, attrition: 105 },
-  RECRUIT_ATTACK_POWER: 13,
-  PROMOTION_COOLDOWN: 5,        // Auto promotion roll every 5s
-  DISCHARGE_CHANCE: 0.03,       // 3% chance to get discharged
-  DISCHARGE_BUFF_DURATION: 8.0, // Discharged buff lasts 8 seconds
-  DISCHARGE_SPEED: 2.2,         // Speed during discharge
-  DISCHARGE_ATK: 45,            // Atk during discharge
-  DISCHARGE_AOE_RADIUS: 250,    // Explosion radius on discharge
-  DISCHARGE_AOE_DMG: 60,        // Explosion damage
-  ACTIVE_SPEED_BUFF_PCT: 30,    // Speed buff +30% when active triggers
-  ACTIVE_SPEED_DURATION: 3.0,   // Active speed buff lasts 3 seconds
-  RANK_4_HEAL: 30,              // Heal 30 HP when Sergant rank rolls
+  RECRUIT_ATTACK_POWER: 15,
+  RECRUIT_SPEED: 1.34,
+  PROMOTION_COOLDOWN: 4.85,
+  MAX_MERIT: 6,
+  PROMOTION_COST: 1,
+  DISCHARGE_COST: 3,
+  LAST_REGULAR_RANK: 4,
+  DISCHARGE_RANK: 5,
+  RETURN_RANK: 2,
+  HEAVY_IMPULSE: 3.8,
+  DISCHARGE_BUFF_DURATION: 3.4,
+  DISCHARGE_AOE_RADIUS: 167,
+  DISCHARGE_AOE_DMG: 32,
+  ACTIVE_SPEED_DURATION: 1.6,
+  ACTIVE_SPEED_MULTIPLIER: 1.20,
+  RANK_4_HEAL: 12,
+  RANK_ATTACK_GAIN: 1.6,
+  RANK_SPEED_GAIN: 0.045,
 };
 // #endregion CONSTANTS
 
@@ -42,117 +53,92 @@ const SKILL_CONSTANTS = {
 export const dongjunConfig: PlayableCharacterConfig = {
   id: 'dongjun',
   profile: {
-    archetype: '성장', secondary: '폭발', trigger: 'gauge-and-periodic',
-    movement: '벽 반사 · 계급에 따른 속도 변화',
-    strength: '계급 성장과 전역 시 역전',
-    weakness: '낮은 계급과 전역 확률의 편차',
+    archetype: '성장', secondary: '상태 전환', trigger: 'gauge',
+    movement: '벽과 충돌로 공적을 모으며 순차 진급',
+    strength: '공적을 쌓은 뒤 확정 유리한 계급으로 성장',
+    weakness: '공적이 없는 초반과 전역 직후',
   },
+  physics: SKILL_CONSTANTS.PHYSICS,
+  radius: SKILL_CONSTANTS.BODY_RADIUS,
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '동준',
-  maxHp: 150, // Fixed max HP
-  speed: 1.0, // Recruit base speed
+  maxHp: SKILL_CONSTANTS.MAX_HP,
+  speed: SKILL_CONSTANTS.RECRUIT_SPEED,
   attackPower: SKILL_CONSTANTS.RECRUIT_ATTACK_POWER,
-  baseAttackRange: 45,
-  skillName: '군기 충전 및 계급 추첨',
-  skillDescription: `${SKILL_CONSTANTS.PROMOTION_COOLDOWN}초마다 랜덤 계급(훈련병~병장)을 새로 뽑습니다. 계급 변동 시 ${SKILL_CONSTANTS.DISCHARGE_CHANCE * 100}% 확률로 즉시 [전역]하여 주변 ${SKILL_CONSTANTS.DISCHARGE_AOE_RADIUS}px 적들에게 ${SKILL_CONSTANTS.DISCHARGE_AOE_DMG} 광역 피해와 넉백을 주고, ${SKILL_CONSTANTS.DISCHARGE_BUFF_DURATION}초간 [만기전역] 버프(이속 ${SKILL_CONSTANTS.DISCHARGE_SPEED}x, 공격력 ${SKILL_CONSTANTS.DISCHARGE_ATK})를 얻습니다. 액티브 발동 시 즉시 계급 추첨 및 ${SKILL_CONSTANTS.ACTIVE_SPEED_DURATION}초간 이동 속도가 ${SKILL_CONSTANTS.ACTIVE_SPEED_BUFF_PCT}% 증가합니다. (병장 진급 시 체력 ${SKILL_CONSTANTS.RANK_4_HEAL} 회복)`,
+  baseAttackRange: SKILL_CONSTANTS.BASE_ATTACK_RANGE,
+  skillName: '복무 기록 · 진급',
+  skillDescription: `벽 반사, 강한 몸통 충돌 또는 유효 평타로 공적을 최대 ${SKILL_CONSTANTS.MAX_MERIT} 모읍니다. 충전 후 공적 ${SKILL_CONSTANTS.PROMOTION_COST}로 한 단계 진급합니다. 병장일 때 공적 ${SKILL_CONSTANTS.DISCHARGE_COST}로 전역해 주변 ${SKILL_CONSTANTS.DISCHARGE_AOE_RADIUS}px에 ${SKILL_CONSTANTS.DISCHARGE_AOE_DMG} 피해를 주고, ${SKILL_CONSTANTS.DISCHARGE_BUFF_DURATION}초 뒤 일병으로 돌아옵니다.`,
   color: '#4d5d3b', // Military Khaki Green
   skillChargeRate: 100 / SKILL_CONSTANTS.PROMOTION_COOLDOWN, // 5s cooldown
   tier: 'B',
-  role: 'Specialist',
-  detailedDescription: `동준은 무작위 군대 계급 변동과 [만기 전역]이라는 역전 기믹을 가진 변수형 캐릭터입니다. 매 ${SKILL_CONSTANTS.PROMOTION_COOLDOWN}초(혹은 스킬 발동)마다 계급이 무작위 추첨되어 스탯이 실시간 변동하며, 전역할 시 강력한 광역 피해(${SKILL_CONSTANTS.DISCHARGE_AOE_DMG})를 주변에 방출하고 ${SKILL_CONSTANTS.DISCHARGE_BUFF_DURATION}초 동안 이속과 공격력이 극대화되어 시뮬레이션을 장악합니다.`,
+  role: 'Juggernaut',
+  detailedDescription: '동준은 충돌과 평타를 통해 진급을 앞당깁니다. 성장한 계급은 잠시 유지되며, 전역하면 한 차례 전투가 폭발적으로 바뀌고 다시 일병에서 시작합니다.',
 // #endregion CONFIG
 
   // ═══════════════════════════════════════════
   // #region SKILL_TRIGGER — active speed buff & roll promotion
   // ═══════════════════════════════════════════
-  onSkillTrigger(char: CharacterState, ctx) {
-    const dj = char as DongjunState;
-    
-    // If already discharged, prevent rerolling rank to preserve the buff
-    if (dj.currentRank === 5) {
-      ctx.addFloatingText(dj.x, dj.y - 65, '🎖️ 이미 전역한 몸이다!', '#ffd700', 1.5);
-      return;
+  onSkillTrigger(char: DongjunState, ctx) {
+    const rank = char.currentRank ?? 0;
+    const merit = char.merit ?? 0;
+    char.skillDurationLeft = SKILL_CONSTANTS.ACTIVE_SPEED_DURATION;
+    if (rank < SKILL_CONSTANTS.LAST_REGULAR_RANK && merit >= SKILL_CONSTANTS.PROMOTION_COST) {
+      char.currentRank = rank + 1;
+      char.merit = merit - SKILL_CONSTANTS.PROMOTION_COST;
+      if (char.currentRank === SKILL_CONSTANTS.LAST_REGULAR_RANK) {
+        char.hp = Math.min(char.maxHp, char.hp + SKILL_CONSTANTS.RANK_4_HEAL);
+      }
+      ctx.addFloatingText(char.x, char.y - char.radius, RANK_NAMES[char.currentRank] + ' 진급', '#ffea00');
+    } else if (rank === SKILL_CONSTANTS.LAST_REGULAR_RANK && merit >= SKILL_CONSTANTS.DISCHARGE_COST) {
+      char.currentRank = SKILL_CONSTANTS.DISCHARGE_RANK;
+      char.merit = merit - SKILL_CONSTANTS.DISCHARGE_COST;
+      char.skillDurationLeft = SKILL_CONSTANTS.DISCHARGE_BUFF_DURATION;
+      for (const enemy of ctx.characters) {
+        if (!isEnemy(char, enemy) || enemy.airborneHeight) continue;
+        if (Math.hypot(enemy.x - char.x, enemy.y - char.y) <= SKILL_CONSTANTS.DISCHARGE_AOE_RADIUS) {
+          ctx.dealDamage(char, enemy, SKILL_CONSTANTS.DISCHARGE_AOE_DMG, { kind: DAMAGE_SOURCES.discharge.kind, fromSkill: true, text: '전역 축하포' });
+        }
+      }
+      ctx.createExplosion(char.x, char.y, '#ffea00', 25);
+      ctx.addFloatingText(char.x, char.y - char.radius, '만기 전역', '#ffea00');
     }
-
-    dj.skillActive = true;
-    dj.skillDurationLeft = SKILL_CONSTANTS.ACTIVE_SPEED_DURATION; // 3 seconds duration
-    dj.dongjunSkillSpeedApplied = true;
-
-    // Trigger promotion roll
-    promoteDongjun(dj, ctx);
-
-    // Apply speed buff (+30%)
-    dj.speed = dj.speed * (1 + SKILL_CONSTANTS.ACTIVE_SPEED_BUFF_PCT / 100);
-    ctx.addFloatingText(dj.x, dj.y - 65, `🔥 전투 훈련 돌입! (이속 +${SKILL_CONSTANTS.ACTIVE_SPEED_BUFF_PCT}%)`, '#ffd700', 1.5);
+    applyRankStats(char);
   },
   // #endregion SKILL_TRIGGER
 
-  // ═══════════════════════════════════════════
-  // #region UPDATE — promotion cooldown & active buff decay
-  // ═══════════════════════════════════════════
-  onUpdate(char: CharacterState, dt: number, ctx) {
-    const dj = char as DongjunState;
-
-    // Initialization
-    if (dj.currentRank === undefined) {
-      dj.currentRank = 0; // Starts as Recruit
-      dj.promotionTimer = SKILL_CONSTANTS.PROMOTION_COOLDOWN;
-    }
-
-    // Cooldown ticks down only when not discharged
-    if (dj.currentRank !== 5) {
-      if (dj.promotionTimer !== undefined) {
-        dj.promotionTimer -= dt;
-        if (dj.promotionTimer <= 0) {
-          dj.promotionTimer = SKILL_CONSTANTS.PROMOTION_COOLDOWN; // reset timer
-          promoteDongjun(dj, ctx);
-        }
-      }
-    }
-
-    // Buff duration decrement
-    if (dj.skillActive) {
-      dj.skillDurationLeft -= dt;
-      if (dj.skillDurationLeft <= 0) {
-        dj.skillActive = false;
-        dj.dongjunSkillSpeedApplied = false;
-        
-        // If discharged buff expired, return status to Recruit
-        if (dj.currentRank === 5) {
-          dj.currentRank = 0;
-          dj.promotionTimer = SKILL_CONSTANTS.PROMOTION_COOLDOWN;
-        }
-
-        // Restore base rank stats
-        const baseStats = getRankStats(dj.currentRank || 0);
-        dj.attackPower = baseStats.attackPower;
-        dj.speed = baseStats.speed;
-        
-        if (dj.currentRank === 0) {
-          ctx.addFloatingText(dj.x, dj.y - 45, '💨 전역 효과 종료 (훈련병 복귀)', '#888888', 1.0);
-        } else {
-          ctx.addFloatingText(dj.x, dj.y - 45, '💨 훈련 속도 종료', '#888888', 1.0);
-        }
-      }
-    }
-
-    // Soldier floating quotes passive
-    const quoteTimer = (dj as any).quoteTimer || 0;
-    if (Date.now() - quoteTimer > 4000) {
-      (dj as any).quoteTimer = Date.now();
-      const quotes = ['🪖 충성!', '🪖 전역 언제하냐...', '🪖 훈련병은 서럽다', '🪖 야외 훈련 완료!'];
-      const randQuote = quotes[Math.floor(Math.random() * quotes.length)];
-      if (dj.currentRank === 4) {
-        ctx.addFloatingText(dj.x, dj.y - 45, '🔥 전역 보이지 말입니다!', '#ffea00', 1.0);
-      } else if (dj.currentRank === 5) {
-        ctx.addFloatingText(dj.x, dj.y - 45, '🎉 나 이제 집 간다!!', '#00ff00', 1.2);
-      } else {
-        ctx.addFloatingText(dj.x, dj.y - 45, randQuote, '#4d5d3b', 1.0);
-      }
-    }
+  // #region UPDATE
+  onUpdate(char: DongjunState, dt) {
+    if (!char.skillActive) return;
+    char.skillDurationLeft -= dt;
+    if (char.skillDurationLeft > 0) return;
+    char.skillActive = false;
+    if (char.currentRank === SKILL_CONSTANTS.DISCHARGE_RANK) char.currentRank = SKILL_CONSTANTS.RETURN_RANK;
+    applyRankStats(char);
   },
   // #endregion UPDATE
+
+  // #region BASIC_ATTACK
+  onBasicAttack(char: DongjunState, _opponent, _ctx, didDamage) {
+    if (didDamage) earnMerit(char);
+  },
+  // #endregion BASIC_ATTACK
+
+  // #region COLLISION
+  onWallCollision: earnMerit,
+  onBodyImpact(char: DongjunState, _opponent, impact) {
+    if (impact.impulse >= SKILL_CONSTANTS.HEAVY_IMPULSE) earnMerit(char);
+  },
+  // #endregion COLLISION
+
+  // #region DEATH
+  onDeath(char: DongjunState) {
+    char.skillActive = false;
+    char.merit = 0;
+    if (char.currentRank === SKILL_CONSTANTS.DISCHARGE_RANK) char.currentRank = SKILL_CONSTANTS.RETURN_RANK;
+    applyRankStats(char);
+  },
+  // #endregion DEATH
 
   // ═══════════════════════════════════════════
   // #region RENDER — draw rank badge name, golden aura on sergeant/discharge
@@ -167,7 +153,7 @@ export const dongjunConfig: PlayableCharacterConfig = {
     canvasCtx.fillStyle = '#ffffff';
     canvasCtx.font = 'bold 10px Outfit, sans-serif';
     canvasCtx.textAlign = 'center';
-    canvasCtx.fillText(rankName, dj.x, dj.y - currentRadius - 6);
+    canvasCtx.fillText(`${rankName} · 공적 ${dj.merit ?? 0}/${SKILL_CONSTANTS.MAX_MERIT}`, dj.x, dj.y - currentRadius - 6);
     canvasCtx.restore();
 
     // Golden aura on Sergeant (4) or Cyan on Discharged (5)
@@ -187,94 +173,16 @@ export const dongjunConfig: PlayableCharacterConfig = {
 };
 
 // ═══════════════════════════════════════════
-// #region HELPERS — promotion rollers & stats lookup
-// ═══════════════════════════════════════════
-function getRankStats(rank: number) {
-  switch (rank) {
-    case 0: // Recruit
-      return { attackPower: SKILL_CONSTANTS.RECRUIT_ATTACK_POWER, speed: 1.0 };
-    case 1: // Private
-      return { attackPower: 14, speed: 1.1 };
-    case 2: // Private First Class
-      return { attackPower: 17, speed: 1.3 };
-    case 3: // Corporal
-      return { attackPower: 21, speed: 1.5 };
-    case 4: // Sergeant
-    default:
-      return { attackPower: 26, speed: 1.7 };
-  }
+// #region HELPERS
+function applyRankStats(char: DongjunState) {
+  const rank = char.currentRank ?? 0;
+  char.attackPower = SKILL_CONSTANTS.RECRUIT_ATTACK_POWER + rank * SKILL_CONSTANTS.RANK_ATTACK_GAIN;
+  char.speed = (SKILL_CONSTANTS.RECRUIT_SPEED + rank * SKILL_CONSTANTS.RANK_SPEED_GAIN) *
+    (char.skillActive ? SKILL_CONSTANTS.ACTIVE_SPEED_MULTIPLIER : 1);
 }
 
-function promoteDongjun(char: DongjunState, ctx: CharacterBehaviorContext) {
-  if (char.isDead) return;
-
-  if (char.currentRank === undefined) {
-    char.currentRank = 0;
-  }
-
-  // 3% chance of instant discharge (aoe burst + massive speed/atk buff)
-  if (Math.random() < SKILL_CONSTANTS.DISCHARGE_CHANCE) {
-    char.currentRank = 5; // Discharged
-    char.skillActive = true;
-    char.skillDurationLeft = SKILL_CONSTANTS.DISCHARGE_BUFF_DURATION;
-    
-    char.attackPower = SKILL_CONSTANTS.DISCHARGE_ATK;
-    char.speed = SKILL_CONSTANTS.DISCHARGE_SPEED;
-    
-    ctx.addFloatingText(char.x, char.y - 75, '🎖️ 만기 전역! 예비역 병장 탄생! 🎉', '#00ff00', 3.0);
-    ctx.createExplosion(char.x, char.y, '#00ff00', 40);
-    ctx.createExplosion(char.x, char.y, '#ffea00', 30);
-    
-    ctx.logMessage?.(`🎖️ [만기 전역] 동준 ➡️ 대한민국 육군 만기 전역! (${SKILL_CONSTANTS.DISCHARGE_BUFF_DURATION}초간 공격력 ${SKILL_CONSTANTS.DISCHARGE_ATK}, 이속 ${SKILL_CONSTANTS.DISCHARGE_SPEED}x 버프 및 광역 폭발 피해)`, 'skill');
-
-    // Aoe blast and knockback to enemies within 250px
-    ctx.characters.forEach((other: CharacterState) => {
-      if (!other.isDead && other.id !== char.id) {
-        const dist = Math.hypot(other.x - char.x, other.y - char.y);
-        if (dist <= SKILL_CONSTANTS.DISCHARGE_AOE_RADIUS) {
-          ctx.dealDamage(char, other, SKILL_CONSTANTS.DISCHARGE_AOE_DMG, { kind: DAMAGE_SOURCES.discharge.kind, fromSkill: true, text: '🎖️ 전역 축하포' });
-          ctx.createExplosion(other.x, other.y, '#ffea00', 12);
-          
-          const angle = Math.atan2(other.y - char.y, other.x - char.x);
-          other.vx += Math.cos(angle) * 8;
-          other.vy += Math.sin(angle) * 8;
-        }
-      }
-    });
-    return;
-  }
-
-  // Reroll rank (0 Recruit ~ 4 Sergeant)
-  const newRank = Math.floor(Math.random() * 5);
-  const prevRank = char.currentRank;
-  char.currentRank = newRank;
-  const rankName = RANK_NAMES[newRank];
-  const stats = getRankStats(newRank);
-
-  char.attackPower = stats.attackPower;
-
-  if (char.dongjunSkillSpeedApplied) {
-    char.speed = stats.speed * (1 + SKILL_CONSTANTS.ACTIVE_SPEED_BUFF_PCT / 100);
-  } else {
-    char.speed = stats.speed;
-  }
-
-  // Recover HP if Sgt
-  let healAmount = 0;
-  if (newRank === 4) {
-    healAmount = SKILL_CONSTANTS.RANK_4_HEAL;
-    char.hp = Math.min(char.maxHp, char.hp + healAmount);
-  }
-
-  const changeEmoji = newRank > prevRank ? '⬆️' : newRank < prevRank ? '⬇️' : '↔️';
-  const healText = healAmount > 0 ? ` (+${healAmount} HP)` : '';
-  ctx.addFloatingText(char.x, char.y - 50, `🎲 ${changeEmoji} ${rankName}!${healText}`, '#4d5d3b', 1.8);
-  ctx.createExplosion(char.x, char.y, '#4d5d3b', 12);
-  
-  if (healAmount > 0) {
-    ctx.logMessage?.(`🎲 [계급 변동] 동준 ➡️ ${rankName}! (체력 ${healAmount} 회복, 공격력: ${char.attackPower})`, 'skill');
-  } else {
-    ctx.logMessage?.(`🎲 [계급 변동] 동준 ➡️ ${rankName}! (공격력: ${char.attackPower})`, 'skill');
-  }
+function earnMerit(char: DongjunState) {
+  if (char.isDead || char.currentRank === SKILL_CONSTANTS.DISCHARGE_RANK) return;
+  char.merit = Math.min(SKILL_CONSTANTS.MAX_MERIT, (char.merit ?? 0) + 1);
 }
 // #endregion HELPERS

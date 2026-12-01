@@ -48,7 +48,13 @@ const DAMAGE_SOURCES = {
 } as const satisfies Record<string, DamageSource>;
 
 const SKILL_CONSTANTS = {
-  DAMAGE_TAKEN_PERCENT: { melee: 95, projectile: 105, precision: 110, impact: 105, area: 105, disruption: 100, attrition: 85 },
+  MAX_HP: 134,
+  BASE_SPEED: 1.38,
+  BASE_ATTACK_POWER: 12,
+  CATALYST_DAMAGE: 7,
+  PHYSICS: { mass: 0.94, rebound: 1.015, recovery: 1.05, maxSpeedRatio: 3.25 },
+  BODY_RADIUS: 34,
+  DAMAGE_TAKEN_PERCENT: { melee: 95, projectile: 105, precision: 110, impact: 105, area: 105, disruption: 100, attrition: 90 },
   COOLDOWN: 6,
   BASE_RADIUS: 35,
   ATTACK_RANGE: 50,
@@ -61,8 +67,8 @@ const SKILL_CONSTANTS = {
   CRIT_MULTIPLIER: 1.5,
   RESIDUE_COUNT: 3,
   RESIDUE_LIFETIME: 5,
-  RESIDUE_RADIUS: 82,
-  RESIDUE_ENEMY_DAMAGE: 10,
+  RESIDUE_RADIUS: 76,
+  RESIDUE_ENEMY_DAMAGE: 8,
   RESIDUE_ALLY_HEAL: 8,
   RESIDUE_SPREAD: 52,
   PROJECTILE_SPEED: 13,
@@ -105,28 +111,29 @@ function touchesSnip(swing: ScissorSwing, target: CharacterState): boolean {
 export const mongshilConfig: PlayableCharacterConfig = {
   id: 'mongshil',
   profile: {
-    archetype: '지속', secondary: '제어', trigger: 'gauge',
-    movement: '벽 반사 · 전방 부채꼴 베기',
-    strength: '적중으로 공격 간격 단축, 독성 잔상과 아군 회복',
-    weakness: '사거리 밖 저격과 연속 적중이 끊기는 상황',
+    archetype: '지속', secondary: '영역', trigger: 'gauge',
+    movement: '가위의 부채꼴과 잔향 구역을 겹침',
+    strength: '잔향 속 적에게 첫 가위 적중이 구역을 소비해 추가 피해',
+    weakness: '잔향을 이탈하거나 가위 각도를 피하는 적',
   },
+  physics: SKILL_CONSTANTS.PHYSICS,
+  radius: SKILL_CONSTANTS.BODY_RADIUS,
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '몽실',
-  radius: SKILL_CONSTANTS.BASE_RADIUS,
-  maxHp: 145,
-  speed: 1.35,
-  attackPower: 13,
+  maxHp: SKILL_CONSTANTS.MAX_HP,
+  speed: SKILL_CONSTANTS.BASE_SPEED,
+  attackPower: SKILL_CONSTANTS.BASE_ATTACK_POWER,
   criticalChance: SKILL_CONSTANTS.CRIT_CHANCE,
   criticalMultiplier: SKILL_CONSTANTS.CRIT_MULTIPLIER,
   baseAttackRange: SKILL_CONSTANTS.ATTACK_RANGE,
-  skillName: '독성 잔향',
-  skillDescription: `${SKILL_CONSTANTS.COOLDOWN}초마다 가장 가까운 적의 위치로 독성 물질을 투척합니다. 착탄 지점에는 ${SKILL_CONSTANTS.RESIDUE_LIFETIME}초간 독성 잔상 ${SKILL_CONSTANTS.RESIDUE_COUNT}개가 남습니다. 적은 잔상당 ${SKILL_CONSTANTS.RESIDUE_ENEMY_DAMAGE} 피해를 받고, 아군은 ${SKILL_CONSTANTS.RESIDUE_ALLY_HEAL} 회복합니다. 가위질 기본 공격 적중 시 ${SKILL_CONSTANTS.CUTTING_STACK_SECONDS}초 동안 최대 ${SKILL_CONSTANTS.MAX_CUTTING_STACKS}중첩이 쌓이며, 중첩당 기본 공격 간격이 ${SKILL_CONSTANTS.ATTACK_INTERVAL_REDUCTION_PER_STACK * 100}% 짧아집니다.`,
+  skillName: '촉매 가위 · 독성 잔향',
+  skillDescription: `게이지가 차면 적의 위치에 독성 잔향을 남깁니다. 적에게 지속 피해, 팀 아군에게 회복을 주며, 잔향 안의 적을 가위로 유효 타격하면 해당 잔향 하나를 소비하고 ${SKILL_CONSTANTS.CATALYST_DAMAGE}의 추가 지속 피해를 줍니다. 연속 적중은 가위의 공격 간격을 줄입니다.`,
   color: '#FEE500',
   skillChargeRate: 100 / SKILL_CONSTANTS.COOLDOWN,
   tier: 'B',
-  role: 'Specialist',
-  detailedDescription: `전방 ${SKILL_CONSTANTS.SNIP_HALF_ANGLE * 360 / Math.PI}도 부채꼴에 닿은 적을 가위로 베며, ${SKILL_CONSTANTS.CRIT_CHANCE * 100}% 확률로 ${SKILL_CONSTANTS.CRIT_MULTIPLIER}배의 치명타 피해를 줍니다. 팀전에서는 독성 잔상으로 아군을 회복시킬 수 있습니다.`,
+  role: 'Supporter',
+  detailedDescription: '몽실은 독성 영역의 지속 효과를 살릴지, 적을 가위로 맞혀 잔향을 즉시 소비할지에 따라 다른 교전을 만듭니다.',
 // #endregion CONFIG
 
   // ═══════════════════════════════════════════
@@ -188,6 +195,7 @@ export const mongshilConfig: PlayableCharacterConfig = {
 
     ms.magicResidues.forEach((residue) => {
       residue.timeLeft -= dt;
+      if (residue.timeLeft <= 0) return;
       ctx.characters.forEach((target) => {
         if (target.isDead || target.id === char.id || residue.affectedIds.includes(target.id)) return;
         if (Math.hypot(target.x - residue.x, target.y - residue.y) > SKILL_CONSTANTS.RESIDUE_RADIUS) return;
@@ -222,7 +230,15 @@ export const mongshilConfig: PlayableCharacterConfig = {
     let didDamage = false;
     for (const enemy of targets) {
       if (char.isDead) break;
-      if (ctx.dealDamage(char, enemy, damage, { kind: DAMAGE_SOURCES.basicSnip.kind, text: hitLabel })) didDamage = true;
+      if (!ctx.dealDamage(char, enemy, damage, { kind: DAMAGE_SOURCES.basicSnip.kind, text: hitLabel })) continue;
+      didDamage = true;
+      if (char.isDead || enemy.isDead) continue;
+      const residue = char.magicResidues?.find((zone) => zone.timeLeft > 0 &&
+        Math.hypot(enemy.x - zone.x, enemy.y - zone.y) <= SKILL_CONSTANTS.RESIDUE_RADIUS);
+      if (!residue) continue;
+      residue.timeLeft = 0;
+      ctx.dealDamage(char, enemy, SKILL_CONSTANTS.CATALYST_DAMAGE, { kind: DAMAGE_SOURCES.toxicResidue.kind, fromSkill: true, text: '촉매 반응' });
+      ctx.createExplosion(residue.x, residue.y, char.color, 9);
     }
     if (!didDamage || char.isDead) return;
 

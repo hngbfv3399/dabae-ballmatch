@@ -1,5 +1,5 @@
 import type { CharacterConfig } from "./characters/character.interface";
-import { getBaseCharacterStats } from "./characters/characterStats";
+import { getBaseCharacterPhysics, getBaseCharacterStats } from "./characters/characterStats";
 import { formatCombatNumber } from "./formatCombatNumber";
 
 export function getBattleBaseStatEntries(character: CharacterConfig) {
@@ -16,5 +16,16 @@ export function getBattleBaseStatEntries(character: CharacterConfig) {
     ["평타 사거리", `${format(stats.baseAttackRange)}px`],
     ["반지름", `${format(stats.radius)}px`],
     ["스킬 충전", `${format(stats.skillChargeRate)}%p/초`],
+  ] as const;
+}
+
+
+export function getBattlePhysicsStatEntries(character: CharacterConfig) {
+  const { mass, rebound, recovery, maxSpeedRatio } = getBaseCharacterPhysics(character);
+  return [
+    ["질량", formatCombatNumber(mass)],
+    ["반발 계수", formatCombatNumber(rebound)],
+    ["기준 속도 복귀율", `${formatCombatNumber(recovery)}/초`],
+    ["물리 속도 상한", `${formatCombatNumber(maxSpeedRatio)}배`],
   ] as const;
 }

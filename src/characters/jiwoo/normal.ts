@@ -1,3 +1,4 @@
+import { isEnemy } from '../targeting';
 import type { DamageSource } from '../damageMatchups';
 import type { CharacterBehaviorContext, PlayableCharacterConfig, CharacterState } from '../character.interface';
 
@@ -7,6 +8,8 @@ import type { CharacterBehaviorContext, PlayableCharacterConfig, CharacterState 
 interface JiwooState extends CharacterState {
   vanityReturnX?: number;
   vanityReturnY?: number;
+  guardBudget?: number;
+  echoEnergy?: number;
   realityFractureStacks?: Record<string, { stacks: number; timeLeft: number }>;
 }
 // #endregion TYPES
@@ -17,13 +20,23 @@ interface JiwooState extends CharacterState {
 const DAMAGE_SOURCES = {
   fracture: { label: '현실 균열', kind: 'disruption' },
   vanity: { label: '허식 · 반사', kind: 'reflection' },
+  echo: { label: '허식 · 귀환 반향', kind: 'disruption' },
 } as const satisfies Record<string, DamageSource>;
 
 const SKILL_CONSTANTS = {
+  MAX_HP: 143,
+  BASE_SPEED: 1.38,
+  BASE_ATTACK_POWER: 13,
+  BASE_ATTACK_RANGE: 46,
+  PHYSICS: { mass: 0.99, rebound: 1.0, recovery: 0.9, maxSpeedRatio: 3.18 },
+  BODY_RADIUS: 34,
   DAMAGE_TAKEN_PERCENT: { melee: 105, projectile: 95, precision: 95, impact: 110, area: 105, disruption: 90, attrition: 110 },
   COOLDOWN: 8,
-  VANITY_DURATION: 6,
-  REFLECT_DAMAGE_RATIO: 1,
+  VANITY_DURATION: 3.8,
+  REFLECT_DAMAGE_RATIO: 0.70,
+  GUARD_LIMIT: 34,
+  ECHO_CONVERSION: 0.45,
+  ECHO_RADIUS: 105,
   REALITY_FRACTURE_MAX_STACKS: 3,
   REALITY_FRACTURE_DURATION: 5,
   REALITY_FRACTURE_DAMAGE: 18,
@@ -39,6 +52,17 @@ function clearDebuffs(char: CharacterState): void {
   char.isCharmed = false; char.charmTimeLeft = 0;
   char.isConfused = false; char.confusedTimeLeft = 0;
 }
+
+function updateFractureIndicator(target: CharacterState, sourceId: string, mark?: { stacks: number; timeLeft: number }) {
+  const statuses = (target.statusIndicators ?? []).filter((effect) => effect.sourceId !== sourceId);
+  if (mark) {
+    statuses.push({
+      sourceId, icon: '◈', label: `균열 ${mark.stacks}/${SKILL_CONSTANTS.REALITY_FRACTURE_MAX_STACKS}`,
+      timeLeft: mark.timeLeft, duration: SKILL_CONSTANTS.REALITY_FRACTURE_DURATION, color: '#c084fc',
+    });
+  }
+  target.statusIndicators = statuses;
+}
 // #endregion HELPERS
 
 // ═══════════════════════════════════════════
@@ -46,18 +70,20 @@ function clearDebuffs(char: CharacterState): void {
 // ═══════════════════════════════════════════
 export const jiwooConfig: PlayableCharacterConfig = {
   profile: {
-    archetype: '반격', secondary: '제어', trigger: 'gauge',
-    movement: '벽 반사 · 허식 종료 시 원점 복귀',
-    strength: '허식 중 피해와 상태 이상 대응',
-    weakness: '허식이 비는 구간과 충돌·지속 피해',
+    archetype: '반격', secondary: '영역', trigger: 'gauge',
+    movement: '피해를 저장하고 허식의 발동 위치에서 방출',
+    strength: '열린 반사 예산과 짧은 귀환 반향',
+    weakness: '여러 공격으로 예산을 소진시키거나 귀환점 이탈',
   },
+  physics: SKILL_CONSTANTS.PHYSICS,
+  radius: SKILL_CONSTANTS.BODY_RADIUS,
   damageSources: Object.values(DAMAGE_SOURCES),
   damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
-  id: 'jiwoo', name: '지우', maxHp: 130, speed: 1.4, attackPower: 12, baseAttackRange: 48,
-  skillName: '허식 (Vanity)',
-  skillDescription: `패시브: 같은 적에게 기본 공격을 ${SKILL_CONSTANTS.REALITY_FRACTURE_MAX_STACKS}회 적중하면 현실 균열을 일으켜 ${SKILL_CONSTANTS.REALITY_FRACTURE_DAMAGE} 피해와 ${SKILL_CONSTANTS.REALITY_FRACTURE_CONFUSION_DURATION}초 혼란을 줍니다. 누적은 ${SKILL_CONSTANTS.REALITY_FRACTURE_DURATION}초 뒤 사라집니다. 액티브: ${SKILL_CONSTANTS.VANITY_DURATION}초간 지우의 허상이 남습니다. 적은 허상을 정상적으로 공격하지만 지우는 피해를 전부 무시하며, 허상이 받은 피해의 ${SKILL_CONSTANTS.REFLECT_DAMAGE_RATIO * 100}%를 공격자에게 즉시 되돌립니다.`,
+  id: 'jiwoo', name: '지우', maxHp: SKILL_CONSTANTS.MAX_HP, speed: SKILL_CONSTANTS.BASE_SPEED, attackPower: SKILL_CONSTANTS.BASE_ATTACK_POWER, baseAttackRange: SKILL_CONSTANTS.BASE_ATTACK_RANGE,
+  skillName: '허식 · 귀환 반향',
+  skillDescription: `유효 평타 세 번으로 현실 균열을 일으킵니다. 허식은 ${SKILL_CONSTANTS.VANITY_DURATION}초간 총 ${SKILL_CONSTANTS.GUARD_LIMIT} 피해를 막아 그중 70%를 되돌립니다. 종료 시 발동 위치로 돌아오며 저장한 방어량의 45%를 반경 ${SKILL_CONSTANTS.ECHO_RADIUS}px 안 적에게 교란 피해로 방출합니다.`,
   color: '#b38cff', skillChargeRate: 100 / SKILL_CONSTANTS.COOLDOWN, tier: 'A', role: 'Disabler',
-  detailedDescription: '지우는 기본 공격으로 현실 균열을 쌓고, 허식이 발동하면 허상에 들어온 공격을 되돌리는 교란형 캐릭터입니다. 허식이 끝나면 처음 발동한 위치로 돌아갑니다.',
+  detailedDescription: '지우는 허식으로 막은 양을 귀환점에 돌려줍니다. 한 번의 허식에는 방어 예산이 있어 여러 번의 공격으로 소진시킬 수 있습니다.',
 // #endregion CONFIG
 
   // ═══════════════════════════════════════════
@@ -66,9 +92,11 @@ export const jiwooConfig: PlayableCharacterConfig = {
   onSkillTrigger(char: CharacterState, ctx: CharacterBehaviorContext) {
     const js = char as JiwooState;
     js.vanityReturnX = char.x; js.vanityReturnY = char.y;
+    js.guardBudget = SKILL_CONSTANTS.GUARD_LIMIT;
+    js.echoEnergy = 0;
     char.skillActive = true; char.skillDurationLeft = SKILL_CONSTANTS.VANITY_DURATION;
     clearDebuffs(char);
-    char.isCcImmune = true;
+
     ctx.addFloatingText(char.x, char.y - 55, '🪞 허식', char.color, 1.4);
   },
   // #endregion SKILL_TRIGGER
@@ -81,27 +109,32 @@ export const jiwooConfig: PlayableCharacterConfig = {
     Object.entries(js.realityFractureStacks ?? {}).forEach(([targetId, mark]) => {
       mark.timeLeft -= dt;
       const target = ctx.characters.find((candidate) => candidate.id === targetId);
-      if (target) {
-        target.statusIndicators = (target.statusIndicators ?? []).filter((effect) => !effect.label.startsWith('균열 '));
-        if (mark.timeLeft > 0) target.statusIndicators.push({ icon: '◈', label: `균열 ${mark.stacks}/3`, timeLeft: mark.timeLeft, duration: SKILL_CONSTANTS.REALITY_FRACTURE_DURATION, color: '#c084fc' });
-      }
+      if (target) updateFractureIndicator(target, char.id, mark.timeLeft > 0 ? mark : undefined);
       if (mark.timeLeft <= 0) delete js.realityFractureStacks?.[targetId];
     });
     if (!char.skillActive) return;
     char.skillDurationLeft -= dt;
-    clearDebuffs(char);
     if (char.skillDurationLeft > 0) return;
 
     char.x = js.vanityReturnX ?? char.x; char.y = js.vanityReturnY ?? char.y;
     char.skillActive = false;
-    char.isCcImmune = false;
+    const echo = (js.echoEnergy ?? 0) * SKILL_CONSTANTS.ECHO_CONVERSION;
+    js.echoEnergy = 0;
+    js.guardBudget = 0;
+    if (echo <= 0) return;
+    ctx.createExplosion(char.x, char.y, char.color, 16);
+    for (const enemy of ctx.characters) {
+      if (!isEnemy(char, enemy) || enemy.airborneHeight || Math.hypot(enemy.x - char.x, enemy.y - char.y) > SKILL_CONSTANTS.ECHO_RADIUS) continue;
+      ctx.dealDamage(char, enemy, echo, { kind: DAMAGE_SOURCES.echo.kind, fromSkill: true, text: '귀환 반향' });
+    }
   },
   // #endregion UPDATE
 
   // ═══════════════════════════════════════════
   // #region BASIC_ATTACK
   // ═══════════════════════════════════════════
-  onBasicAttack(char: CharacterState, target: CharacterState, ctx: CharacterBehaviorContext) {
+  onBasicAttack(char: CharacterState, target: CharacterState, ctx: CharacterBehaviorContext, didDamage) {
+    if (!didDamage || target.isDead || char.isDead) return;
     const js = char as JiwooState;
     const marks = js.realityFractureStacks ??= {};
     const mark = marks[target.id] ?? { stacks: 0, timeLeft: SKILL_CONSTANTS.REALITY_FRACTURE_DURATION };
@@ -110,14 +143,13 @@ export const jiwooConfig: PlayableCharacterConfig = {
 
     if (mark.stacks < SKILL_CONSTANTS.REALITY_FRACTURE_MAX_STACKS) {
       marks[target.id] = mark;
-      target.statusIndicators = (target.statusIndicators ?? []).filter((effect) => !effect.label.startsWith('균열 '));
-      target.statusIndicators.push({ icon: '◈', label: `균열 ${mark.stacks}/3`, timeLeft: mark.timeLeft, duration: SKILL_CONSTANTS.REALITY_FRACTURE_DURATION, color: '#c084fc' });
+      updateFractureIndicator(target, char.id, mark);
       ctx.addFloatingText(target.x, target.y - 48, `◈ 균열 ${mark.stacks}/${SKILL_CONSTANTS.REALITY_FRACTURE_MAX_STACKS}`, char.color, 0.8);
       return;
     }
 
     delete marks[target.id];
-    target.statusIndicators = (target.statusIndicators ?? []).filter((effect) => !effect.label.startsWith('균열 '));
+    updateFractureIndicator(target, char.id);
     ctx.dealDamage(char, target, SKILL_CONSTANTS.REALITY_FRACTURE_DAMAGE, { kind: DAMAGE_SOURCES.fracture.kind, text: '◈ 현실 균열' });
     ctx.applyConfusion(char, target, SKILL_CONSTANTS.REALITY_FRACTURE_CONFUSION_DURATION, 0.2);
     ctx.createExplosion(target.x, target.y, char.color, 18);
@@ -128,27 +160,37 @@ export const jiwooConfig: PlayableCharacterConfig = {
   // ═══════════════════════════════════════════
   // #region DAMAGE
   // ═══════════════════════════════════════════
-  onTakeDamage(target, attacker, damage, ctx, event) {
-    if (target.skillActive) {
-      if (target !== attacker && damage > 0 && event.kind !== 'reflection') {
-        ctx.dealDamage(target, attacker, damage * SKILL_CONSTANTS.REFLECT_DAMAGE_RATIO, { kind: DAMAGE_SOURCES.vanity.kind, fromSkill: true, text: '🪞 허식 반사' });
-        ctx.addFloatingText(attacker.x, attacker.y - 50, `🪞 ${Math.round(damage)} 반사!`, target.color, 1);
-      }
-      return { finalDamage: damage, blocked: true };
+  onTakeDamage(target: JiwooState, attacker, damage, ctx, event) {
+    if (!target.skillActive || target === attacker) return { finalDamage: damage, blocked: false };
+    const absorbed = Math.min(damage, target.guardBudget ?? SKILL_CONSTANTS.GUARD_LIMIT);
+    target.guardBudget = (target.guardBudget ?? SKILL_CONSTANTS.GUARD_LIMIT) - absorbed;
+    if (absorbed > 0 && event.kind !== 'reflection') {
+      target.echoEnergy = (target.echoEnergy ?? 0) + absorbed;
+      ctx.dealDamage(target, attacker, absorbed * SKILL_CONSTANTS.REFLECT_DAMAGE_RATIO, { kind: DAMAGE_SOURCES.vanity.kind, fromSkill: true, text: '허식 반사' });
+      ctx.addFloatingText(attacker.x, attacker.y - attacker.radius, `반사 ${Math.round(absorbed * SKILL_CONSTANTS.REFLECT_DAMAGE_RATIO)}`, target.color);
     }
-    return { finalDamage: damage, blocked: false };
+    const finalDamage = damage - absorbed;
+    return { finalDamage, blocked: finalDamage <= 0 };
   },
-  // #endregion DAMAGE
-
   onReceiveCrowdControl(target, source, type, duration, ctx) {
     const js = target as JiwooState;
-    if (!js.skillActive) return false;
+    if (!js.skillActive || (js.guardBudget ?? SKILL_CONSTANTS.GUARD_LIMIT) <= 0) return false;
     if (type === 'stun') ctx.applyStun(target, source, duration, true);
     if (type === 'confusion') ctx.applyConfusion(target, source, duration, 0.2, true);
     if (type === 'charm') ctx.applyCharm(target, source, duration, true);
     ctx.addFloatingText(source.x, source.y - 52, `🪞 ${type.toUpperCase()} 반사!`, target.color, 1);
     return true;
   },
+  // #endregion DAMAGE
+
+  // #region DEATH
+  onDeath(char: JiwooState, _killer, ctx) {
+    for (const target of ctx.characters) {
+      if (char.realityFractureStacks?.[target.id]) updateFractureIndicator(target, char.id);
+    }
+    char.realityFractureStacks = undefined;
+  },
+  // #endregion DEATH
 
   // ═══════════════════════════════════════════
   // #region RENDER
