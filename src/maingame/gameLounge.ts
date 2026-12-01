@@ -21,6 +21,7 @@ import type { ConsumableDrop } from "./battleItems";
 import type { TeamGameType } from "../maps";
 
 const ROUND_DURATION_SECONDS = 90;
+const ROUND_WARNING_SECONDS = 10;
 
 interface RelicGem {
   x: number;
@@ -36,11 +37,42 @@ function isLivingPlayer(fighter: CharacterState) {
   return !fighter.isDead && !fighter.id.includes("eunsu_clone") && fighter.id !== "dummy";
 }
 
+function createArenaTimers(canvas: HTMLCanvasElement) {
+  const container = canvas.parentElement;
+  if (!container) return null;
+  const document = canvas.ownerDocument;
+  const panel = document.createElement("div");
+  panel.className = "arena-timers";
+  panel.hidden = true;
+  panel.setAttribute("role", "group");
+  panel.setAttribute("aria-label", "전장 타이머");
+
+  function createTimer(label: string) {
+    const card = document.createElement("div");
+    card.className = "arena-timer";
+    const caption = document.createElement("span");
+    caption.textContent = label;
+    caption.setAttribute("aria-hidden", "true");
+    const value = document.createElement("strong");
+    value.setAttribute("role", "timer");
+    value.setAttribute("aria-label", label);
+    card.append(caption, value);
+    panel.append(card);
+    return { card, value };
+  }
+
+  const round = createTimer("경기 종료");
+  const drop = createTimer("소모품 드롭");
+  drop.card.classList.add("arena-timer-drop");
+  return { container, panel, round, drop };
+}
+
 export class GameLounge {
   private canvas: Pick<HTMLCanvasElement, "width" | "height">;
   private ctx!: CanvasRenderingContext2D;
   private readonly headless: boolean;
   private readonly arenaEffects: HTMLElement | null;
+  private readonly arenaTimers: ReturnType<typeof createArenaTimers>;
   private characters: CharacterState[] = [];
   private particles: Particle[] = [];
   private floatingTexts: FloatingText[] = [];
@@ -128,8 +160,10 @@ export class GameLounge {
       if (!context) throw new Error("Could not get Canvas 2D context");
       this.ctx = context;
       this.arenaEffects = canvas.parentElement?.querySelector(".arena-effects") ?? null;
+      this.arenaTimers = createArenaTimers(canvas);
     } else {
       this.arenaEffects = null;
+      this.arenaTimers = null;
     }
 
     this.onUpdateHUD = onUpdateHUD;
@@ -657,6 +691,7 @@ export class GameLounge {
   public stop() {
     this.isRunning = false;
     this.arenaEffects?.replaceChildren();
+    this.arenaTimers?.panel.remove();
     this.playbackEffects.clear();
     if (this.animationFrameId) {
       cancelAnimationFrame(this.animationFrameId);
@@ -1492,7 +1527,29 @@ export class GameLounge {
     this.ctx.restore();
   }
 
+  private renderArenaTimers() {
+    if (!this.arenaTimers) return;
+    const { container, panel, round, drop } = this.arenaTimers;
+    const visible = this.isPrepared && !this.isGameOver && !this.characters.some((char) => char.id === "dummy");
+    panel.hidden = !visible;
+    if (!visible) return;
+
+    const roundText = `${Math.ceil(this.roundTimer)}s`;
+    if (round.value.textContent !== roundText) round.value.textContent = roundText;
+    round.card.classList.toggle("arena-timer-warning", this.roundTimer <= ROUND_WARNING_SECONDS);
+
+    const supply = this.itemSupply;
+    drop.card.hidden = !supply;
+    if (supply) {
+      const dropText = `${Math.ceil(supply.dropTimeLeft)}s`;
+      if (drop.value.textContent !== dropText) drop.value.textContent = dropText;
+    }
+
+    if (!panel.isConnected) container.append(panel);
+  }
+
   private render() {
+    this.renderArenaTimers();
     this.ctx.save();
 
     // Screen shake, screen darkening, subtitles are now handled via onRenderOverlay hooks on characters.
@@ -1608,27 +1665,6 @@ export class GameLounge {
         this.ctx.fill();
       });
       this.ctx.shadowBlur = 0;
-      this.ctx.restore();
-    }
-
-    const isPractice = this.characters.some((c) => c.id === "dummy");
-
-    if (this.isPrepared && !this.isGameOver && !isPractice) {
-      this.ctx.save();
-      this.ctx.fillStyle = this.roundTimer <= 10.0 ? "#ff3366" : "#ffffff";
-      this.ctx.shadowBlur = 15;
-      this.ctx.shadowColor =
-        this.roundTimer <= 10.0 ? "#ff3366" : "rgba(255, 255, 255, 0.4)";
-      this.ctx.font = 'bold 24px "Orbit", sans-serif';
-      this.ctx.textAlign = "center";
-      this.ctx.textBaseline = "top";
-      this.ctx.fillText(
-        this.itemSupply
-          ? `${Math.ceil(this.roundTimer)}초 · 소모품 드롭 ${Math.ceil(this.itemSupply.dropTimeLeft)}초`
-          : `${Math.ceil(this.roundTimer)}초`,
-        this.canvas.width / 2,
-        20,
-      );
       this.ctx.restore();
     }
 
