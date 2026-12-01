@@ -20,6 +20,8 @@ import {
 import type { ConsumableDrop } from "./battleItems";
 import type { TeamGameType } from "../maps";
 
+const ROUND_DURATION_SECONDS = 90;
+
 interface RelicGem {
   x: number;
   y: number;
@@ -30,7 +32,7 @@ interface ItemSupply {
   drop?: ConsumableDrop;
 }
 
-function canReceiveBattleItem(fighter: CharacterState) {
+function isLivingPlayer(fighter: CharacterState) {
   return !fighter.isDead && !fighter.id.includes("eunsu_clone") && fighter.id !== "dummy";
 }
 
@@ -51,7 +53,7 @@ export class GameLounge {
   private animationFrameId: number | null = null;
   private lastTime: number = 0;
   private simulationSpeed: number = 1.0;
-  private roundTimer: number = 90.0;
+  private roundTimer = ROUND_DURATION_SECONDS;
   private itemSupply?: ItemSupply;
 
   // 게임 오버 애니메이션 지연을 위한 변수들
@@ -93,6 +95,7 @@ export class GameLounge {
   private onGameEnd: (
     winner: CharacterState | null,
     allChars: CharacterState[],
+    endedByTimeLimit: boolean,
   ) => void;
   private onCountdown: (seconds: number) => void;
   private onCharacterDeath?: (
@@ -108,6 +111,7 @@ export class GameLounge {
     onGameEnd: (
       winner: CharacterState | null,
       allChars: CharacterState[],
+      endedByTimeLimit: boolean,
     ) => void,
     onCountdown: (seconds: number) => void,
     onCharacterDeath?: (
@@ -170,7 +174,7 @@ export class GameLounge {
     let closest: CharacterState | undefined;
     let closestDistance = Infinity;
     for (const fighter of fighters) {
-      if (!canReceiveBattleItem(fighter) || fighter.airborneHeight || fighter.restrainedBy) continue;
+      if (!isLivingPlayer(fighter) || fighter.airborneHeight || fighter.restrainedBy) continue;
       const distance = Math.hypot(fighter.x - drop.x, fighter.y - drop.y);
       if (distance <= fighter.radius + CONSUMABLE_DROP_RADIUS && distance < closestDistance) {
         closest = fighter;
@@ -510,7 +514,7 @@ export class GameLounge {
     this.isGameOver = false;
     this.gameOverTimer = 0;
     this.winnerCharacter = null;
-    this.roundTimer = 90.0;
+    this.roundTimer = ROUND_DURATION_SECONDS;
     this.itemSupply = options.consumableDrops ? { dropTimeLeft: CONSUMABLE_DROP_INTERVAL } : undefined;
     this.eliminationOrder = [];
     this.eliminationCount = 0;
@@ -528,7 +532,7 @@ export class GameLounge {
     // 원본 selectedCharacters 리스트에서 함수들을 다시 찾아와 연결 복원
     this.characters.forEach((char) => {
       delete char.battleItems;
-      if (options.startingEquipment !== false && canReceiveBattleItem(char)) equipStartingItems(char);
+      if (options.startingEquipment !== false && isLivingPlayer(char)) equipStartingItems(char);
       char.kills = 0;
       char.rank = 0;
       char.isMvp = false;
@@ -702,7 +706,15 @@ export class GameLounge {
       return;
     }
 
-    this.respawnObjectivePlayers(dt);
+    const isPractice = this.characters.some((c) => c.id === "dummy");
+    if (!this.isGameOver) {
+      if (!isPractice) {
+        dt = Math.min(dt, this.roundTimer);
+        this.roundTimer -= dt;
+        if (this.roundTimer <= 1e-9) this.roundTimer = 0;
+      }
+      this.respawnObjectivePlayers(dt);
+    }
 
     // 사망 캐릭터 데스 애니메이션 타임 업데이트
     this.characters.forEach((char) => {
@@ -731,82 +743,12 @@ export class GameLounge {
       (c) => !c.id.includes("eunsu_clone"),
     );
 
-    const isPractice = this.characters.some((c) => c.id === "dummy");
-
-    if (!this.itemSupply && this.isPrepared && !this.isGameOver && !isPractice && !this.isObjectiveTeamMode()) {
-      this.roundTimer -= dt;
-      if (this.roundTimer <= 0) {
-        this.roundTimer = 0;
-        this.isGameOver = true;
-        this.gameOverTimer = 2.0;
-
-        if (this.teamGameType === "control") {
-          const winningTeam =
-            this.controlScores.red === this.controlScores.blue
-              ? null
-              : this.controlScores.red > this.controlScores.blue
-                ? 1
-                : 2;
-          this.winnerCharacter = winningTeam
-            ? this.characters.find((char) => char.teamId === winningTeam) ||
-              null
-            : null;
-        } else if (this.teamGameType === "relic") {
-          const redRelics = this.getTeamRelicCount(1);
-          const blueRelics = this.getTeamRelicCount(2);
-          const winningTeam = redRelics === blueRelics ? null : redRelics > blueRelics ? 1 : 2;
-          this.winnerCharacter = winningTeam ? this.characters.find((char) => char.teamId === winningTeam) || null : null;
-        } else {
-          // 판정: 체력 낮은 캐릭터 사망
-          const sortedAlive = [...aliveRealPlayers].sort((a, b) => b.hp - a.hp);
-          if (sortedAlive.length > 0) {
-            const topHp = sortedAlive[0].hp;
-            const topPlayers = sortedAlive.filter((p) => p.hp === topHp);
-
-            if (topPlayers.length === 1) {
-              this.winnerCharacter = topPlayers[0];
-              this.onLogMessage?.(
-                `⏱️ [시간초과] 체력이 가장 많은 ${this.winnerCharacter.name}(HP: ${formatCombatNumber(this.winnerCharacter.hp)})이 승리하였습니다!`,
-                "skill",
-              );
-            } else {
-              this.winnerCharacter = null;
-              const names = topPlayers.map((p) => p.name).join(", ");
-              this.onLogMessage?.(
-                `⏱️ [시간초과] 체력이 동일한 캐릭터들(${names}, HP: ${formatCombatNumber(topHp)})로 인해 무승부 처리되었습니다!`,
-                "default",
-              );
-            }
-
-            // 우승자(만약 있다면)를 제외한 모든 플레이어를 처치 처리하여 eliminationOrder에 등록
-            aliveRealPlayers.forEach((char) => {
-              if (char !== this.winnerCharacter) {
-                char.hp = 0;
-                char.isDead = true;
-                char.opacity = 0.8;
-                char.deathAnimationTime = 1.5;
-                if (!this.eliminationOrder.includes(char.id)) {
-                  this.eliminationOrder.push(char.id);
-                }
-              }
-            });
-          } else {
-            this.winnerCharacter = null;
-            this.onLogMessage?.(
-              `⏱️ [시간초과] 생존자가 없어 무승부 처리되었습니다!`,
-              "default",
-            );
-          }
-        }
-      }
-    }
+    const isTeamGame = this.characters.some(
+      (p) => p.teamId !== undefined && !p.id.includes("clone"),
+    );
 
     // 승리 조건 검사 (데스 애니메이션을 위해 2초 지연 적용)
     if (!this.isGameOver) {
-      const isTeamGame = this.characters.some(
-        (p) => p.teamId !== undefined && !p.id.includes("clone"),
-      );
-
       if (isTeamGame && (!this.isObjectiveTeamMode() || this.relicDeathmatchPhase)) {
         const redTeamAlive = aliveRealPlayers.some((p) => p.teamId === 1);
         const blueTeamAlive = aliveRealPlayers.some((p) => p.teamId === 2);
@@ -855,46 +797,7 @@ export class GameLounge {
       this.gameOverTimer -= dt;
       this.simulationSpeed = 0.3; // 슬로우 모션
       if (this.gameOverTimer <= 0) {
-        this.stop();
-
-        const realChars = this.characters.filter(
-          (c) => !c.id.includes("eunsu_clone") && c.id !== "dummy",
-        );
-
-        // 결과 계산은 렌더링·루프와 분리된 순수 모듈에서 수행한다.
-        const { mvp: mvpChar } = finalizeMatchResults(realChars, this.eliminationOrder);
-
-        // 전투력 분석 리포트 출력 (순위, MVP, 가한 대미지, 킬수 등)
-        this.log(`\n🏆🏆🏆 [전투 종료 결산 리포트] 🏆🏆🏆`);
-        if (mvpChar) {
-          this.log(
-            `🎖️ MATCH MVP: ${mvpChar.name} (MVP 점수: ${Math.round(mvpChar.mvpScore)})`,
-          );
-        }
-        if (this.winnerCharacter) {
-          this.log(`👑 최종 우승자: ${this.winnerCharacter.name}`);
-        } else {
-          this.log(`💀 무승부 (생존자 없음)`);
-        }
-        this.log(`-----------------------------------------`);
-        this.log(`📊 캐릭터별 최종 순위 및 통계 (전투력 분석):`);
-        const stats = realChars
-          .map((c) => ({
-            순위: `${c.rank}위`,
-            이름: c.name,
-            상태: c.isDead ? "💀 탈락" : "👑 생존",
-            처치수: `${c.kills}킬`,
-            "가한 대미지": formatCombatNumber(c.totalDamageDealt ?? 0),
-            "피격 대미지": formatCombatNumber(c.totalDamageTaken ?? 0),
-            "최대 체력": c.maxHp,
-            "MVP 점수": Math.round(c.mvpScore),
-            "MVP 여부": c.isMvp ? "🎖️ MVP" : "",
-          }))
-          .sort((a, b) => parseInt(a.순위) - parseInt(b.순위));
-        if (!this.headless) console.table(stats);
-        this.log(`=========================================\n`);
-
-        this.onGameEnd(this.winnerCharacter, this.characters);
+        this.finishMatch();
         return;
       }
     }
@@ -1152,7 +1055,77 @@ export class GameLounge {
       }
     }
 
+    if (!this.isGameOver && this.roundTimer === 0) {
+      this.finishByRemainingHp(isTeamGame);
+      return;
+    }
     this.onUpdateHUD(this.characters);
+  }
+
+  private finishByRemainingHp(isTeamGame: boolean) {
+    const survivors = this.characters.filter(isLivingPlayer).sort((a, b) => b.hp - a.hp);
+    let message: string;
+    if (isTeamGame) {
+      const redHp = survivors.reduce((total, char) => total + (char.teamId === 1 ? char.hp : 0), 0);
+      const blueHp = survivors.reduce((total, char) => total + (char.teamId === 2 ? char.hp : 0), 0);
+      const winningTeam = redHp > blueHp ? 1 : 2;
+      this.winnerCharacter = redHp === blueHp ? null : survivors.find((char) => char.teamId === winningTeam) ?? null;
+      const result = this.winnerCharacter ? (winningTeam === 1 ? "레드팀 승리" : "블루팀 승리") : "무승부";
+      message = `레드팀 ${formatCombatNumber(redHp)} HP · 블루팀 ${formatCombatNumber(blueHp)} HP · ${result}`;
+    } else {
+      const [leader, runnerUp] = survivors;
+      this.winnerCharacter = leader && leader.hp !== runnerUp?.hp ? leader : null;
+      message = this.winnerCharacter
+        ? `${this.winnerCharacter.name} 승리 · 남은 체력 ${formatCombatNumber(this.winnerCharacter.hp)} HP`
+        : "무승부";
+    }
+    this.isGameOver = true;
+    this.onLogMessage?.(`⏱️ [시간초과] ${message}`, this.winnerCharacter ? "skill" : "default");
+    this.finishMatch(true);
+  }
+
+  private finishMatch(endedByTimeLimit = false) {
+    this.stop();
+
+    const realChars = this.characters.filter(
+      (c) => !c.id.includes("eunsu_clone") && c.id !== "dummy",
+    );
+
+    // 결과 계산은 렌더링·루프와 분리된 순수 모듈에서 수행한다.
+    const { mvp: mvpChar } = finalizeMatchResults(realChars, this.eliminationOrder);
+
+    // 전투력 분석 리포트 출력 (순위, MVP, 가한 대미지, 킬수 등)
+    this.log(`\n🏆🏆🏆 [전투 종료 결산 리포트] 🏆🏆🏆`);
+    if (mvpChar) {
+      this.log(
+        `🎖️ MATCH MVP: ${mvpChar.name} (MVP 점수: ${Math.round(mvpChar.mvpScore)})`,
+      );
+    }
+    if (this.winnerCharacter) {
+      this.log(`👑 최종 우승자: ${this.winnerCharacter.name}`);
+    } else {
+      this.log("🤝 무승부");
+    }
+    this.log(`-----------------------------------------`);
+    this.log(`📊 캐릭터별 최종 순위 및 통계 (전투력 분석):`);
+    const stats = realChars
+      .map((c) => ({
+        순위: `${c.rank}위`,
+        이름: c.name,
+        상태: c.isDead ? "💀 탈락" : "👑 생존",
+        처치수: `${c.kills}킬`,
+        "가한 대미지": formatCombatNumber(c.totalDamageDealt ?? 0),
+        "피격 대미지": formatCombatNumber(c.totalDamageTaken ?? 0),
+        "최대 체력": c.maxHp,
+        "MVP 점수": Math.round(c.mvpScore),
+        "MVP 여부": c.isMvp ? "🎖️ MVP" : "",
+      }))
+      .sort((a, b) => parseInt(a.순위) - parseInt(b.순위));
+    if (!this.headless) console.table(stats);
+    this.log(`=========================================\n`);
+
+    this.onUpdateHUD(this.characters);
+    this.onGameEnd(this.winnerCharacter, this.characters, endedByTimeLimit);
   }
 
   /**
@@ -1640,7 +1613,7 @@ export class GameLounge {
 
     const isPractice = this.characters.some((c) => c.id === "dummy");
 
-    if (this.isPrepared && !this.isGameOver && !isPractice && !this.isObjectiveTeamMode()) {
+    if (this.isPrepared && !this.isGameOver && !isPractice) {
       this.ctx.save();
       this.ctx.fillStyle = this.roundTimer <= 10.0 ? "#ff3366" : "#ffffff";
       this.ctx.shadowBlur = 15;
@@ -1651,8 +1624,8 @@ export class GameLounge {
       this.ctx.textBaseline = "top";
       this.ctx.fillText(
         this.itemSupply
-          ? `소모품 드롭 ${Math.ceil(this.itemSupply.dropTimeLeft)}초`
-          : `${Math.ceil(this.roundTimer)}s`,
+          ? `${Math.ceil(this.roundTimer)}초 · 소모품 드롭 ${Math.ceil(this.itemSupply.dropTimeLeft)}초`
+          : `${Math.ceil(this.roundTimer)}초`,
         this.canvas.width / 2,
         20,
       );

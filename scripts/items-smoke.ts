@@ -122,11 +122,19 @@ assert.equal(timedArena.getDroppedConsumable(), undefined);
 assert.equal(timedFighters[0].battleItems?.consumables.sprint, 1);
 assert.equal(timedFighters[1].battleItems?.consumables.sprint, undefined);
 
-timedArena['update'](72);
+timedArena['update'](65);
 assert.deepEqual(timedFighters.slice(0, 2).map((char) => char.battleItems?.equipment), startingEquipment);
-assert.ok(Math.abs((timedArena['itemSupply']?.dropTimeLeft ?? 0) - 8) < 1e-8);
+assert.ok(Math.abs((timedArena['itemSupply']?.dropTimeLeft ?? 0) - 15) < 1e-8);
 assert.equal(timedArena['isGameOver'], false);
-assert.equal(timedArena['roundTimer'], 90);
+assert.ok(Math.abs(timedArena['roundTimer'] - 5) < 1e-8);
+timedFighters[0].hp = 40;
+timedFighters[1].hp = 80;
+timedArena['update'](5);
+assert.equal(timedArena['roundTimer'], 0);
+assert.equal(timedArena['isRunning'], false);
+assert.equal(timedArena['winnerCharacter'], timedFighters[1]);
+assert.deepEqual(timedFighters.slice(0, 2).map(({ hp, rank }) => ({ hp, rank })), [{ hp: 40, rank: 2 }, { hp: 80, rank: 1 }]);
+assert.equal(timedArena.getDroppedConsumable(), undefined);
 
 timedArena.init([fighter('first', 0), fighter('second', 1)]);
 assert.equal(timedArena['itemSupply'], undefined);
@@ -135,6 +143,21 @@ timedArena['update'](3);
 freeze(timedArena['characters']);
 timedArena['update'](91);
 assert.equal(timedArena['isGameOver'], true);
+assert.equal(timedArena['winnerCharacter'], null, 'Equal highest remaining HP is a draw');
+assert.ok(timedArena['characters'].every(({ hp, maxHp }) => hp === maxHp));
+
+const finalTickArena = makeArena(false);
+const [finalAttacker, finalTarget] = finalTickArena['characters'];
+finalTickArena['update'](3);
+freeze(finalTickArena['characters']);
+finalTickArena['update'](89.5);
+finalAttacker.onUpdate = (char, dt, context) => {
+  assert.equal(dt, 0.5, 'Only time left in the round can be simulated');
+  context.dealDamage(char, finalTarget, 1);
+};
+finalTickArena['update'](1);
+assert.equal(finalTickArena['winnerCharacter'], finalAttacker);
+assert.equal(finalTarget.hp, 99, 'Final tick damage is included in the HP decision');
 
 const red = Object.assign(fighter('red', 0), { teamId: 1 });
 const blue = Object.assign(fighter('blue', 1), { teamId: 2 });
@@ -173,16 +196,63 @@ try {
   Math.random = savedRandom;
 }
 
+const timeoutTeams = [
+  Object.assign(fighter('red1', 0), { teamId: 1, hp: 80, x: 70, y: 70 }),
+  Object.assign(fighter('red2', 0), { teamId: 1, hp: 5, x: 70, y: 530 }),
+  Object.assign(fighter('blue1', 1), { teamId: 2, hp: 45, x: 730, y: 70 }),
+  Object.assign(fighter('blue2', 1), { teamId: 2, hp: 45, x: 730, y: 530 }),
+  Object.assign(fighter('eunsu_clone_2', 0), { teamId: 1, x: 400, y: 530 }),
+];
+for (const mode of ['deathmatch', 'control', 'relic'] as const) {
+  teamArena.init(timeoutTeams, 1, mode, { startingEquipment: false });
+  teamArena['update'](3);
+  freeze(teamArena['characters']);
+  teamArena['controlScores'].red = 50;
+  teamArena['update'](90);
+  assert.equal(teamArena['roundTimer'], 0, mode);
+  assert.equal(teamArena['isRunning'], false, mode);
+  assert.equal(teamArena['winnerCharacter']?.teamId, 2, `${mode} uses total living player HP (85 vs 90)`);
+}
+
+teamArena.init(timeoutTeams.map((char) => char.id === 'red2' ? { ...char, hp: 10 } : char), 1, 'deathmatch');
+teamArena['update'](3);
+freeze(teamArena['characters']);
+teamArena['update'](90);
+assert.equal(teamArena['winnerCharacter'], null, 'Equal team HP totals are a draw');
+
+teamArena.init([red, blue], 1, 'control');
+teamArena['update'](3);
+const [capturing, distant] = teamArena['characters'];
+Object.assign(capturing, teamArena['controlPoint']);
+Object.assign(distant, { x: 730, y: 530 });
+freeze(teamArena['characters']);
+teamArena['controlScores'].red = 99;
+teamArena['update'](0.2);
+assert.equal(teamArena['winnerCharacter']?.teamId, 1, 'An objective win can end the match early');
+assert.ok(teamArena['roundTimer'] > 0);
+
 const practiceArena = new GameLounge(size, () => {}, () => {}, () => {});
 practiceArena.init([fighter('first', 0), fighter('dummy', 1)]);
 assert.equal(practiceArena['characters'][0].battleItems?.equipment.length, 3);
 assert.equal(practiceArena['characters'][1].battleItems, undefined);
+practiceArena['update'](3);
+freeze(practiceArena['characters']);
+practiceArena['update'](91);
+assert.equal(practiceArena['isGameOver'], false);
 
 const predictionArena = new GameLounge(size, () => {}, () => {}, () => {});
-const duel = predictionArena.recordDuel([fighter('first', 0), fighter('second', 1)]);
+const duel = predictionArena.recordDuel([
+  Object.assign(fighter('first', 0), { hp: 75, attackPower: 0 }),
+  Object.assign(fighter('second', 1), { hp: 65, attackPower: 0 }),
+]);
 const firstFrame = restoreDuelReferences(JSON.parse(duel.frames[0]) as DuelFrame);
 assert.equal(firstFrame.roundTimer, 90);
 assert.equal(predictionArena['itemSupply'], undefined);
+assert.equal(duel.winnerId, 'first');
+const lastFrame = restoreDuelReferences(JSON.parse(duel.frames.at(-1)!) as DuelFrame);
+assert.equal(lastFrame.roundTimer, 0);
+assert.equal(lastFrame.isGameOver, true);
+assert.deepEqual(lastFrame.characters.map(({ hp }) => hp), [75, 65]);
 for (const [index, { battleItems }] of firstFrame.characters.entries()) {
   const equipment = battleItems?.equipment ?? [];
   assert.equal(equipment.length, 3);

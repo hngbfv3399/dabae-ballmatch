@@ -1143,7 +1143,7 @@ function updateCountdown(seconds: number) {
 }
 
 // Game End & Show Winner
-function showWinner(winner: CharacterState | null, allChars: CharacterState[]) {
+function showWinner(winner: CharacterState | null, allChars: CharacterState[], endedByTimeLimit: boolean) {
   gameStatusText.textContent = "게임 종료";
   const winnerTitle = winnerModal.querySelector(".winner-title") as HTMLElement | null;
 
@@ -1208,7 +1208,7 @@ function showWinner(winner: CharacterState | null, allChars: CharacterState[]) {
       `;
     }
   } else if (winnerTitle) {
-    winnerTitle.textContent = "VICTORY!";
+    winnerTitle.textContent = winner ? "VICTORY!" : "무승부";
   }
 
   // Build MVP card HTML
@@ -1233,6 +1233,7 @@ function showWinner(winner: CharacterState | null, allChars: CharacterState[]) {
 
   let html = `
     ${modeWinnerBanner}
+    ${endedByTimeLimit ? '<div class="win-desc">90초 종료 · 남은 체력 판정</div>' : ""}
     <!-- MVP Spotlight Section -->
     <div class="mvp-spotlight-card" style="width: 100%; border: 1px solid ${mvp.color}40; box-shadow: 0 0 15px ${mvp.color}20;">
       <div class="mvp-badge" style="background: ${mvp.color}; color: #000; box-shadow: 0 0 10px ${mvp.color}80;">🎖️ MATCH MVP</div>
@@ -1268,7 +1269,9 @@ function showWinner(winner: CharacterState | null, allChars: CharacterState[]) {
         ${sorted
           .map((char, index) => {
             const rank = char.rank || index + 1;
-            const isWinner = rank === 1;
+            const isWinner = currentMode === "team"
+              ? winner !== null && char.teamId === winner.teamId
+              : char.id === winner?.id;
             const rankBadgeClass =
               rank === 1
                 ? "rank-gold"
