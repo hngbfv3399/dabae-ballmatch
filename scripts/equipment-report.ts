@@ -71,12 +71,12 @@ const rounds = Number(values.rounds ?? "8");
 assert.ok(Number.isInteger(rounds) && rounds > 0 && rounds % 2 === 0, "Use a positive even number of rounds per opponent");
 
 const riskLoadoutIds = [
-  ["comeback-ember", "arc-amplifier", "close-ring"],
-  ["barrier-crest", "breathing-loop", "anchor-boots"],
-  ["ricochet-engine", "arc-amplifier", "close-ring"],
-  ["pressure-seal", "duel-hilt", "impact-pad"],
-  ["reactor-heart", "impact-pad", "breathing-loop"],
-  ["emergency-core", "shrouding-coat", "charge-coil"],
+  ["comeback-ember", "arc-amplifier", "close-ring", "barrier-crest", "anchor-boots", "breathing-loop"],
+  ["barrier-crest", "breathing-loop", "anchor-boots", "iron-knuckle", "reactor-heart", "twin-bracer"],
+  ["ricochet-engine", "arc-amplifier", "close-ring", "comeback-ember", "impact-pad", "breathing-loop"],
+  ["pressure-seal", "duel-hilt", "impact-pad", "reactor-heart", "anchor-boots", "breathing-loop"],
+  ["reactor-heart", "impact-pad", "breathing-loop", "comeback-ember", "anchor-boots", "close-ring"],
+  ["emergency-core", "shrouding-coat", "charge-coil", "pressure-seal", "duel-hilt", "anchor-boots"],
 ];
 const entriesById = new Map(EQUIPMENT_ITEMS.map((item) => [item.id, item]));
 const riskLoadouts = riskLoadoutIds.map((ids) => ids.map((id) => entriesById.get(id)!));

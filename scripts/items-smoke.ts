@@ -8,7 +8,7 @@ import { suConfig } from '../src/characters/su/normal';
 import { yunjiConfig } from '../src/characters/yunji/normal';
 import { createSeededRandom } from '../src/balance/simulator';
 import {
-  advanceBattleItems, drawStartingEquipment, getBasicAttackStats, getEquipmentAllocationOdds, getDefense, getItemAttackInterval, isLegalLoadout,
+  advanceBattleItems, drawStartingEquipment, EQUIPMENT_SLOT_COUNT, HEROIC_SLOT_COUNT, getBasicAttackStats, getEquipmentAllocationOdds, getDefense, getItemAttackInterval, isLegalLoadout,
   itemKnockbackMultiplier, itemMovementMultiplier, onEquipmentContact, onEquipmentWall, setEquipment, supportsEquipment,
 } from '../src/maingame/battleItems';
 import {
@@ -69,16 +69,22 @@ for (const character of availableCharacters) {
   const runtime = createCharacterState(character, 0, 2, size.width, size.height);
   assert.equal(runtime.damageSources, undefined);
   assert.deepEqual(getEquipmentAllocationOdds(runtime), odds);
-  close([...odds.values()].reduce((sum, probability) => sum + probability, 0), 3);
-  for (const entry of EQUIPMENT_ITEMS.filter(({ grade }) => grade === 'heroic')) close(odds.get(entry.id) ?? 0, 1 / 6);
+  close([...odds.values()].reduce((sum, probability) => sum + probability, 0), EQUIPMENT_SLOT_COUNT);
+  const heroicOdds = EQUIPMENT_ITEMS.filter(({ grade }) => grade === 'heroic').map(({ id }) => odds.get(id) ?? 0);
+  assert.ok(heroicOdds.every((probability) => probability > 0));
+  close(heroicOdds.reduce((sum, probability) => sum + probability, 0), HEROIC_SLOT_COUNT);
   for (const id of [...fit.featured, ...fit.limited]) assert.ok(supportsEquipment(character, item(id)), `${character.id}: ${id}`);
   const random = createSeededRandom(81);
   const secondRandom = createSeededRandom(81);
   const eligibleDraws = new Set<string>();
+  const heroicPositions = new Set<number>();
   for (let draw = 0; draw < 300; draw++) {
     const gear = drawStartingEquipment(character, random);
     assert.deepEqual(gear, drawStartingEquipment(character, secondRandom));
-    assert.equal(gear[0].grade, 'heroic');
+    assert.equal(gear.length, 6);
+    assert.equal(new Set(gear.map(({ id }) => id)).size, 6);
+    assert.equal(gear.filter(({ grade }) => grade === 'heroic').length, 2);
+    gear.forEach(({ grade }, index) => { if (grade === 'heroic') heroicPositions.add(index); });
     assert.ok(isLegalLoadout(gear));
     assert.ok(gear.every((entry) => supportsEquipment(character, entry)));
     for (const entry of gear) {
@@ -86,13 +92,18 @@ for (const character of availableCharacters) {
       eligibleDraws.add(entry.id);
     }
   }
+  assert.equal(heroicPositions.size, EQUIPMENT_SLOT_COUNT, character.id);
   assert.equal(eligibleDraws.size, EQUIPMENT_ITEMS.filter((entry) => supportsEquipment(character, entry)).length, character.id);
 }
 assert.equal(seen.size, EQUIPMENT_ITEMS.length);
-assert.ok(!isLegalLoadout(['barrier-crest', 'emergency-lining', 'arc-amplifier'].map(item)), 'Mitigation family is exclusive');
-assert.ok(!isLegalLoadout(['ricochet-engine', 'wall-generator', 'field-dressing'].map(item)), 'Wall family is exclusive');
-assert.ok(!isLegalLoadout(['comeback-ember', 'iron-knuckle', 'field-dressing'].map(item)), 'Categories cannot repeat');
-assert.ok(!isLegalLoadout(['pressure-seal', 'impact-pad', 'field-dressing'].map(item)), 'Minimum budget is enforced');
+const fullLoadout = ['comeback-ember', 'barrier-crest', 'anchor-boots', 'arc-amplifier', 'breathing-loop', 'close-ring'];
+assert.ok(isLegalLoadout(fullLoadout.map(item)));
+assert.ok(!isLegalLoadout([...fullLoadout.slice(0, -2), 'emergency-lining', 'close-ring'].map(item)), 'Mitigation family is exclusive');
+assert.ok(!isLegalLoadout(['ricochet-engine', 'comeback-ember', 'wall-generator', 'ballistic-plate', 'breathing-loop', 'close-ring'].map(item)), 'Wall family is exclusive');
+assert.ok(!isLegalLoadout([...fullLoadout.slice(0, -1), 'duel-hilt'].map(item)), 'Categories cannot repeat');
+assert.ok(!isLegalLoadout(['comeback-ember', 'impact-pad', ...fullLoadout.slice(2)].map(item)), 'Exactly two heroic slots are required');
+assert.ok(!isLegalLoadout(['comeback-ember', 'barrier-crest', 'ricochet-engine', ...fullLoadout.slice(3)].map(item)), 'A third heroic item is invalid');
+assert.ok(!isLegalLoadout(['comeback-ember', 'ricochet-engine', 'impact-pad', 'charge-coil', 'field-dressing', 'close-ring'].map(item)), 'Minimum budget is enforced');
 assert.throws(() => equip(fighter('duplicate', 0), 'field-dressing', 'field-dressing'), /distinct/);
 assert.equal(supportsEquipment(suConfig, item('iron-knuckle')), false);
 assert.equal(supportsEquipment(suConfig, item('duel-hilt')), false);
@@ -211,7 +222,7 @@ assert.ok(teamArena['roundTimer'] > 0);
 
 const practiceArena = new GameLounge(size, () => {}, () => {}, () => {});
 practiceArena.init([fighter('first', 0), fighter('dummy', 1)]);
-assert.equal(practiceArena['characters'][0].battleItems?.equipment.length, 3);
+assert.equal(practiceArena['characters'][0].battleItems?.equipment.length, EQUIPMENT_SLOT_COUNT);
 assert.equal(practiceArena['characters'][1].battleItems, undefined);
 practiceArena['update'](3);
 freeze(practiceArena['characters']);

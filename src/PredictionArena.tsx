@@ -125,7 +125,7 @@ export function PredictionArena({ roundId, startsAt }: { roundId: Id<"prediction
             {startingFighters.filter(({ battleItems }) => battleItems?.equipment.length).map(({ id, name, battleItems }) => (
               <div key={id}>
                 <strong>{name}</strong>
-                <dl className="hud-item-details" aria-label={`${name} 시작 장비`}>
+                <dl className="hud-item-details battle-equipment-grid" aria-label={`${name} 시작 장비`}>
                   {battleItems?.equipment.map((item) => (
                     <div className="hud-item-detail" data-item-grade={item.grade} key={item.name}>
                       <dt>{ITEM_GRADES[item.grade].label} · {item.name}</dt>

@@ -1138,7 +1138,7 @@ function updateHUD(characters: CharacterState[]) {
       ${statusBadges || battleStats || itemDetails ? `<div class="hud-effects">
         ${statusBadges ? `<div class="hud-status-list">${statusBadges}</div>` : ""}
         ${battleStats ? `<div class="hud-equipment-stats"><strong>장비 적용</strong> 공격력 ${formatCombatNumber(battleStats.attackPower)} · 방어력 ${formatCombatNumber(getDefense(char))} · 평타 치명타율 ${formatCombatNumber(battleStats.criticalChance * 100)}%</div>` : ""}
-        ${itemDetails ? `<dl class="hud-item-details" aria-label="시작 장비">${itemDetails}</dl>` : ""}
+        ${itemDetails ? `<dl class="hud-item-details battle-equipment-grid" aria-label="시작 장비">${itemDetails}</dl>` : ""}
       </div>` : ""}
       ${isSkillReady && !char.isDead ? '<div class="skill-indicator">READY</div>' : ""}
       ${char.skillActive && !char.isDead ? '<div class="skill-indicator" style="color: #ff3366;">ACTIVE</div>' : ""}

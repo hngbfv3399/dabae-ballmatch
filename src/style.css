@@ -764,6 +764,19 @@ body {
 .hud-item-detail[data-item-grade="heroic"] { --item-color: #ffd479; }
 .hud-item-detail dt { color: var(--item-color); font-weight: 700; }
 .hud-item-detail dd { margin: 0; color: #e2e5f2; }
+.battle-equipment-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.battle-equipment-grid > .hud-item-detail {
+  min-width: 0;
+  padding: 0.35rem 0.4rem;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--item-color) 9%, transparent);
+}
+
+.battle-equipment-grid .equipment-tag { display: block; }
+
 .equipment-tag { color: #b7bdd6; font-size: 0.67rem; font-weight: 500; }
 .equipment-live-state { display: block; color: #9aead0; font-size: 0.68rem; }
 .battle-equipment-results { width: 100%; text-align: left; }

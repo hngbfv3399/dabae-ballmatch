@@ -3,10 +3,11 @@ import { MATCHUP_DAMAGE_LABELS, type DamageKind, type MatchupDamageKind } from '
 import { EQUIPMENT_ITEMS, type EquipmentEffect, type EquipmentItem, type EquipmentModifier } from './equipmentCatalog';
 
 export const DEFAULT_CRITICAL_MULTIPLIER = 1.5;
-export const EQUIPMENT_SLOT_COUNT = 3;
-export const LOADOUT_MIN_BUDGET = 9;
-export const LOADOUT_MAX_BUDGET = 11;
-export const EQUIPMENT_RULES_VERSION = 2;
+export const EQUIPMENT_SLOT_COUNT = 6;
+export const HEROIC_SLOT_COUNT = 2;
+export const LOADOUT_MIN_BUDGET = 18;
+export const LOADOUT_MAX_BUDGET = 22;
+export const EQUIPMENT_RULES_VERSION = 3;
 
 const LIMITS = {
   movementMin: 0.88, movementMax: 1.18, cooldownReduction: 0.15, passiveCharge: 0.15,
@@ -43,7 +44,7 @@ function newEquipmentState(): EquipmentState {
 
 export function setEquipment(fighter: CharacterState, equipment: readonly EquipmentItem[]) {
   if (equipment.length > EQUIPMENT_SLOT_COUNT || new Set(equipment.map(({ id }) => id)).size !== equipment.length) {
-    throw new Error('Equipment requires up to three distinct items');
+    throw new Error(`Equipment requires up to ${EQUIPMENT_SLOT_COUNT} distinct items`);
   }
   if (equipment.length === 0) {
     delete fighter.battleItems;
@@ -74,7 +75,7 @@ export function loadoutPowerBudget(items: readonly EquipmentItem[]) {
 }
 
 export function isLegalLoadout(items: readonly EquipmentItem[]) {
-  if (items.length !== EQUIPMENT_SLOT_COUNT || items.filter(({ grade }) => grade === 'heroic').length !== 1) return false;
+  if (items.length !== EQUIPMENT_SLOT_COUNT || items.filter(({ grade }) => grade === 'heroic').length !== HEROIC_SLOT_COUNT) return false;
   const families = items.flatMap(({ family }) => family ? [family] : []);
   const budget = loadoutPowerBudget(items);
   return new Set(items.map(({ category }) => category)).size === EQUIPMENT_SLOT_COUNT
@@ -83,51 +84,83 @@ export function isLegalLoadout(items: readonly EquipmentItem[]) {
 }
 
 type Weighted<T> = { value: T; weight: number };
-type LoadoutPool = Weighted<Weighted<readonly EquipmentItem[]>[]>;
-const loadoutPools = new Map<string, LoadoutPool[]>();
+type WeightedPool<T> = { choices: Weighted<T>[]; totalWeight: number };
+type LoadoutPool = WeightedPool<WeightedPool<readonly EquipmentItem[]>>;
+const loadoutPools = new Map<string, LoadoutPool>();
 
-function weightedChoice<T>(choices: readonly Weighted<T>[], random: () => number): T {
-  let ticket = random() * choices.reduce((sum, choice) => sum + choice.weight, 0);
-  for (const choice of choices) {
+function makeWeightedPool<T>(choices: Weighted<T>[]): WeightedPool<T> {
+  return { choices, totalWeight: choices.reduce((sum, choice) => sum + choice.weight, 0) };
+}
+
+function weightedChoice<T>(pool: WeightedPool<T>, random: () => number): T {
+  let ticket = random() * pool.totalWeight;
+  for (const choice of pool.choices) {
     ticket -= choice.weight;
     if (ticket < 0) return choice.value;
   }
-  return choices[choices.length - 1].value;
+  return pool.choices[pool.choices.length - 1].value;
+}
+
+function equipmentCombinations(items: readonly EquipmentItem[], count: number): EquipmentItem[][] {
+  if (count === 0) return [[]];
+  const combinations: EquipmentItem[][] = [];
+  for (let index = 0; index <= items.length - count; index++) {
+    for (const remaining of equipmentCombinations(items.slice(index + 1), count - 1)) {
+      combinations.push([items[index], ...remaining]);
+    }
+  }
+  return combinations;
+}
+
+function equipmentWeight(items: readonly EquipmentItem[]) {
+  return items.reduce((weight, item) => weight * item.weight, 1);
 }
 
 function getLoadoutPool(character: CharacterConfig, constrained: boolean) {
   const eligible = EQUIPMENT_ITEMS.filter((item) => supportsEquipment(character, item));
   const key = `${constrained}:${eligible.map(({ id }) => id).join(',')}`;
-  let pool = loadoutPools.get(key);
-  if (!pool) {
-    const regular = eligible.filter(({ grade }) => grade !== 'heroic');
-    pool = eligible.filter(({ grade }) => grade === 'heroic').flatMap((heroic) => {
-      const pairs = regular.flatMap((first, index) => regular.slice(index + 1).flatMap((second) => {
-        const trio = [heroic, first, second];
-        return !constrained || isLegalLoadout(trio) ? [{ value: trio, weight: first.weight * second.weight }] : [];
-      }));
-      return pairs.length ? [{ value: pairs, weight: heroic.weight }] : [];
-    });
-    if (!pool.length) throw new Error('No compatible equipment loadouts');
-    loadoutPools.set(key, pool);
+  const cached = loadoutPools.get(key);
+  if (cached) return cached;
+
+  const ordinarySets = equipmentCombinations(
+    eligible.filter(({ grade }) => grade !== 'heroic'),
+    EQUIPMENT_SLOT_COUNT - HEROIC_SLOT_COUNT,
+  );
+  const heroicSets = equipmentCombinations(eligible.filter(({ grade }) => grade === 'heroic'), HEROIC_SLOT_COUNT);
+  const groups: Weighted<WeightedPool<readonly EquipmentItem[]>>[] = [];
+  for (const heroes of heroicSets) {
+    const choices: Weighted<readonly EquipmentItem[]>[] = [];
+    for (const ordinary of ordinarySets) {
+      const loadout = [...heroes, ...ordinary];
+      if (!constrained || isLegalLoadout(loadout)) choices.push({ value: loadout, weight: equipmentWeight(ordinary) });
+    }
+    if (choices.length) groups.push({ value: makeWeightedPool(choices), weight: equipmentWeight(heroes) });
   }
+  if (!groups.length) throw new Error('No compatible equipment loadouts');
+
+  const pool = makeWeightedPool(groups);
+  loadoutPools.set(key, pool);
   return pool;
 }
 
 export function drawStartingEquipment(character: CharacterConfig, random = Math.random, constrained = true) {
-  return weightedChoice(weightedChoice(getLoadoutPool(character, constrained), random), random);
+  const pool = getLoadoutPool(character, constrained);
+  const items = [...weightedChoice(weightedChoice(pool, random), random)];
+  for (let index = items.length - 1; index > 0; index--) {
+    const partner = Math.floor(random() * (index + 1));
+    [items[index], items[partner]] = [items[partner], items[index]];
+  }
+  return items;
 }
 
 export function getEquipmentAllocationOdds(character: CharacterConfig, constrained = true) {
-  const pools = getLoadoutPool(character, constrained);
-  const totalHeroWeight = pools.reduce((total, entry) => total + entry.weight, 0);
+  const pool = getLoadoutPool(character, constrained);
   const odds = new Map<string, number>();
-  for (const { value: pairs, weight } of pools) {
-    const heroOdds = weight / totalHeroWeight;
-    const totalPairWeight = pairs.reduce((total, entry) => total + entry.weight, 0);
-    for (const pair of pairs) {
-      const probability = heroOdds * pair.weight / totalPairWeight;
-      for (const { id } of pair.value) odds.set(id, (odds.get(id) ?? 0) + probability);
+  for (const { value: loadouts, weight } of pool.choices) {
+    const heroOdds = weight / pool.totalWeight;
+    for (const { value: items, weight: loadoutWeight } of loadouts.choices) {
+      const probability = heroOdds * loadoutWeight / loadouts.totalWeight;
+      for (const { id } of items) odds.set(id, (odds.get(id) ?? 0) + probability);
     }
   }
   return odds;
