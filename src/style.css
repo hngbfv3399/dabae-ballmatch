@@ -2044,6 +2044,7 @@ body {
 .launch-dock { padding: 1.1rem; border: 1px solid rgba(0,242,254,0.32); background: linear-gradient(145deg, rgba(0,242,254,0.1), rgba(127,0,255,0.1)); }
 .launch-dock strong { display: block; margin-top: 0.25rem; font-family: 'Orbit', sans-serif; font-size: 1.05rem; }
 .launch-dock p { min-height: 2.4rem; margin: 0.55rem 0 0.85rem; color: #c0c5dd; font-size: 0.78rem; line-height: 1.4; }
+.launch-dock small { display: block; margin-bottom: 0.65rem; color: #c0c5dd; font-size: 0.75rem; line-height: 1.4; }
 .optional-modes { margin-top: 0.7rem; border-top: 1px solid rgba(255,255,255,0.1); border-bottom: 1px solid rgba(255,255,255,0.1); border-radius: 0; background: transparent; }
 
 @media (max-width: 900px) {

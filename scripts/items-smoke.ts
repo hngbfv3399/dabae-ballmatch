@@ -13,6 +13,7 @@ import {
   takeConsumableDrop,
   type BattleInventory,
 } from '../src/maingame/battleItems.ts';
+import { restoreDuelReferences, type DuelFrame } from '../src/maingame/duelPlayback.ts';
 import { GameLounge } from '../src/maingame/gameLounge.ts';
 
 const size = { width: 800, height: 600 };
@@ -25,9 +26,9 @@ function fighter(id: string, index: number) {
   return createCharacterState({ ...config, id }, index, 2, size.width, size.height);
 }
 
-function makeArena(battleItems: boolean, characters = [fighter('first', 0), fighter('second', 1)]) {
+function makeArena(consumableDrops: boolean, characters = [fighter('first', 0), fighter('second', 1)]) {
   const arena = new GameLounge(size, () => {}, () => {}, () => {});
-  arena.init(characters, 1, 'deathmatch', { battleItems });
+  arena.init(characters, 1, 'deathmatch', { startingEquipment: consumableDrops, consumableDrops });
   return arena;
 }
 
@@ -128,11 +129,11 @@ assert.equal(timedArena['isGameOver'], false);
 assert.equal(timedArena['roundTimer'], 90);
 
 timedArena.init([fighter('first', 0), fighter('second', 1)]);
+assert.equal(timedArena['itemSupply'], undefined);
+assert.ok(timedArena['characters'].every((char) => char.battleItems?.equipment.length === 3));
 timedArena['update'](3);
 freeze(timedArena['characters']);
 timedArena['update'](91);
-assert.equal(timedArena['itemSupply'], undefined);
-assert.ok(timedArena['characters'].every((char) => !char.battleItems));
 assert.equal(timedArena['isGameOver'], true);
 
 const red = Object.assign(fighter('red', 0), { teamId: 1 });
@@ -140,23 +141,53 @@ const blue = Object.assign(fighter('blue', 1), { teamId: 2 });
 const teamArena = new GameLounge(size, () => {}, () => {}, () => {});
 try {
   Math.random = () => 0;
-  teamArena.init([red, blue], 1, 'deathmatch', { battleItems: true });
+  teamArena.init([red, blue]);
   const [redFighter, blueFighter] = teamArena['characters'];
   assert.equal(redFighter.battleItems?.equipment.length, 3);
   assert.equal(blueFighter.battleItems?.equipment.length, 3);
   assert.equal(itemMovementMultiplier(redFighter), 1.08);
   teamArena['getBehaviorContext']().dealDamage(redFighter, blueFighter, 10, { kind: 'melee' });
-  assert.equal(blueFighter.hp, 89.4, 'Starting gear applies immediately in team deathmatch');
+  assert.equal(blueFighter.hp, 89.4, 'Starting gear applies immediately in manually selected team deathmatch');
   takeConsumableDrop(redFighter, { consumable: 'pulse', x: 0, y: 0 });
   assert.equal(red.battleItems, undefined, 'Starting gear does not mutate pre-match fighters');
 
   Math.random = () => 0.99;
-  teamArena.init([red, blue], 1, 'deathmatch', { battleItems: true });
+  teamArena.init([red, blue]);
   const [newRedFighter] = teamArena['characters'];
   assert.equal(newRedFighter.battleItems?.equipment[0].name, '돌격 군화');
   assert.deepEqual(newRedFighter.battleItems?.consumables, {});
+
+  for (const mode of ['control', 'relic'] as const) {
+    teamArena.init([red, blue], 1, mode);
+    const [respawning, opponent] = teamArena['characters'];
+    const equipment = respawning.battleItems?.equipment;
+    assert.equal(equipment?.length, 3);
+    assert.equal(opponent.battleItems?.equipment.length, 3);
+    assert.equal(teamArena['itemSupply'], undefined);
+    Object.assign(respawning, { isDead: true, hp: 0, respawnTimeLeft: 0 });
+    teamArena['respawnObjectivePlayers'](0);
+    assert.equal(respawning.hp, respawning.maxHp);
+    assert.equal(respawning.battleItems?.equipment, equipment);
+  }
 } finally {
   Math.random = savedRandom;
+}
+
+const practiceArena = new GameLounge(size, () => {}, () => {}, () => {});
+practiceArena.init([fighter('first', 0), fighter('dummy', 1)]);
+assert.equal(practiceArena['characters'][0].battleItems?.equipment.length, 3);
+assert.equal(practiceArena['characters'][1].battleItems, undefined);
+
+const predictionArena = new GameLounge(size, () => {}, () => {}, () => {});
+const duel = predictionArena.recordDuel([fighter('first', 0), fighter('second', 1)]);
+const firstFrame = restoreDuelReferences(JSON.parse(duel.frames[0]) as DuelFrame);
+assert.equal(firstFrame.roundTimer, 90);
+assert.equal(predictionArena['itemSupply'], undefined);
+for (const [index, { battleItems }] of firstFrame.characters.entries()) {
+  const equipment = battleItems?.equipment ?? [];
+  assert.equal(equipment.length, 3);
+  assert.equal(equipment.filter(({ grade }) => grade === 'heroic').length, 1);
+  assert.deepEqual(equipment, duel.characters[index].battleItems?.equipment);
 }
 
 const arena = makeArena(false);

@@ -14,10 +14,11 @@ const configs = new Map(availableCharacters.map((character) => [character.id, ch
 const kinds = Object.keys(MATCHUP_DAMAGE_LABELS) as MatchupDamageKind[];
 const matchupGuide = readFileSync('docs/MATCHUPS.md', 'utf8');
 
-function makeDuel(source: CharacterConfig, opponent: CharacterConfig) {
+function makeDuel(source: CharacterConfig, opponent: CharacterConfig, startingEquipment = false) {
   const arena = new GameLounge(arenaSize, () => {}, () => {}, () => {});
-  arena.init([source, opponent].map((config, index) =>
-    createCharacterState(config, index, 2, arenaSize.width, arenaSize.height)));
+  const fighters = [source, opponent].map((config, index) =>
+    createCharacterState(config, index, 2, arenaSize.width, arenaSize.height));
+  arena.init(fighters, 1, 'deathmatch', { startingEquipment });
   const [attacker, target] = arena['characters'];
   return { arena, attacker, target, dispatch: arena['getBehaviorContext']() };
 }
@@ -303,7 +304,7 @@ try {
   console.log = () => {};
   for (const [index, first] of availableCharacters.entries()) {
     for (const second of availableCharacters.slice(index + 1)) {
-      const { arena, attacker, target } = makeDuel(first, second);
+      const { arena, attacker, target } = makeDuel(first, second, true);
       let tick = 0;
       Date.now = () => 1700000000000 + Math.floor(tick * 1000 / 60);
       while (arena['isRunning'] && tick < 6000) {

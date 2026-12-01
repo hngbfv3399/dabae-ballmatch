@@ -814,7 +814,7 @@ function updateStartButtonState() {
 }
 
 // Start Simulator
-function startGame(battleItems = false) {
+function startGame(consumableDrops = false) {
   if (selectedIds.size < 2) return;
 
   isPracticeMode = false; // 표준 대전 모드로 보정
@@ -888,7 +888,7 @@ function startGame(battleItems = false) {
     initialStates,
     speedMultiplier,
     currentMode === "team" ? teamGameType : "deathmatch",
-    { battleItems },
+    { consumableDrops },
   );
 }
 
@@ -1362,7 +1362,7 @@ function startRandomGame() {
 
   initLobby(true);
   updateStartButtonState();
-  startGame(isRandomItemBattle());
+  startGame(randomMatchHasConsumableDrops());
 }
 
 // Listeners
@@ -1866,12 +1866,12 @@ function updateStatsModeControls(mode: GameMode) {
   updateRandomMatchButtonLabel();
 }
 
-function isRandomItemBattle() {
+function randomMatchHasConsumableDrops() {
   return currentMode === "solo" || teamGameType === "deathmatch";
 }
 
 function updateRandomMatchButtonLabel() {
-  document.getElementById("random-item-rules")?.classList.toggle("hidden", !isRandomItemBattle());
+  document.getElementById("random-item-rules")?.classList.toggle("hidden", !randomMatchHasConsumableDrops());
   if (currentMode === "solo") {
     const count = /^[2-6]$/.test(selectedStatsMode) ? selectedStatsMode : "2";
     randomStartBtn.textContent = `🎲 ${count}인 랜덤전 시작`;

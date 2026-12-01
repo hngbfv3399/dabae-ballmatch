@@ -496,7 +496,7 @@ export class GameLounge {
     selectedCharacters: CharacterState[],
     simulationSpeed: number = 1.0,
     teamGameType: TeamGameType = "deathmatch",
-    options: { battleItems?: boolean } = {},
+    options: { startingEquipment?: boolean; consumableDrops?: boolean } = {},
   ) {
     this.arenaEffects?.replaceChildren();
     this.characters = JSON.parse(JSON.stringify(selectedCharacters)); // 딥카피로 초기 상태 보존
@@ -511,7 +511,7 @@ export class GameLounge {
     this.gameOverTimer = 0;
     this.winnerCharacter = null;
     this.roundTimer = 90.0;
-    this.itemSupply = options.battleItems ? { dropTimeLeft: CONSUMABLE_DROP_INTERVAL } : undefined;
+    this.itemSupply = options.consumableDrops ? { dropTimeLeft: CONSUMABLE_DROP_INTERVAL } : undefined;
     this.eliminationOrder = [];
     this.eliminationCount = 0;
     this.teamGameType = teamGameType;
@@ -528,7 +528,7 @@ export class GameLounge {
     // 원본 selectedCharacters 리스트에서 함수들을 다시 찾아와 연결 복원
     this.characters.forEach((char) => {
       delete char.battleItems;
-      if (options.battleItems && canReceiveBattleItem(char)) equipStartingItems(char);
+      if (options.startingEquipment !== false && canReceiveBattleItem(char)) equipStartingItems(char);
       char.kills = 0;
       char.rank = 0;
       char.isMvp = false;

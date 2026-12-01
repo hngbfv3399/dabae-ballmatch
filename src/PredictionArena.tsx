@@ -4,6 +4,7 @@ import { gunzipSync, strFromU8 } from "fflate/browser";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { availableCharacters } from "./characterManager";
+import { ITEM_GRADES } from "./maingame/battleItems";
 import { DUEL_FRAME_RATE, restoreDuelReferences } from "./maingame/duelPlayback";
 import type { DuelFrame } from "./maingame/duelPlayback";
 import { GameLounge } from "./maingame/gameLounge";
@@ -15,6 +16,7 @@ export function PredictionArena({ roundId, startsAt }: { roundId: Id<"prediction
   const url = useQuery(api.predictions.getPlayback, { roundId });
   const canvas = useRef<HTMLCanvasElement>(null);
   const [countdown, setCountdown] = useState<number>();
+  const [equippedFighters, setEquippedFighters] = useState<DuelFrame["characters"]>([]);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
@@ -32,6 +34,7 @@ export function PredictionArena({ roundId, startsAt }: { roundId: Id<"prediction
       if (controller.signal.aborted) return;
       const frames: DuelFrame[] = JSON.parse(strFromU8(gunzipSync(data)));
       if (!frames.length) throw new Error("The match has no frames");
+      setEquippedFighters(frames[0].characters.filter(({ battleItems }) => battleItems?.equipment.length));
       arena = new GameLounge(surface, () => {}, () => {}, () => {});
       let lastFrame = -1;
       let lastCountdown: number | undefined;
@@ -76,23 +79,45 @@ export function PredictionArena({ roundId, startsAt }: { roundId: Id<"prediction
   }, [url, startsAt, attempt]);
 
   return (
-    <div className="prediction-arena game-lounge-wrapper">
-      <div className="arena-surface">
-        <canvas ref={canvas} width={defaultArena.width} height={defaultArena.height} aria-label="1대1 경기 화면" />
-        <div className="arena-effects" aria-hidden="true" />
-      </div>
-      {countdown !== undefined && countdown > 0 && <div className="prediction-countdown" aria-hidden="true">{countdown}</div>}
-      {!error && url !== null && countdown === undefined && <p className="prediction-arena-message" role="status">전투 화면을 불러오는 중…</p>}
-      {(error || url === null) && (
-        <div className="prediction-arena-message">
-          <p role="status">전투 화면을 불러오지 못했어요.</p>
-          {error && <button type="button" className="prediction-secondary" onClick={() => {
-            setError(false);
-            setCountdown(undefined);
-            setAttempt((count) => count + 1);
-          }}>다시 불러오기</button>}
+    <>
+      <div className="prediction-arena game-lounge-wrapper">
+        <div className="arena-surface">
+          <canvas ref={canvas} width={defaultArena.width} height={defaultArena.height} aria-label="1대1 경기 화면" />
+          <div className="arena-effects" aria-hidden="true" />
         </div>
+        {countdown !== undefined && countdown > 0 && <div className="prediction-countdown" aria-hidden="true">{countdown}</div>}
+        {!error && url !== null && countdown === undefined && <p className="prediction-arena-message" role="status">전투 화면을 불러오는 중…</p>}
+        {(error || url === null) && (
+          <div className="prediction-arena-message">
+            <p role="status">전투 화면을 불러오지 못했어요.</p>
+            {error && <button type="button" className="prediction-secondary" onClick={() => {
+              setError(false);
+              setCountdown(undefined);
+              setAttempt((count) => count + 1);
+            }}>다시 불러오기</button>}
+          </div>
+        )}
+      </div>
+      {!error && url && equippedFighters.length > 0 && (
+        <details className="prediction-equipment">
+          <summary>시작 장비 보기</summary>
+          <div className="prediction-equipment-fighters">
+            {equippedFighters.map(({ id, name, battleItems }) => (
+              <div key={id}>
+                <strong>{name}</strong>
+                <dl className="hud-item-details" aria-label={`${name} 시작 장비`}>
+                  {battleItems?.equipment.map((item) => (
+                    <div className="hud-item-detail" data-item-grade={item.grade} key={item.name}>
+                      <dt>{ITEM_GRADES[item.grade].label} · {item.name}</dt>
+                      <dd>{item.description}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            ))}
+          </div>
+        </details>
       )}
-    </div>
+    </>
   );
 }
