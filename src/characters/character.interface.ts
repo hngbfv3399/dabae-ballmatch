@@ -102,6 +102,7 @@ export interface CharacterConfig {
   replaceBasicAttack?: (char: CharacterState, opponent: CharacterState, ctx: CharacterBehaviorContext) => void;
   onBasicAttack?: (char: CharacterState, opponent: CharacterState, ctx: CharacterBehaviorContext, didDamage: boolean) => void;
   getMovementMultiplier?: (source: CharacterState, target: CharacterState) => number;
+  isPhysicsAnchored?: (char: CharacterState) => boolean;
   onRenderExtra?: (char: CharacterState, canvasCtx: CanvasRenderingContext2D, currentRadius: number, frame: BattleVisualFrame) => void;
   onRenderBackground?: (char: CharacterState, canvasCtx: CanvasRenderingContext2D, canvasWidth: number, canvasHeight: number, frame: BattleVisualFrame) => void;
 

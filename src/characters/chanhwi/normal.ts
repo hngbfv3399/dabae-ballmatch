@@ -47,11 +47,6 @@ function release(char: Chanhwi, origin: Point, ctx: CharacterBehaviorContext) {
   ctx.createExplosion(origin.x, origin.y, '#dbc4ff', 32);
 }
 
-function holdPosition(char: Chanhwi) {
-  if (!char.shinra) return;
-  Object.assign(char, char.shinra.origin);
-  char.vx = char.vy = 0;
-}
 // #endregion
 
 export const chanhwiConfig: PlayableCharacterConfig = {
@@ -80,18 +75,18 @@ export const chanhwiConfig: PlayableCharacterConfig = {
   onSkillTrigger(char: Chanhwi) {
     char.shinra = { origin: point(char), released: false };
     char.skillDurationLeft = C.cast + C.release;
-    holdPosition(char);
+    char.vx = char.vy = 0;
   },
   // #endregion
 
   // #region UPDATE
+  isPhysicsAnchored(char: Chanhwi) { return !!char.shinra; },
   canBasicAttack(char: Chanhwi) { return !char.shinra; },
   onUpdate(char: Chanhwi, dt, ctx) {
     const now = clock(ctx);
     if (char.shinraVoiceUntil !== undefined && now >= char.shinraVoiceUntil) char.shinraVoiceUntil = undefined;
     const cast = char.shinra;
     if (!cast) return;
-    holdPosition(char);
     char.skillDurationLeft -= dt;
     if (!cast.released && char.skillDurationLeft <= C.release + 1e-9) {
       cast.released = true;
@@ -103,7 +98,6 @@ export const chanhwiConfig: PlayableCharacterConfig = {
     char.skillActive = false;
     if (!char.isStunned && !char.restrainedBy) setHeading(char, (ctx.random?.() ?? 0) * Math.PI * 2, CRUISE_SPEED * char.speed);
   },
-  onAfterPhysics: holdPosition,
   // #endregion
 
   // #region DAMAGE
