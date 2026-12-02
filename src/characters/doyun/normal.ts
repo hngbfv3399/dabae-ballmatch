@@ -1,7 +1,8 @@
 import type { CharacterState, PlayableCharacterConfig } from '../character.interface';
 
 import { getBasicAttackStats } from '../../maingame/battleItems';
-import { absorb, clock, CRUISE_SPEED, direction, findEnemy, isInterrupted, isOrdinary, line, meter, point, ring, setHeading, skillHit, status, type Point } from '../combatActions';
+import { absorb, clock, CRUISE_SPEED, direction, findEnemy, isInterrupted, isOrdinary, line, meter, point, setHeading, skillHit, status, type Point } from '../combatActions';
+import { arc, arcs, aura, chevron, path, polar, visualPhase } from '../combatVisuals';
 
 // #region TYPES
 type Doyun = CharacterState & {
@@ -136,11 +137,25 @@ export const doyunConfig: PlayableCharacterConfig = {
   // #endregion
 
   // #region RENDER
-
-  onRenderExtra(char: Doyun, canvas) {
-    meter(canvas, char, char.momentum ?? 0, C.cap, '관성');
-    if (char.phase === 'aim' && char.aimAt) line(canvas, char, char.aimAt, char.color, 3, true);
-    if ((char.shield ?? 0) > 0) ring(canvas, char, char.radius + 4, '#fde68a', true);
+  onRenderExtra(char: Doyun, canvas, radius, frame) {
+    const charge = (char.momentum ?? 0) / C.cap;
+    if (charge > 0) {
+      arc(canvas, char, radius + 6, -Math.PI / 2, charge * Math.PI * 2, '#ffb766', 3);
+      meter(canvas, char, char.momentum ?? 0, C.cap, '관성');
+    }
+    if (char.phase === 'aim' && char.aimAt) {
+      line(canvas, char, char.aimAt, '#ffb766', 2.5, true);
+      const heading = direction(char, char.aimAt);
+      for (let i = 1; i <= 3; i++) chevron(canvas, polar(char, heading, radius + i * 15), heading, 9, '#fff0b8');
+    } else if (char.phase === 'dash') {
+      const heading = char.heading ?? 0;
+      aura(canvas, char, radius * 1.55, '#fb5b1e', 0.55);
+      for (const offset of [-0.25, 0, 0.25]) {
+        path(canvas, [polar(char, heading + Math.PI + offset, radius * 2.6), polar(char, heading + Math.PI + offset, radius * 0.65)],
+          '#ff974e', 4, 0.55);
+      }
+    }
+    if ((char.shield ?? 0) > 0) arcs(canvas, char, radius + 11, '#ffe0a3', 5, visualPhase(frame, 1.6), 0.8, 3);
   },
   getStatusEffects(char: Doyun) {
     return char.phase ? [status(char, { aim: '조준', dash: '돌진', recover: '재정비' }[char.phase], char.skillDurationLeft)] : [];

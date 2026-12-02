@@ -2,6 +2,7 @@ import type { CharacterState, PlayableCharacterConfig } from '../character.inter
 import { isEnemy } from '../targeting';
 
 import { aim, clock, CRUISE_SPEED, degrees, direction, distance, findEnemy, isInterrupted, line, setHeading, skillHit, status } from '../combatActions';
+import { aura, beam, chevron, disc, path, polar, visualPhase } from '../combatVisuals';
 
 // #region TYPES
 type Seunghwan = CharacterState & {
@@ -172,13 +173,26 @@ export const seunghwanConfig: PlayableCharacterConfig = {
   // #endregion
 
   // #region RENDER
-
-  onRenderExtra(char: Seunghwan, canvas) {
-    if (char.captive) line(canvas, char, char.captive, char.color, 5, char.phase === 'grab');
-    if (char.phase === 'charge') {
-      const heading = char.heading ?? 0;
-      line(canvas, char, { x: char.x + Math.cos(heading) * C.range, y: char.y + Math.sin(heading) * C.range }, char.color, 3, true);
+  onRenderExtra(char: Seunghwan, canvas, radius, frame) {
+    const heading = char.heading ?? Math.atan2(char.vy, char.vx);
+    if (!char.phase && char.skillGauge >= C.stepGauge) {
+      for (const offset of [-0.45, 0.45]) chevron(canvas, polar(char, heading + offset, radius + 9), heading, 7, '#ffbc7f', 2);
     }
+    if (char.phase === 'charge') {
+      line(canvas, char, polar(char, heading, C.range), '#ffb278', 2.5, true);
+      for (let i = 1; i <= 3; i++) chevron(canvas, polar(char, heading, radius + i * 14), heading, 10, '#ffe0b6');
+    }
+    const captive = char.captive;
+    if (!captive) return;
+    const cage = captive.radius + 12;
+    const corners = Array.from({ length: 7 }, (_, i) => polar(captive, -Math.PI / 2 + i * Math.PI / 3, cage));
+    const color = char.phase === 'grab' ? '#ffcd8c' : '#fff0d4';
+    aura(canvas, captive, cage * 1.4, '#ff8c5f', 0.45);
+    path(canvas, corners, color, 3.5, char.phase === 'grab' ? 0.55 : 0.9);
+    for (const i of [0, 2, 4]) path(canvas, [corners[i], corners[6 - i]], '#ffb580', 1.4, 0.65);
+    beam(canvas, char, captive, '#ffa86c', 3, visualPhase(frame, 5), 3);
+    for (let i = 0; i < (char.hitCount ?? 0); i++) disc(canvas,
+      { x: captive.x + (i - 1) * 8, y: captive.y - cage - 7 }, 3.2, color);
   },
   getStatusEffects(char: Seunghwan) {
     const labels = { charge: '접근', grab: '포획', combo: '난타', throw: '던지기', recover: '재정비' };

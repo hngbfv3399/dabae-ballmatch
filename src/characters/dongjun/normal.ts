@@ -1,6 +1,7 @@
 import type { CharacterBehaviorContext, CharacterState, PlayableCharacterConfig } from '../character.interface';
 
-import { absorb, aim, clock, CRUISE_SPEED, degrees, direction, findEnemy, isInterrupted, isOrdinary, meter, ring, setHeading, skillHit, status } from '../combatActions';
+import { absorb, aim, clock, CRUISE_SPEED, degrees, direction, findEnemy, isInterrupted, isOrdinary, meter, setHeading, skillHit, status } from '../combatActions';
+import { arc, aura, beam, chevron, diamond, polar, visualPhase } from '../combatVisuals';
 
 // #region TYPES
 type Dongjun = CharacterState & {
@@ -165,10 +166,19 @@ export const dongjunConfig: PlayableCharacterConfig = {
   // #endregion
 
   // #region RENDER
-
-  onRenderExtra(char: Dongjun, canvas) {
-    meter(canvas, char, char.merit ?? 0, C.thresholds[C.thresholds.length - 1], C.ranks[char.grade ?? 0]);
-    if ((char.shield ?? 0) > 0) ring(canvas, char, char.radius + 5, char.color, true);
+  onRenderExtra(char: Dongjun, canvas, radius, frame) {
+    const rank = char.grade ?? 0;
+    meter(canvas, char, char.merit ?? 0, C.thresholds[C.thresholds.length - 1], C.ranks[rank]);
+    const insignia = { x: char.x, y: char.y - radius - 11 };
+    diamond(canvas, insignia, 12, '#a2c981', Math.PI / 4, 2.1);
+    for (let i = 0; i < rank; i++) chevron(canvas, { x: insignia.x, y: insignia.y - 7 + 4 * i }, -Math.PI / 2, 5, '#edf7bb', 1.7);
+    if (!char.skillActive) return;
+    aura(canvas, char, radius * 1.45, '#a7ca62', 0.33);
+    if (char.dashAngle !== undefined) {
+      beam(canvas, char, polar(char, char.dashAngle, Math.max(radius, C.dashRange - (char.dashTravel ?? 0))), '#ddef8f', 2.5, visualPhase(frame, 8));
+    } else {
+      arc(canvas, char, radius + 8, -Math.PI / 2, Math.PI * 2, (char.shield ?? 0) > 0 ? '#eaffe0' : '#f6cf75', 3);
+    }
   },
   getStatusEffects(char: Dongjun) { return [status(char, C.ranks[char.grade ?? 0], C.shieldTime)]; },
   // #endregion

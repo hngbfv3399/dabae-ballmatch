@@ -3,6 +3,7 @@ import { isEnemy } from '../targeting';
 import { predictBounce } from '../kinetics';
 
 import { CRUISE_SPEED, degrees, direction, distance, findEnemy, insideArena, isInterrupted, isOrdinary, line, meter, percent, point, ring, setHeading, skillHit, type Point } from '../combatActions';
+import { arc, arcs, aura, chevron, path, polar, visualPhase } from '../combatVisuals';
 
 // #region TYPES
 type Flight = { destination: Point; origin: Point; initialAngle: number; track?: string;
@@ -130,13 +131,28 @@ export const gaeunConfig: PlayableCharacterConfig = {
   // #endregion
 
   // #region RENDER
-
-  onRenderBackground(char: Gaeun, canvas) {
-    if (char.flight) ring(canvas, char.flight.destination, C.impactRadius, char.color, true);
+  onRenderBackground(char: Gaeun, canvas, _width, _height, frame) {
+    if (!char.flight) return;
+    const center = char.flight.destination;
+    ring(canvas, center, C.impactRadius, '#d6c7ff', true);
+    aura(canvas, center, C.impactRadius, '#b9b0ff', 0.30);
+    const progress = 1 - char.flight.remaining / C.airtime;
+    arc(canvas, center, C.impactRadius, -Math.PI / 2, Math.PI * 2 * progress, '#f0e6ff', 2.6);
+    arcs(canvas, center, C.impactRadius * 0.58, '#d4c7ff', 3, visualPhase(frame, 1), 0.6, 2);
   },
-  onRenderExtra(char: Gaeun, canvas) {
+  onRenderExtra(char: Gaeun, canvas, radius, frame) {
+    const charge = (char.airflow ?? 0) / C.cap;
     meter(canvas, char, char.airflow ?? 0, C.cap, '활공');
-    if (char.flight) line(canvas, char, char.flight.destination, char.color, 2, true);
+    if (charge > 0) arcs(canvas, char, radius + 7, '#d5e5ff', 3, visualPhase(frame, 0.6), charge * 0.72, 2.4, 0.7);
+    if (!char.flight) return;
+    const high = { x: char.x, y: char.y - (char.airborneHeight ?? 0) };
+    const heading = direction(char, char.flight.destination);
+    const tail = polar(high, heading + Math.PI, radius * 2.15);
+    const left = polar(high, heading + Math.PI / 2, radius);
+    const right = polar(high, heading - Math.PI / 2, radius);
+    path(canvas, [left, tail, right], '#d8eefe', 3, 0.78);
+    line(canvas, char, char.flight.destination, '#e0d7ff', 1.5, true);
+    chevron(canvas, char.flight.destination, heading, 10, '#f4efff');
   },
   // #endregion
 };

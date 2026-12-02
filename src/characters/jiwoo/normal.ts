@@ -1,7 +1,8 @@
 import type { CharacterBehaviorContext, CharacterState, PlayableCharacterConfig } from '../character.interface';
 
 import { predictBounce } from '../kinetics';
-import { absorb, degrees, distance, findEnemy, advanceShot, clock, direction, isOrdinary, line, meter, percent, renderShot, ring, shoot, skillHit, type Shot } from '../combatActions';
+import { absorb, degrees, distance, findEnemy, advanceShot, clock, direction, isOrdinary, line, meter, percent, renderShot, shoot, skillHit, type Shot } from '../combatActions';
+import { arcs, aura, diamond, path, polar, visualPhase } from '../combatVisuals';
 
 // #region TYPES
 type Shard = { amount: number; expires: number; angle: number };
@@ -113,16 +114,29 @@ export const jiwooConfig: PlayableCharacterConfig = {
   // #endregion
 
   // #region RENDER
-
-  onRenderExtra(char: Jiwoo, canvas) {
-    meter(canvas, char, stored(char), C.cap, '파편');
-    if (char.phase === 'guard') {
-      ring(canvas, char, char.radius + 6, char.color, true);
-      const heading = char.shards?.at(-1)?.angle;
-      if (heading !== undefined) line(canvas, char,
-        { x: char.x + Math.cos(heading) * C.range, y: char.y + Math.sin(heading) * C.range }, char.color, 2, true);
+  onRenderExtra(char: Jiwoo, canvas, radius, frame) {
+    const charge = stored(char);
+    meter(canvas, char, charge, C.cap, '파편');
+    if (charge > 0 || char.phase === 'guard') {
+      const count = char.phase === 'guard' ? 6 : Math.ceil(charge / C.cap * 5);
+      for (let i = 0; i < count; i++) {
+        const angle = visualPhase(frame, 0.8) + i * Math.PI / 3;
+        const shard = polar(char, angle, radius + 9);
+        diamond(canvas, shard, char.phase === 'guard' ? 9 : 4, '#dccdff', angle, 2.1);
+      }
     }
-    if (char.echo) renderShot(canvas, char.echo, char.color);
+    if (char.phase === 'guard') {
+      aura(canvas, char, radius * 1.45, '#bda5ff', 0.4);
+      arcs(canvas, char, radius + 9, '#dcd0ff', 6, visualPhase(frame, 0.8), 0.7, 1.4);
+      const heading = char.shards?.at(-1)?.angle;
+      if (heading !== undefined) line(canvas, char, polar(char, heading, C.range), char.color, 2, true);
+    }
+    if (char.echo) {
+      const heading = Math.atan2(char.echo.vy, char.echo.vx);
+      path(canvas, [polar(char.echo, heading + Math.PI, 50), char.echo], '#c5aaff', 8, 0.35);
+      diamond(canvas, char.echo, char.echo.radius + 4, '#f0e6ff', heading, 3);
+      renderShot(canvas, char.echo, '#d4baff');
+    }
   },
   // #endregion
 };

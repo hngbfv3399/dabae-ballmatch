@@ -1,33 +1,56 @@
-import type { CharacterState, PlayableCharacterConfig } from '../character.interface';
+import type { CharacterBehaviorContext, CharacterState, PlayableCharacterConfig } from '../character.interface';
+import { clock, CRUISE_SPEED, distance, percent, point, setHeading, status, type Point } from '../combatActions';
 import { isEnemy } from '../targeting';
-
-import { clock, direction, distance, findEnemy, isOrdinary, meter, percent, point, ring, skillHit, type Point } from '../combatActions';
+import { arc, arcs, aura, diamond, disc, polar, unitProgress, visualPhase } from '../combatVisuals';
 
 // #region TYPES
 type Chanhwi = CharacterState & {
-  pressure?: number; hurtAt?: number; spent?: number; releasedAt?: Point; phase?: 'warn' | 'exposed';
+  shinra?: { origin: Point; released: boolean };
+  shinraVoiceUntil?: number;
+  phase?: 'warn' | 'exposed';
+  spent?: number;
 };
 // #endregion
 
 // #region CONSTANTS
 const SKILL_CONSTANTS = {
-  stats: { maxHp: 155, attackPower: 14, defense: 1, criticalChance: 0, baseAttackRange: 46, radius: 40, speed: 1.12 },
-  chargeSeconds: 7.5,
-  physics: { mass: 1.50, rebound: 0.85, recovery: 0.60, maxSpeedRatio: 2.60 },
-  damageTakenPercent: { melee: 96, projectile: 103, precision: 106, impact: 94, area: 100, disruption: 100, attrition: 100 },
-  cap: 100, impactMin: 8, impactMax: 15, pressurePerSpeed: 1,
-  hurtGain: 0.4, hurtInterval: 0.25, minimum: 27, warning: 0.55, warningSpeed: 0.5,
-  minRadius: 112, maxRadius: 155, coreRatio: 0.6, baseDamage: 17, pressureDamage: 0.17,
-  waveDisplay: 0.26, edgeDamage: 0.6, knockback: 5, exposed: 1.5, vulnerability: 0.1,
+  stats: { maxHp: 70, attackPower: 25, defense: 0, criticalChance: 0, baseAttackRange: 45, radius: 35, speed: 1.6 },
+  physics: { mass: 1.5, rebound: 0.85, recovery: 0.6, maxSpeedRatio: 2.6 },
+  damageTakenPercent: { melee: 100, projectile: 100, precision: 100, impact: 100, area: 100, disruption: 100, attrition: 100 },
+  chargeSeconds: 6, cast: 15, release: 0.4, remainingDamage: 0.03,
+  dialogue: [
+    '타미오 칸지로',
+    '이타미오 칸가에로',
+    '이타미오 우케토레',
+    '이타미오 시레',
+    '이타미오 시라누 모노니 혼또노 헤이와와 와카란',
+    '코코요리 세카이니 이타미오',
+  ],
+  releaseLine: '신라텐세',
+  releaseCaptionSeconds: 1.25,
+  legacyField: { minRadius: 112, maxRadius: 155, minPressure: 27, maxPressure: 100 },
+  nearRange: 200, midRange: 400, nearHp: 0.03, midHp: 0.18, farHp: 0.38, stun: 1.8,
 } as const;
 const C = SKILL_CONSTANTS;
 // #endregion
 
 // #region HELPERS
-function gain(char: Chanhwi, amount: number) { char.pressure = Math.min(C.cap, (char.pressure ?? 0) + amount); }
-function radius(char: Chanhwi) {
-  const progress = Math.max(0, (char.spent ?? 0) - C.minimum) / (C.cap - C.minimum);
-  return C.minRadius + progress * (C.maxRadius - C.minRadius);
+function release(char: Chanhwi, origin: Point, ctx: CharacterBehaviorContext) {
+  for (const target of ctx.characters) {
+    if (!isEnemy(char, target)) continue;
+    const range = distance(origin, target);
+    const hpRatio = range <= C.nearRange ? C.nearHp : range <= C.midRange ? C.midHp : C.farHp;
+    const amount = Math.max(1, target.hp - Math.round(target.maxHp * hpRatio));
+    ctx.dealHpDamage(char, target, amount, { kind: 'fixedHp', fromSkill: true, knockback: false, text: '신라천정' });
+    if (!target.isDead) ctx.applyStun(char, target, C.stun);
+  }
+  ctx.createExplosion(origin.x, origin.y, '#dbc4ff', 32);
+}
+
+function holdPosition(char: Chanhwi) {
+  if (!char.shinra) return;
+  Object.assign(char, char.shinra.origin);
+  char.vx = char.vy = 0;
 }
 // #endregion
 
@@ -36,95 +59,143 @@ export const chanhwiConfig: PlayableCharacterConfig = {
   id: 'chanhwi',
   name: '찬휘',
   color: '#8a2be2',
-  role: 'Guardian',
-  ...SKILL_CONSTANTS.stats,
-  physics: SKILL_CONSTANTS.physics,
-  skillChargeRate: 100 / SKILL_CONSTANTS.chargeSeconds,
-  damageSources: [{ label: '신라천정 — 압력 방출', kind: 'area' }],
-  damageTakenPercent: SKILL_CONSTANTS.damageTakenPercent,
-  skillName: '신라천정 — 압력 방출',
-  detailedDescription: '접근 충격과 HP 피해를 척력 방출의 압력으로 바꾼다.',
-  passiveDescription: `적 충돌로 압력 ${C.impactMin}~${C.impactMax}, 일반 HP 피해의 ${percent(C.hurtGain)}%만큼 추가한다. 최대 ${C.cap}.`,
-  skillDescription: `압력 ${C.minimum}부터 ${C.warning}초간 예고한다. 반경 ${C.minRadius}~${C.maxRadius}px 충격파 중심 피해 ${C.baseDamage} + 압력 × ${C.pressureDamage}, 외곽 ${percent(C.edgeDamage)}%. 방출 후 ${C.exposed}초 받는 일반 피해 +${percent(C.vulnerability)}%.`,
+  role: 'Nuker',
+  ...C.stats,
+  physics: C.physics,
+  skillChargeRate: 100 / C.chargeSeconds,
+  damageSources: [{ label: '신라천정', kind: 'fixedHp' }],
+  damageTakenPercent: C.damageTakenPercent,
+  skillName: '신라천정',
+  detailedDescription: '시전한 위치에서 척력을 모아 전장 전체에 거리별 충격파를 방출한다.',
+  passiveDescription: `척력 장벽 · 시전과 방출 중 피해를 ${percent(1 - C.remainingDamage)}% 줄인다. 1 이상 피해는 최소 1 받는다.`,
+  skillDescription: `현재 위치에서 ${C.cast}초 시전하고 전장 전체의 적을 타격한다. 시전 지점에서 ${C.nearRange}px 이내·${C.midRange}px 이내·그 밖의 적은 최대 HP의 ${percent(C.nearHp)}%·${percent(C.midHp)}%·${percent(C.farHp)}%까지 줄어들며, 이미 낮으면 피해 1을 받는다. 생존한 적은 ${C.stun}초 기절한다.`,
   profile: {
-    archetype: '반격', secondary: '중량', trigger: 'gauge-in-range',
-    movement: '접근 충격과 HP 피해를 척력 방출의 압력으로 바꾼다.', strength: '근거리 돌진과 충돌을 자주 만드는 상대', weakness: '충격파 바깥에서 거리를 두는 저격과 투척',
+    archetype: '폭발', secondary: '중량', trigger: 'gauge',
+    movement: '발동한 위치에서 멈춰 척력 장벽을 펼치고 전장 전체에 방출',
+    strength: '가까운 적이 많을수록 큰 체력 압박', weakness: '낮은 기본 체력과 15초의 시전 시간',
   },
   // #endregion
 
   // #region SKILL_TRIGGER
-  canStartSkill(char: Chanhwi, ctx) { return (char.pressure ?? 0) >= C.minimum && !!findEnemy(char, ctx, C.maxRadius); },
   onSkillTrigger(char: Chanhwi) {
-    char.spent = char.pressure;
-    char.pressure = 0;
-    char.phase = 'warn';
-    char.skillDurationLeft = C.warning;
+    char.shinra = { origin: point(char), released: false };
+    char.skillDurationLeft = C.cast + C.release;
+    holdPosition(char);
   },
   // #endregion
 
   // #region UPDATE
+  canBasicAttack(char: Chanhwi) { return !char.shinra; },
   onUpdate(char: Chanhwi, dt, ctx) {
-    if (!char.phase) return;
+    const now = clock(ctx);
+    if (char.shinraVoiceUntil !== undefined && now >= char.shinraVoiceUntil) char.shinraVoiceUntil = undefined;
+    const cast = char.shinra;
+    if (!cast) return;
+    holdPosition(char);
     char.skillDurationLeft -= dt;
-    if (char.skillDurationLeft > 0) return;
-    if (char.phase === 'exposed') { char.phase = undefined; char.skillActive = false; return; }
-    const range = radius(char);
-    const damage = C.baseDamage + (char.spent ?? 0) * C.pressureDamage;
-    for (const target of ctx.characters) {
-      if (!isEnemy(char, target)) continue;
-      const separation = distance(char, target);
-      if (separation > range) continue;
-      if (skillHit(ctx, char, target, damage * (separation <= range * C.coreRatio ? 1 : C.edgeDamage), 'area') > 0) {
-        const angle = direction(char, target);
-        target.vx += Math.cos(angle) * C.knockback;
-        target.vy += Math.sin(angle) * C.knockback;
-      }
+    if (!cast.released && char.skillDurationLeft <= C.release + 1e-9) {
+      cast.released = true;
+      char.shinraVoiceUntil = now + C.releaseCaptionSeconds;
+      release(char, cast.origin, ctx);
     }
-    char.releasedAt = point(char);
-    char.phase = 'exposed';
-    char.skillDurationLeft = C.exposed;
-    ctx.createExplosion(char.x, char.y, char.color, 24);
+    if (char.skillDurationLeft > 1e-9) return;
+    char.shinra = undefined;
+    char.skillActive = false;
+    if (!char.isStunned && !char.restrainedBy) setHeading(char, (ctx.random?.() ?? 0) * Math.PI * 2, CRUISE_SPEED * char.speed);
   },
-  getMovementMultiplier(source: Chanhwi, target) {
-    return source === target && source.phase === 'warn' ? C.warningSpeed : 1;
-  },
-  // #endregion
-
-  // #region COLLISION
-  onBodyImpact(char: Chanhwi, _target, impact) {
-    gain(char, Math.min(C.impactMax, C.impactMin + impact.closingSpeed * C.pressurePerSpeed));
-  },
+  onAfterPhysics: holdPosition,
   // #endregion
 
   // #region DAMAGE
-  onHealthDamage(char: Chanhwi, ctx, attacker, damage, event) {
-    if (attacker === char || !isOrdinary(event.kind) || clock(ctx) < (char.hurtAt ?? 0)) return;
-    gain(char, damage * C.hurtGain);
-    char.hurtAt = clock(ctx) + C.hurtInterval;
-  },
-  onTakeDamage(char: Chanhwi, source, damage, _ctx, event) {
-    return { finalDamage: damage * (source !== char && char.phase === 'exposed' && isOrdinary(event.kind) ? 1 + C.vulnerability : 1), blocked: false };
+  onTakeDamage(char: Chanhwi, attacker, damage) {
+    if (char.shinra && attacker !== char) {
+      const reduced = Math.round(damage * C.remainingDamage);
+      return { finalDamage: damage >= 1 ? Math.max(1, reduced) : reduced, blocked: false };
+    }
+    return { finalDamage: damage, blocked: false };
   },
   // #endregion
 
   // #region DEATH
-  onDeath(char: Chanhwi) { char.phase = char.releasedAt = undefined; char.pressure = char.hurtAt = 0; },
+  onDeath(char: Chanhwi) { char.shinra = undefined; },
   // #endregion
 
   // #region RENDER
-
-  onRenderExtra(char: Chanhwi, canvas) {
-    meter(canvas, char, char.pressure ?? 0, C.cap, '압력');
-    if (char.phase === 'warn') ring(canvas, char, radius(char), char.color, true);
-    if (char.phase === 'exposed' && char.releasedAt) {
-      const elapsed = C.exposed - char.skillDurationLeft;
-      if (elapsed < C.waveDisplay) {
-        canvas.save();
-        canvas.globalAlpha *= 1 - elapsed / C.waveDisplay;
-        ring(canvas, char.releasedAt, radius(char), char.color);
-        canvas.restore();
+  onRenderBackground(char: Chanhwi, canvas, width, height, frame) {
+    const cast = char.shinra;
+    if (!cast) {
+      // Earlier replay frames carry the pressure-cast state.
+      if (char.phase === 'warn') {
+        const old = C.legacyField;
+        const fraction = unitProgress(((char.spent ?? 0) - old.minPressure) / (old.maxPressure - old.minPressure));
+        arc(canvas, char, old.minRadius + (old.maxRadius - old.minRadius) * fraction, 0, Math.PI * 2, '#c997ff', 2, 0.62);
       }
+      return;
     }
+    const origin = cast.origin;
+    const progress = unitProgress(cast.released ? 1 - char.skillDurationLeft / C.release : 1 - (char.skillDurationLeft - C.release) / C.cast);
+    if (!cast.released) {
+      canvas.save();
+      canvas.fillStyle = '#180c2a';
+      canvas.globalAlpha *= 0.30 + progress * 0.18;
+      canvas.fillRect(0, 0, width, height);
+      canvas.restore();
+      aura(canvas, origin, C.midRange, '#8c4ee6', 0.30 + progress * 0.16);
+      arc(canvas, origin, C.nearRange, 0, 2 * Math.PI, '#d6aaff', 1.8, 0.6);
+      arc(canvas, origin, C.midRange, 0, 2 * Math.PI, '#b37deb', 1.6, 0.5);
+      arcs(canvas, origin, 78 + progress * 20, '#bd83ff', 5, visualPhase(frame, 1.2), 0.65, 2.5, 0.82);
+    } else {
+      const far = Math.hypot(Math.max(origin.x, width - origin.x), Math.max(origin.y, height - origin.y));
+      const radius = frame.reducedMotion ? C.midRange : Math.max(4, far * Math.sqrt(progress));
+      aura(canvas, origin, Math.min(radius, C.nearRange), '#cc9aff', 0.42 * (1 - progress));
+      arc(canvas, origin, radius, 0, 2 * Math.PI, '#e7c7ff', 7, 0.85 * (1 - progress));
+      arc(canvas, origin, Math.max(1, radius - 17), 0, 2 * Math.PI, '#c578ff', 3, 0.68 * (1 - progress));
+    }
+  },
+  onRenderExtra(char: Chanhwi, canvas, radius, frame) {
+    const cast = char.shinra;
+    if (!cast) return;
+    aura(canvas, cast.origin, radius * 1.9, '#b971ff', 0.54);
+    const phase = visualPhase(frame, 1.7);
+    arcs(canvas, char, radius + 11, '#ead4ff', 6, phase, 0.64, 3.2);
+    for (let i = 0; i < 6; i++) {
+      const angle = phase + i * Math.PI / 3;
+      diamond(canvas, polar(char, angle, radius + 16), 4.4, '#e9c8ff', angle);
+    }
+    disc(canvas, { x: char.x, y: char.y - radius - 9 }, 3.3, '#f6dfff');
+  },
+  onRenderOverlay(char: Chanhwi, canvas, width, height, frame) {
+    const cast = char.shinra;
+    const releasing = cast?.released || (char.shinraVoiceUntil ?? 0) > frame.time;
+    if (!cast && !releasing) return;
+    const elapsed = C.cast + C.release - char.skillDurationLeft;
+    const index = Math.min(C.dialogue.length - 1, Math.max(0, Math.floor(elapsed / C.cast * C.dialogue.length)));
+    const caption = releasing ? C.releaseLine : C.dialogue[index];
+    const y = height * 0.145;
+    const fontSize = Math.min(releasing ? 30 : 20, width * 0.053);
+    canvas.save();
+    canvas.font = `750 ${fontSize}px "Noto Sans KR", system-ui, sans-serif`;
+    canvas.textAlign = 'center';
+    canvas.textBaseline = 'middle';
+    const maxTextWidth = width * 0.86;
+    const textWidth = Math.min(canvas.measureText(caption).width, maxTextWidth);
+    const panelWidth = textWidth + 28;
+    const panelHeight = fontSize + 14;
+    canvas.fillStyle = releasing ? '#28113ef0' : '#120c25e0';
+    canvas.strokeStyle = releasing ? '#e0b9ff' : '#9562ce';
+    canvas.lineWidth = releasing ? 2 : 1.25;
+    canvas.beginPath();
+    canvas.roundRect((width - panelWidth) / 2, y - panelHeight / 2, panelWidth, panelHeight, 9);
+    canvas.fill();
+    canvas.stroke();
+    canvas.fillStyle = releasing ? '#fae8ff' : '#f1e2ff';
+    canvas.fillText(caption, width / 2, y, maxTextWidth);
+    canvas.restore();
+  },
+  getStatusEffects(char: Chanhwi) {
+    return char.shinra ? [status(char, char.shinra.released ? '신라천정' : '척력 장벽',
+      char.shinra.released ? char.skillDurationLeft : char.skillDurationLeft - C.release,
+      char.shinra.released ? C.release : C.cast)] : [];
   },
   // #endregion
 };

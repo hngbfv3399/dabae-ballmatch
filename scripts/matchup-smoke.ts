@@ -145,18 +145,29 @@ assert.ok(character('yoji').damageSources.every(({ kind }) => kind !== 'gossip')
 }
 
 {
-  const duel = setup(character('chanhwi'), [dummy, { ...dummy, id: 'ally' }]);
-  duel.actor.teamId = duel.bystander.teamId = 1;
-  duel.enemy.teamId = 2;
-  assert.equal(duel.canCast(), false);
-  for (let i = 0; i < 3; i++) duel.contact();
+  const duel = setup(character('chanhwi'), [dummy, { ...dummy, id: 'middle' }, { ...dummy, id: 'far' }, { ...dummy, id: 'ally' }]);
+  const [caster, near, middle, far, ally] = duel.ctx.characters;
+  Object.assign(caster, { x: 100, y: 160, teamId: 1 });
+  Object.assign(near, { x: 300, y: 160, teamId: 2 });
+  Object.assign(middle, { x: 500, y: 160, teamId: 2 });
+  Object.assign(far, { x: 720, y: 160, teamId: 2 });
+  Object.assign(ally, { x: 190, y: 175, teamId: 1 });
   assert.equal(duel.canCast(), true);
   duel.cast();
-  duel.update(0.6);
-  assert.ok(duel.enemy.hp < 485 && duel.enemy.vx > 0);
-  close(duel.bystander.vx, 0);
-  close(duel.bystander.hp, 500);
-  assert.ok(duel.strike(10) > 9);
+  close(duel.strike(30), 1);
+  caster.x += 10;
+  caster.onAfterPhysics?.(caster, duel.ctx);
+  close(caster.x, 100);
+  assert.equal(caster.canBasicAttack?.(caster), false);
+  duel.update(14.9);
+  assert.ok([near, middle, far, ally].every((target) => target.hp === 500));
+  duel.update(0.12);
+  assert.deepEqual([near, middle, far, ally].map((target) => target.hp), [15, 90, 190, 500]);
+  assert.ok([near, middle, far].every((target) => target.isStunned && target.stunTimeLeft === 1.8));
+  assert.equal(ally.isStunned, false);
+  duel.update(0.45);
+  assert.equal(caster.skillActive, false);
+  close(duel.strike(10), 10);
 }
 
 {
@@ -223,8 +234,10 @@ assert.ok(character('yoji').damageSources.every(({ kind }) => kind !== 'gossip')
 {
   const duel = setup(character('juju'));
   duel.cast();
-  duel.update(3.6);
-  assert.ok(duel.enemy.hp >= 470 && duel.enemy.hp < 480);
+  duel.update(3.48);
+  const hpBeforeCollapse = duel.enemy.hp;
+  duel.update(0.12);
+  close(hpBeforeCollapse - duel.enemy.hp, 12);
   duel.actor.hp = 36;
   const position = duel.actor.x;
   close(duel.strike(12), 6);

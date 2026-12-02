@@ -3,6 +3,8 @@ import type { CharacterBehaviorContext, CharacterState, PlayableCharacterConfig 
 import { getBasicAttackStats, rollBasicAttack } from '../../maingame/battleItems';
 import { advanceShot, degrees, direction, findEnemy, firstShotContact, label, moveShot, renderShot, shoot, skillHit, type Shot } from '../combatActions';
 import { steerVelocity } from '../kinetics';
+import { arcs, aura, disc, path, polar, visualPhase } from '../combatVisuals';
+
 // #region TYPES
 type BankShot = Shot & { bounces: number; targets: string[]; budget: number; rewarded: boolean };
 type Myeongseok = CharacterState & { ball?: BankShot; throws?: Shot[]; bonus?: number };
@@ -127,12 +129,25 @@ export const myeongseokConfig: PlayableCharacterConfig = {
   // #endregion
 
   // #region RENDER
-
-  onRenderExtra(char: Myeongseok, canvas) {
-    for (const shot of char.throws ?? []) renderShot(canvas, shot, '#e9c6fa');
-    if (!char.ball) return;
-    renderShot(canvas, char.ball, char.color);
-    label(canvas, char.ball, String(char.ball.bounces), '#ffffff');
+  onRenderExtra(char: Myeongseok, canvas, radius, frame) {
+    if ((char.bonus ?? 0) > 0) {
+      arcs(canvas, char, radius + 7, '#ffcf8f', 3, visualPhase(frame, 0.8), 0.65, 3);
+      label(canvas, { x: char.x, y: char.y - radius - 10 }, 'STRIKE', '#ffe0a8');
+    }
+    for (const shot of char.throws ?? []) renderShot(canvas, shot, '#d7b5fc');
+    const ball = char.ball;
+    if (!ball) return;
+    const angle = Math.atan2(ball.vy, ball.vx);
+    const colors = ['#bf7bed', '#9a9cfc', '#ffd37c', '#fff1bd'];
+    const color = colors[Math.min(ball.bounces, colors.length - 1)];
+    path(canvas, [polar(ball, angle + Math.PI, 63), ball], color, 11, 0.55);
+    aura(canvas, ball, ball.radius * 2.15, color, 0.6);
+    disc(canvas, ball, ball.radius, '#261a42');
+    arcs(canvas, ball, ball.radius - 1, color, 3, visualPhase(frame, 5), 0.82, 3);
+    for (const p of [[-0.14, -0.32], [0.29, -0.17], [-0.05, 0.25]]) {
+      disc(canvas, { x: ball.x + ball.radius * p[0], y: ball.y + ball.radius * p[1] }, 2.3, '#e4ccff');
+    }
+    label(canvas, { x: ball.x, y: ball.y - ball.radius - 5 }, `반사 ${ball.bounces}`, color);
   },
   // #endregion
 };

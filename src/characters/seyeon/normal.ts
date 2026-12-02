@@ -1,7 +1,8 @@
 import type { CharacterState, PlayableCharacterConfig } from '../character.interface';
 import { isEnemy } from '../targeting';
 
-import { clock, distance, findEnemy, label, markTarget, percent, ring, skillHit, updateMarks, type TimedMark } from '../combatActions';
+import { clock, distance, findEnemy, label, markTarget, percent, skillHit, updateMarks, type TimedMark } from '../combatActions';
+import { arc, aura, disc, polar, visualPhase } from '../combatVisuals';
 
 // #region TYPES
 type Seyeon = CharacterState & {
@@ -93,10 +94,24 @@ export const seyeonConfig: PlayableCharacterConfig = {
   // #endregion
 
   // #region RENDER
-
-  onRenderExtra(char: Seyeon, canvas) {
-    if (char.beatFlash) ring(canvas, char, C.range, char.color, true);
-    for (const mark of Object.values(char.marks ?? {})) label(canvas, mark.point, '♪'.repeat(mark.count), char.color);
+  onRenderExtra(char: Seyeon, canvas, _radius, frame) {
+    if (char.beatFlash) {
+      const odd = (char.beats ?? 0) % 2 === 1;
+      const hue = odd ? '#ff8cd2' : '#ba94ff';
+      const progress = 1 - char.beatFlash / C.flash;
+      aura(canvas, char, C.range, hue, 0.40);
+      arc(canvas, char, C.range, 0, 2 * Math.PI, hue, 2.5, 0.72);
+      const wave = frame.reducedMotion ? C.range * 0.75 : Math.max(1, C.range * progress);
+      arc(canvas, char, wave, 0, 2 * Math.PI, '#ffe5f6', 3.5, 0.57);
+      for (let i = 0; i < 6; i++) {
+        const note = polar(char, visualPhase(frame, 1.4) + i * Math.PI / 3, wave);
+        label(canvas, note, i % 2 ? '♪' : '♫', '#ffe4f2');
+      }
+    }
+    for (const mark of Object.values(char.marks ?? {})) {
+      for (let i = 0; i < mark.count; i++) disc(canvas, { x: mark.point.x + (i - (mark.count - 1) / 2) * 7, y: mark.point.y }, 2.5, '#ffc5ef');
+      label(canvas, { x: mark.point.x, y: mark.point.y - 7 }, mark.count === C.marks ? '♥' : '♪', '#ff9fda');
+    }
   },
   // #endregion
 };

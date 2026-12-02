@@ -2,6 +2,8 @@ import type { CharacterBehaviorContext, CharacterState, PlayableCharacterConfig 
 
 import { absorb, clock, CRUISE_SPEED, isInterrupted, isOrdinary, label, meter, setHeading, status } from '../combatActions';
 import type { MatchupDamageKind } from '../damageMatchups';
+import { arc, arcs, aura, diamond, path, polar, visualPhase } from '../combatVisuals';
+
 // #region TYPES
 type Program = 'Firewall' | 'Optimizer' | 'Debugger' | 'Safe Mode';
 type Jiho = CharacterState & {
@@ -153,10 +155,31 @@ export const jihoConfig: PlayableCharacterConfig = {
   // #endregion
 
   // #region RENDER
-
-  onRenderExtra(char: Jiho, canvas) {
-    meter(canvas, char, char.analysis ?? 0, C.cap, '분석');
-    if (char.phase) label(canvas, { x: char.x, y: char.y - char.radius - 12 }, char.program ?? (char.phase === 'compile' ? '컴파일' : '디버깅'), char.color);
+  onRenderExtra(char: Jiho, canvas, radius, frame) {
+    const amount = (char.analysis ?? 0) / C.cap;
+    if (amount > 0) {
+      const nodes = Math.ceil(amount * 8);
+      for (let i = 0; i < nodes; i++) {
+        const angle = -Math.PI / 2 + i * Math.PI / 4;
+        const a = polar(char, angle, radius + 5);
+        const b = polar(char, angle, radius + 13);
+        path(canvas, [a, b], '#4bfed0', 1.5, 0.65);
+        diamond(canvas, b, 3, '#9affed', Math.PI / 4);
+      }
+      meter(canvas, char, char.analysis ?? 0, C.cap, '분석');
+    }
+    if (!char.phase) return;
+    const color = char.program === 'Firewall' ? '#fdad58' : char.program === 'Debugger' ? '#aebcff' : '#4bfed0';
+    aura(canvas, char, radius * 1.55, color, 0.26);
+    if (char.phase === 'compile') {
+      const progress = 1 - char.skillDurationLeft / C.compile;
+      const y = char.y - radius + 2 * radius * progress;
+      path(canvas, [{ x: char.x - radius, y }, { x: char.x + radius, y }], '#aeffe8', 2.4);
+    } else {
+      arcs(canvas, char, radius + 10, color, 4, visualPhase(frame, 1.1), char.program === 'Firewall' ? 0.88 : 0.5, 3);
+      if (char.program === 'Safe Mode') arc(canvas, char, radius + 5, 0, Math.PI * 2, '#e2fff6', 1, 0.7);
+    }
+    label(canvas, { x: char.x, y: char.y - radius - 16 }, char.program ?? (char.phase === 'compile' ? '컴파일' : '디버깅'), color);
   },
   getStatusEffects(char: Jiho) {
     return char.phase ? [status(char, char.program ?? (char.phase === 'compile' ? '컴파일' : '디버깅'), char.skillDurationLeft)] : [];

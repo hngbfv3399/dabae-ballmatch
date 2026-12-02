@@ -1,7 +1,8 @@
 import type { CharacterState, PlayableCharacterConfig } from '../character.interface';
 import { isEnemy } from '../targeting';
 
-import { aim, degrees, clock, distance, findEnemy, isInterrupted, line, meter, percent, ring, skillHit } from '../combatActions';
+import { direction, aim, degrees, clock, distance, findEnemy, isInterrupted, meter, percent, ring, skillHit } from '../combatActions';
+import { arc, aura, beam, path, polar, unitProgress, visualPhase } from '../combatVisuals';
 
 // #region TYPES
 type Youngchan = CharacterState & { cup?: number; victim?: CharacterState; drinkAt?: number; ticks?: number;
@@ -142,11 +143,26 @@ export const youngchanConfig: PlayableCharacterConfig = {
   // #endregion
 
   // #region RENDER
-
-  onRenderExtra(char: Youngchan, canvas) {
+  onRenderExtra(char: Youngchan, canvas, radius, frame) {
+    const fill = unitProgress((char.cup ?? 0) / C.cupCap);
     meter(canvas, char, char.cup ?? 0, C.cupCap, '종이컵');
-    if (char.phase === 'warning') ring(canvas, char, C.radius, char.color, true);
-    if (char.victim && !char.victim.isDead) line(canvas, char, char.victim, char.color, 4);
+    if (fill > 0 || char.healRemaining) {
+      const cup = { x: char.x + radius * 0.84, y: char.y - radius * 0.85 };
+      path(canvas, [{ x: cup.x - 7, y: cup.y - 7 }, { x: cup.x - 4, y: cup.y + 7 },
+        { x: cup.x + 4, y: cup.y + 7 }, { x: cup.x + 7, y: cup.y - 7 }], '#ffd9bf', 1.8);
+      path(canvas, [{ x: cup.x, y: cup.y + 4 }, { x: cup.x, y: cup.y + 4 - fill * 11 }], '#f48b98', 5);
+      if (char.healRemaining) aura(canvas, char, radius * 1.45, '#f9bcb5', 0.46);
+    }
+    if (char.phase === 'warning') {
+      ring(canvas, char, C.radius, '#ffac92', true);
+      aura(canvas, char, C.radius, '#f76b76', 0.36);
+      arc(canvas, char, C.radius, -Math.PI / 2, Math.PI * 2 * (1 - char.skillDurationLeft / C.warning), '#ffe0b9', 3);
+    }
+    if (char.victim && !char.victim.isDead) {
+      beam(canvas, char.victim, char, '#f58a9c', 3.6, visualPhase(frame, 9), 4);
+      const intake = polar(char, direction(char, char.victim), radius);
+      aura(canvas, intake, 13, '#ffd4d2', 0.50);
+    }
   },
   // #endregion
 };

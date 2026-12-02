@@ -24,6 +24,8 @@ npm run balance:report -- --legacy-gear --rounds 100
 npm run balance:report -- --unconstrained --rounds 10
 npm run balance:report -- --roster
 npm run mechanics:report -- --rounds 8 --seed 20261207 --output /tmp/mechanics.json
+npm run juju:collapse-report -- --rounds 30 --seed 20261207
+npm run juju:collapse-report -- --rounds 30 --seed 20261221 --large --no-gear
 ```
 
 `test:balance`는 현행 로스터 171개 조합을 두 좌석에서 실행하고 전체 집계가 완전히 재현되는지 다시 실행한다. `--scenario mirror`는 동일 캐릭터의 두 개체를 구분한다. 결과의 `pairs`에서 양측 디자인 좌석별 승수·무승부를 확인한다. `teams`는 2대2 편성을 시드로 뽑고 같은 두 팀의 진영을 교대하므로 `--rounds 100`은 200판이다. `--arena large`는 대형 전장에서 1대1을 수행한다. `--hz`는 고정 시뮬레이션에 전달하는 외부 호출 빈도를 지정한다. 공용 스텝은 항상 60Hz다. 팀전·자유전 시나리오는 라운드 하나마다 두 좌석 또는 진영을 실행한다. 쉘 출력은 요약이고 `--output` JSON에 전체 지표와 상대별 승패가 들어간다. 통계 비교 값은 내려받아 공통 시드와 환경, 장비 조건을 먼저 맞춘다.

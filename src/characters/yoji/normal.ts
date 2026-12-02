@@ -1,6 +1,7 @@
 import type { CharacterState, PlayableCharacterConfig } from '../character.interface';
 
-import { aim, clock, degrees, findEnemy, isInterrupted, label, markTarget, ring, skillHit, status, updateMarks, type TimedMark } from '../combatActions';
+import { aim, clock, degrees, findEnemy, isInterrupted, markTarget, skillHit, status, updateMarks, type TimedMark } from '../combatActions';
+import { arcs, aura, diamond, path, visualPhase } from '../combatVisuals';
 
 // #region TYPES
 type Yoji = CharacterState & { whispers?: Record<string, TimedMark>; slows?: Record<string, { expiry: number; marks: number }>;
@@ -104,10 +105,21 @@ export const yojiConfig: PlayableCharacterConfig = {
   // #endregion
 
   // #region RENDER
-
-  onRenderExtra(char: Yoji, canvas) {
-    if (char.phase === 'ready') ring(canvas, char, char.radius + 6, char.color, true);
-    for (const mark of Object.values(char.whispers ?? {})) label(canvas, mark.point, '●'.repeat(mark.count), char.color);
+  onRenderExtra(char: Yoji, canvas, radius, frame) {
+    if (char.phase === 'ready' || char.success && char.phase === 'recover') {
+      const success = char.phase === 'recover';
+      const color = success ? '#ecd0ff' : '#b987ff';
+      aura(canvas, char, radius * 1.55, color, 0.4);
+      const eye = { x: char.x, y: char.y - radius - 12 };
+      diamond(canvas, eye, 11, color, 0, 2.7);
+      path(canvas, [{ x: eye.x, y: eye.y - 7 }, { x: eye.x, y: eye.y + 7 }], '#f3dcff', 2.5);
+      arcs(canvas, char, radius + 9, color, 3, visualPhase(frame, -1.35), 0.55, 2.1);
+    }
+    for (const mark of Object.values(char.whispers ?? {})) {
+      for (let i = 0; i < mark.count; i++) diamond(canvas,
+        { x: mark.point.x + (i - (mark.count - 1) / 2) * 9, y: mark.point.y }, 4, '#dfbbff', Math.PI / 4, 1.75);
+      if (mark.count === C.cap) aura(canvas, mark.point, 22, '#d79eff', 0.44);
+    }
   },
   getStatusEffects(char: Yoji) {
     return char.phase ? [status(char, char.phase === 'ready' ? '침투 준비' : char.success ? '침투 성공' : '재정비', char.skillDurationLeft)] : [];

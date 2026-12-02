@@ -8,6 +8,7 @@
     "build": "tsc && vite build",
     "test:balance": "npm run balance:report -- --smoke",
     "balance:report": "vite build --ssr scripts/balance-smoke.ts --outDir dist-ssr/balance --emptyOutDir && node dist-ssr/balance/balance-smoke.js",
+    "juju:collapse-report": "vite build --ssr scripts/juju-collapse-report.ts --outDir dist-ssr/juju --emptyOutDir && node dist-ssr/juju/juju-collapse-report.js",
     "mechanics:report": "vite build --ssr scripts/mechanics-report.ts --outDir dist-ssr/mechanics --emptyOutDir && node dist-ssr/mechanics/mechanics-report.js",
     "equipment:report": "vite build --ssr scripts/equipment-report.ts --outDir dist-ssr/equipment --emptyOutDir && node dist-ssr/equipment/equipment-report.js",
     "test:matchups": "vite build --ssr scripts/matchup-smoke.ts --outDir /private/tmp/dambae-ballgame-matchup-test --emptyOutDir && node /private/tmp/dambae-ballgame-matchup-test/matchup-smoke.js",

@@ -2,7 +2,8 @@ import type { CharacterBehaviorContext, CharacterState, PlayableCharacterConfig 
 import { isEnemy } from '../targeting';
 import { distanceToSegment } from '../kinetics';
 
-import { aim, clock, degrees, distance, findEnemy, isInterrupted, line, percent, point, ring, safePosition, skillHit } from '../combatActions';
+import { aim, clock, degrees, distance, findEnemy, isInterrupted, line, percent, point, safePosition, skillHit } from '../combatActions';
+import { arcs, aura, beam, diamond, reticle, visualPhase } from '../combatVisuals';
 
 // #region TYPES
 type Eunsu = CharacterState & {
@@ -154,19 +155,24 @@ export const eunsuConfig: PlayableCharacterConfig = {
   // #endregion
 
   // #region RENDER
-
-  onRenderExtra(char: Eunsu, canvas) {
-    if (char.clone && !char.clone.isDead) {
-      const canCrossAttack = distance(char, char.clone) <= C.connectRange;
-      if (canCrossAttack && (char.hits ?? 0) < C.crossCap) {
-        canvas.save();
-        canvas.globalAlpha *= 0.16;
-        canvas.lineCap = 'round';
-        line(canvas, char, char.clone, char.color, C.crossRadius * 2);
-        canvas.restore();
-      }
-      line(canvas, char, char.clone, char.color, canCrossAttack ? 4 : 1, char.swapsAt !== undefined);
-      if (char.swapsAt !== undefined) ring(canvas, char.clone, char.radius, char.color, true);
+  onRenderExtra(char: Eunsu, canvas, radius, frame) {
+    const clone = char.clone;
+    if (!clone || clone.isDead) return;
+    const canCrossAttack = distance(char, clone) <= C.connectRange && (char.hits ?? 0) < C.crossCap;
+    aura(canvas, clone, clone.radius * 1.55, '#ff62cf', 0.45);
+    arcs(canvas, clone, clone.radius + 7, '#ffb4ea', 3, visualPhase(frame, -1.2), 0.66, 2.8);
+    if (canCrossAttack) {
+      canvas.save();
+      canvas.globalAlpha *= 0.14;
+      canvas.lineCap = 'round';
+      line(canvas, char, clone, '#ff8dde', C.crossRadius * 2);
+      canvas.restore();
+      beam(canvas, char, clone, '#ffa4e5', 2.8, visualPhase(frame, 7));
+    } else line(canvas, char, clone, '#f978c8', 1.5, true);
+    diamond(canvas, { x: char.x, y: char.y + radius + 14 }, 5, '#ff9fe4', 0, 2);
+    if (char.swapsAt !== undefined) {
+      reticle(canvas, char, radius + 6, '#ffdcfb');
+      reticle(canvas, clone, clone.radius + 6, '#ffdcfb');
     }
   },
   // #endregion

@@ -57,6 +57,11 @@ export interface CharacterBehaviorContext {
   logMessage?: (msg: string, type: string) => void;
 }
 
+export interface BattleVisualFrame {
+  time: number;
+  reducedMotion: boolean;
+}
+
 export interface CharacterConfig {
   profile?: CharacterDesignProfile;
   physics?: CharacterPhysics;
@@ -97,8 +102,8 @@ export interface CharacterConfig {
   replaceBasicAttack?: (char: CharacterState, opponent: CharacterState, ctx: CharacterBehaviorContext) => void;
   onBasicAttack?: (char: CharacterState, opponent: CharacterState, ctx: CharacterBehaviorContext, didDamage: boolean) => void;
   getMovementMultiplier?: (source: CharacterState, target: CharacterState) => number;
-  onRenderExtra?: (char: CharacterState, canvasCtx: CanvasRenderingContext2D, currentRadius: number) => void;
-  onRenderBackground?: (char: CharacterState, canvasCtx: CanvasRenderingContext2D, canvasWidth: number, canvasHeight: number) => void;
+  onRenderExtra?: (char: CharacterState, canvasCtx: CanvasRenderingContext2D, currentRadius: number, frame: BattleVisualFrame) => void;
+  onRenderBackground?: (char: CharacterState, canvasCtx: CanvasRenderingContext2D, canvasWidth: number, canvasHeight: number, frame: BattleVisualFrame) => void;
 
   // === Damage Hooks (called from dealDamage) ===
   // Return modified damage. If blocked=true, damage is fully negated.
@@ -120,7 +125,7 @@ export interface CharacterConfig {
   // Called before the character circle is drawn (e.g., globalAlpha, glow).
   onPreRender?: (char: CharacterState, canvasCtx: CanvasRenderingContext2D) => void;
   // Called after all characters are drawn, for fullscreen overlays (e.g., screen darkening, subtitles).
-  onRenderOverlay?: (char: CharacterState, canvasCtx: CanvasRenderingContext2D, canvasWidth: number, canvasHeight: number) => void;
+  onRenderOverlay?: (char: CharacterState, canvasCtx: CanvasRenderingContext2D, canvasWidth: number, canvasHeight: number, frame: BattleVisualFrame) => void;
   onPlaybackEffects?: (char: CharacterState, element: HTMLElement | undefined, layer: HTMLElement,
     arena: { width: number; height: number }) => HTMLElement | null;
   getStatusEffects?: (char: CharacterState) => CharacterStatusEffect[];

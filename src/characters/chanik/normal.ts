@@ -3,6 +3,7 @@ import { isEnemy } from '../targeting';
 import { predictBounce } from '../kinetics';
 
 import { clock, distance, findEnemy, ring, skillHit, status, type Point } from '../combatActions';
+import { arc, arcs, aura, chevron, path, polar, reticle, unitProgress, visualPhase } from '../combatVisuals';
 
 // #region TYPES
 type Shell = Point & { impactAt: number; fadesAt: number; impacted: boolean };
@@ -109,9 +110,33 @@ export const chanikConfig: PlayableCharacterConfig = {
   // #endregion
 
   // #region RENDER
-
-  onRenderBackground(char: Chanik, canvas) {
-    for (const shell of char.barrage?.shells ?? []) ring(canvas, shell, C.radius, char.color, !shell.impacted);
+  onRenderBackground(char: Chanik, canvas, _width, _height, frame) {
+    for (const shell of char.barrage?.shells ?? []) {
+      ring(canvas, shell, C.radius, shell.impacted ? '#ed811f' : '#ffd26f', !shell.impacted);
+      if (!shell.impacted) {
+        reticle(canvas, shell, C.radius * 0.63, '#ffd26f', visualPhase(frame, 0.5), 1.6);
+        for (const angle of [-Math.PI / 2, 0, Math.PI / 2, Math.PI]) chevron(canvas, polar(shell, angle, C.radius - 9), angle + Math.PI, 8, '#fff2b8');
+        const p = unitProgress(1 - (shell.impactAt - frame.time) / C.warning);
+        arc(canvas, shell, C.radius, -Math.PI / 2, Math.PI * 2 * p, '#fff4bc', 3);
+      } else {
+        const age = frame.time - shell.impactAt;
+        aura(canvas, shell, C.radius, '#ff713c', 0.45);
+        if (age < 0.30) {
+          const shock = frame.reducedMotion ? C.radius : C.radius * unitProgress(age / 0.30);
+          arc(canvas, shell, shock, 0, Math.PI * 2, '#fff3ce', 4, 0.75);
+        }
+        arcs(canvas, shell, C.radius * 0.72, '#ffc276', 5, visualPhase(frame, 0.35), 0.65, 1.7, 0.62);
+      }
+    }
+  },
+  onRenderExtra(char: Chanik, canvas, radius) {
+    const barrage = char.barrage;
+    if (!barrage) return;
+    for (let shot = 0; shot < C.shells; shot++) {
+      const x = char.x + (shot - 1) * 10;
+      const y = char.y + radius + 12;
+      path(canvas, [{ x, y }, { x, y: y + 8 }], shot < barrage.launched ? '#776047' : '#ffcf67', 5);
+    }
   },
   getStatusEffects(char: Chanik) {
     return char.barrage ? [status(char, char.barrage.reloadUntil ? '재장전' : `포격 ${char.barrage.launched}/${C.shells}`, C.reload)] : [];

@@ -2,7 +2,8 @@ import type { CharacterState, PlayableCharacterConfig } from '../character.inter
 import { isEnemy } from '../targeting';
 import { predictBounce } from '../kinetics';
 
-import { clock, distance, findEnemy, label, line, markTarget, point, ring, skillHit, updateMarks, type Point, type TimedMark } from '../combatActions';
+import { direction, clock, distance, findEnemy, markTarget, point, ring, skillHit, updateMarks, type Point, type TimedMark } from '../combatActions';
+import { aura, diamond, disc, path, polar, reticle, visualPhase } from '../combatVisuals';
 
 // #region TYPES
 type ToxicCloud = { centers: Point[]; opens: number; closes: number; active: boolean;
@@ -107,13 +108,32 @@ export const mongshilConfig: PlayableCharacterConfig = {
   // #endregion
 
   // #region RENDER
-
-  onRenderBackground(char: Mongshil, canvas) {
-    for (const center of char.toxins?.centers ?? []) ring(canvas, center, C.radius, char.color, !char.toxins?.active);
+  onRenderBackground(char: Mongshil, canvas, _width, _height, frame) {
+    for (const center of char.toxins?.centers ?? []) {
+      const active = char.toxins?.active;
+      ring(canvas, center, C.radius, active ? '#a6ea5a' : '#f8eb72', !active);
+      if (!active) {
+        reticle(canvas, center, C.radius * 0.57, '#e7f37e', 0, 1.6);
+        continue;
+      }
+      aura(canvas, center, C.radius, '#91e347', 0.37);
+      for (let i = 0; i < 7; i++) {
+        const angle = i * 2.4 + visualPhase(frame, 0.5);
+        disc(canvas, polar(center, angle, C.radius * (0.27 + (i % 4) * 0.14)), 3 + i % 3, '#c7f775', 0.65);
+      }
+    }
   },
   onRenderExtra(char: Mongshil, canvas) {
-    for (const mark of Object.values(char.marks ?? {})) label(canvas, mark.point, '◆'.repeat(mark.count), char.color);
-    if (char.slashLeft && char.scissors) line(canvas, char, char.scissors, char.color, 4);
+    for (const mark of Object.values(char.marks ?? {})) {
+      for (let i = 0; i < mark.count; i++) diamond(canvas,
+        { x: mark.point.x + (i - (mark.count - 1) / 2) * 8, y: mark.point.y }, 4, '#dcff90', 0, 1.6);
+    }
+    if (char.slashLeft && char.scissors) {
+      const angle = direction(char, char.scissors);
+      for (const offset of [-0.24, 0.24]) {
+        path(canvas, [polar(char, angle + offset, 9), polar(char.scissors, angle - offset, 14)], '#f5ffbe', 3);
+      }
+    }
   },
   // #endregion
 };

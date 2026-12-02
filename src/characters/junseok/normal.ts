@@ -2,7 +2,8 @@ import type { CharacterState, PlayableCharacterConfig } from '../character.inter
 import { isEnemy } from '../targeting';
 import { predictBounce } from '../kinetics';
 
-import { clock, findEnemy, insideArena, line, meter, skillHit, type Point } from '../combatActions';
+import { direction, distance, clock, findEnemy, insideArena, line, meter, skillHit, type Point } from '../combatActions';
+import { chevron, diamond, path, polar, reticle, visualPhase } from '../combatVisuals';
 
 // #region TYPES
 type Boundary = { start: Point; end: Point; crossed: Record<string, number> };
@@ -119,11 +120,26 @@ export const junseokConfig: PlayableCharacterConfig = {
   // #endregion
 
   // #region RENDER
-
-  onRenderBackground(char: Junseok, canvas) {
-    for (const boundary of char.lines ?? []) line(canvas, boundary.start, boundary.end, char.color, 4,
-      (char.now ?? 0) < (char.installedAt ?? 0));
+  onRenderBackground(char: Junseok, canvas, _width, _height, frame) {
+    const warning = (char.now ?? 0) < (char.installedAt ?? 0);
+    for (const boundary of char.lines ?? []) {
+      const color = warning ? '#6ab2d0' : '#4dd9ff';
+      path(canvas, [boundary.start, boundary.end], color, 14, 0.15);
+      line(canvas, boundary.start, boundary.end, color, warning ? 2 : 3, warning);
+      reticle(canvas, boundary.start, 8, '#c6f8ff', 0, 1.4);
+      reticle(canvas, boundary.end, 8, '#c6f8ff', 0, 1.4);
+      const angle = direction(boundary.start, boundary.end);
+      const span = distance(boundary.start, boundary.end);
+      for (let i = 1; i <= 4; i++) {
+        const amount = (i + visualPhase(frame, 0.8) % 1) / 6;
+        chevron(canvas, polar(boundary.start, angle, span * amount), angle + Math.PI * 0.5, 5, '#c0f6ff', 1.6);
+      }
+    }
   },
-  onRenderExtra(char: Junseok, canvas) { meter(canvas, char, char.intel ?? 0, C.cap, '전술 자료'); },
+  onRenderExtra(char: Junseok, canvas, radius) {
+    meter(canvas, char, char.intel ?? 0, C.cap, '전술 자료');
+    for (let i = 0; i < Math.ceil((char.intel ?? 0) / C.cap * 3); i++) diamond(canvas,
+      { x: char.x + (i - 1) * 10, y: char.y - radius - 9 }, 3.7, '#9bedff', 0);
+  },
   // #endregion
 };

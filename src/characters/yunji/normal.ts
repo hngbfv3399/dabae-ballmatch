@@ -2,7 +2,8 @@ import type { CharacterState, PlayableCharacterConfig } from '../character.inter
 import { isEnemy } from '../targeting';
 import { distanceToSegment } from '../kinetics';
 
-import { aim, clock, CRUISE_SPEED, degrees, findEnemy, isInterrupted, line, meter, point, setHeading, skillHit, type Point } from '../combatActions';
+import { direction, aim, clock, CRUISE_SPEED, degrees, findEnemy, isInterrupted, meter, point, setHeading, skillHit, type Point } from '../combatActions';
+import { arc, aura, chevron, path, polar, visualPhase } from '../combatVisuals';
 
 // #region TYPES
 type BladeTrail = { start: Point; end: Point };
@@ -135,10 +136,21 @@ export const yunjiConfig: PlayableCharacterConfig = {
   // #endregion
 
   // #region RENDER
-
-  onRenderExtra(char: Yunji, canvas) {
+  onRenderExtra(char: Yunji, canvas, radius, frame) {
     meter(canvas, char, char.moonlight ?? 0, C.cap, '월광');
-    for (const trail of char.trails ?? []) line(canvas, trail.start, trail.end, char.color, C.width);
+    for (let i = 0; i < (char.moonlight ?? 0); i++) {
+      const angle = -Math.PI / 2 + (i + 0.5) * Math.PI * 2 / C.cap;
+      path(canvas, [polar(char, angle, radius + 3), polar(char, angle, radius + 10)], '#ffd2ae', 2.5, 0.9);
+    }
+    for (const trail of char.trails ?? []) {
+      const heading = direction(trail.start, trail.end);
+      path(canvas, [trail.start, trail.end], '#fc7599', C.width, 0.22);
+      path(canvas, [trail.start, trail.end], '#ffc4d0', 3.5, 0.82);
+      const tail = polar(trail.end, heading + Math.PI, 10);
+      arc(canvas, tail, 18, heading - 1.1, 2.2, '#fff3de', 2.5, 0.88);
+      if (!frame.reducedMotion) chevron(canvas, polar(trail.end, heading, visualPhase(frame, 25) % 13), heading, 8, '#ffe0ca');
+    }
+    if (char.phase === 'slash') aura(canvas, char, radius * 1.45, '#ff8cad', 0.38);
   },
   // #endregion
 };

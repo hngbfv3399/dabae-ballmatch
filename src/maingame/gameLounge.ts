@@ -693,6 +693,7 @@ export class GameLounge {
     this.initialAngles = new Map(frame.initialAngles);
     this.isPrepared = frame.prepSeconds <= 0;
     this.roundTimer = frame.roundTimer;
+    this.combatTime = ROUND_DURATION_SECONDS - frame.roundTimer;
     this.isGameOver = frame.isGameOver;
     for (const char of this.characters) {
       const config = summonOwnerId(char) ? undefined : configs.get(rosterId(char));
@@ -1573,6 +1574,7 @@ export class GameLounge {
 
   private render() {
     this.renderArenaTimers();
+    const visuals = { time: this.combatTime, reducedMotion: this.reducedEffects };
     this.ctx.save();
 
     // Screen shake, screen darkening, subtitles are now handled via onRenderOverlay hooks on characters.
@@ -1580,7 +1582,7 @@ export class GameLounge {
     this.ctx.fillStyle = "#06060c";
     this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
     this.characters.forEach((char) => {
-      char.onRenderBackground?.(char, this.ctx, this.canvas.width, this.canvas.height);
+      char.onRenderBackground?.(char, this.ctx, this.canvas.width, this.canvas.height, visuals);
     });
 
     this.ctx.strokeStyle = "rgba(255, 255, 255, 0.02)";
@@ -1809,7 +1811,7 @@ export class GameLounge {
       this.ctx.restore();
 
       // 캐릭터 고유 렌더링 확장 훅 위임 (코딩진행바, 기절별 등)
-      char.onRenderExtra?.(char, this.ctx, currentRadius);
+      char.onRenderExtra?.(char, this.ctx, currentRadius, visuals);
       this.renderStatusEffects(char, currentRadius);
 
       // 2-B. 팀전 소속 머리 위 텍스트 라벨 렌더링
@@ -1966,6 +1968,7 @@ export class GameLounge {
         this.ctx,
         this.canvas.width,
         this.canvas.height,
+        visuals,
       );
     });
 

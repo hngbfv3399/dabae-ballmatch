@@ -4,7 +4,7 @@ export const CHARACTER_EQUIPMENT_FIT: Record<string, { featured: readonly string
   jiho: { featured: ['duel-hilt', 'impact-pad', 'barrier-crest'], limited: ['arc-amplifier'], note: '평타 간격을 줄이면 분석 기회가 증가합니다. Firewall은 장비 감면 뒤에 선택된 피해 유형만 유한한 예산으로 줄입니다.' },
   su: { featured: ['precision-sight', 'wall-generator', 'barrier-crest'], limited: ['close-ring', 'pressure-seal'], note: '정밀 조준기는 데드아이 탄환에 적용됩니다. 가까이 붙어야 발동하는 장비는 선호 거리에서 기회가 적습니다.' },
   chanik: { featured: ['arc-amplifier', 'wall-generator', 'ballistic-plate'], limited: ['close-ring'], note: '비전 증폭기는 착탄과 잔류 틱에 작동합니다. 겹친 포격 지대의 틱은 대상별 간격과 원시 피해 예산을 공유합니다.' },
-  chanhwi: { featured: ['reactor-heart', 'arc-amplifier', 'emergency-core'], limited: ['barrier-crest'], note: '피격 변환로는 공용 게이지만 채웁니다. 압력은 실제 HP 피해를 읽으므로 보호막이 흡수한 피해에서는 증가하지 않습니다.' },
+  chanhwi: { featured: ['charge-coil', 'barrier-crest', 'emergency-core'], limited: ['arc-amplifier', 'pressure-seal'], note: '충전과 생존 장비는 긴 신라천정 시전을 지원합니다. 전장 충격파는 거리별 잔여 HP 규칙을 사용하므로 일반 피해 증폭이나 압력 봉인이 적용되지 않습니다.' },
   dongjun: { featured: ['duel-hilt', 'barrier-crest', 'field-dressing'], limited: ['arc-amplifier'], note: '유효 평타와 몸통 충격은 진급에 기여합니다. 충전 장비는 현재 계급의 작전을 앞당기며 진급 기준을 바꾸지 않습니다.' },
   seyeon: { featured: ['arc-amplifier', 'close-ring', 'impact-pad'], limited: ['pressure-seal'], note: '접전 고리는 세연 본체와 가까운 파동 피해를 보강합니다. 매혹 횟수와 리듬 표식의 최대 단계는 고정입니다.' },
   eunsu: { featured: ['arc-amplifier', 'duel-hilt', 'impact-pad'], limited: ['pressure-seal'], note: '협공은 본체의 공격입니다. 분신은 장비가 없는 별도 공격자이며 장비의 발동과 치명타 보너스를 복제하지 않습니다.' },

@@ -2,6 +2,8 @@
 
 각 칸은 행 캐릭터의 승률이다. 모든 조건은 171개 조합 × 100판을 좌석 교대로 실행했다. 구체적 승수·무승부는 JSON의 pairs에 있다. [설계 목표](TARGET_MATCHUP_MATRIX.md) · [종합 보고서](CHARACTER_REWORK_REPORT.md)
 
+주주와 찬휘의 후속 변경은 두 캐릭터의 전체 상대 18개 조합을 대상으로 별도 실측했다. 아래 전수표는 해당 변경 전 리워크 빌드의 기록이다. [주주·찬휘 후속 원본](results/skill-effects-20261202.json)
+
 ## 기준 · 표준 · 시작 장비
 
 20261201 시드, 17,100판. [JSON](results/combat-renewal/before/armed.json)

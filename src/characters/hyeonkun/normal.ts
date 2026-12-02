@@ -1,7 +1,8 @@
 import type { CharacterState, PlayableCharacterConfig } from '../character.interface';
 
 import { getBasicAttackStats, rollBasicAttack } from '../../maingame/battleItems';
-import { advanceShot, aim, clock, degrees, direction, distance, findEnemy, isInterrupted, point, renderShot, ring, shoot, status, type Point, type Shot } from '../combatActions';
+import { advanceShot, aim, clock, degrees, direction, distance, findEnemy, isInterrupted, point, renderShot, shoot, status, type Point, type Shot } from '../combatActions';
+import { arc, arcs, aura, path, polar, visualPhase } from '../combatVisuals';
 
 // #region TYPES
 type Smoke = Point & { expires: number; hits: number; ready: Record<string, number> };
@@ -100,14 +101,26 @@ export const hyeonkunConfig: PlayableCharacterConfig = {
   // #endregion
 
   // #region RENDER
-
-  onRenderBackground(char: Hyeonkun, canvas) {
-    if (char.smoke) ring(canvas, char.smoke, C.radius, char.color);
+  onRenderBackground(char: Hyeonkun, canvas, _width, _height, frame) {
+    const smoke = char.smoke;
+    if (!smoke) return;
+    arc(canvas, smoke, C.radius, 0, Math.PI * 2, '#9ed9cb', 1.6, 0.46);
+    aura(canvas, smoke, C.radius, '#879f9f', 0.46);
+    for (let i = 0; i < 6; i++) {
+      const angle = i * Math.PI / 3 + visualPhase(frame, 0.53);
+      aura(canvas, polar(smoke, angle, C.radius * 0.48), C.radius * 0.49, i % 2 ? '#9eb5ac' : '#6e9692', 0.29);
+    }
+    arcs(canvas, smoke, C.radius * 0.86, '#cbe9de', 4, visualPhase(frame, 0.35), 0.63, 1.3, 0.36);
+  },
+  onRenderExtra(char: Hyeonkun, canvas, radius, frame) {
+    if (hidden(char)) arcs(canvas, char, radius + 7, '#c4eadd', 3, visualPhase(frame, -0.55), 0.48, 1.7);
+    for (const shot of char.shots ?? []) {
+      const angle = Math.atan2(shot.vy, shot.vx);
+      path(canvas, [polar(shot, angle + Math.PI, 42), shot], '#bbd6cc', 5, 0.5);
+      renderShot(canvas, shot, '#98e0ce');
+    }
   },
   onPreRender(char: Hyeonkun, canvas) { if (hidden(char)) canvas.globalAlpha *= 0.5; },
-  onRenderExtra(char: Hyeonkun, canvas) {
-    for (const shot of char.shots ?? []) renderShot(canvas, shot, char.color);
-  },
   getStatusEffects(char: Hyeonkun) {
     return char.smoke ? [status(char, hidden(char) ? '은폐' : '연막', char.smoke.expires - (char.now ?? 0), C.duration)] : [];
   },

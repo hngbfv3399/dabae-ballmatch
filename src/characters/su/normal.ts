@@ -3,6 +3,7 @@ import { predictBounce } from '../kinetics';
 import { isEnemy } from '../targeting';
 
 import { advanceShot, aim, clock, CRUISE_SPEED, degrees, direction, distance, findEnemy, isInterrupted, line, renderShot, setHeading, shoot, skillHit, type Point, type Shot } from '../combatActions';
+import { arcs, aura, path, polar, reticle, visualPhase } from '../combatVisuals';
 
 // #region TYPES
 type Su = CharacterState & {
@@ -131,12 +132,21 @@ export const suConfig: PlayableCharacterConfig = {
   // #endregion
 
   // #region RENDER
-
-  onRenderExtra(char: Su, canvas) {
-    if (char.shot) renderShot(canvas, char.shot, char.color);
+  onRenderExtra(char: Su, canvas, radius, frame) {
+    if (char.shot) {
+      const heading = Math.atan2(char.shot.vy, char.shot.vx);
+      const tail = polar(char.shot, heading + Math.PI, 72);
+      aura(canvas, char.shot, 16, '#ff628e', 0.75);
+      path(canvas, [tail, char.shot], '#fb4d7d', 8, 0.35);
+      path(canvas, [tail, char.shot], '#ffe5ea', 2);
+      renderShot(canvas, char.shot, '#ff8ba7');
+    }
+    const evading = (char.evadeAt ?? 0) - frame.time > C.evadeInterval - 0.25;
+    if (evading) arcs(canvas, char, radius + 8, '#ffb9cc', 3, Math.atan2(char.vy, char.vx), 0.33, 2, 0.7);
     if (char.phase !== 'aim' || !char.aimPoint) return;
     const angle = char.lockedAngle ?? direction(char, char.aimPoint);
-    line(canvas, char, { x: char.x + Math.cos(angle) * C.range, y: char.y + Math.sin(angle) * C.range }, char.color, 2, true);
+    line(canvas, char, polar(char, angle, C.range), '#ff628e', char.lockedAngle === undefined ? 1.5 : 3, true);
+    reticle(canvas, char.aimPoint, 14, '#ffd2e0', visualPhase(frame, 0.75));
   },
   // #endregion
 };
