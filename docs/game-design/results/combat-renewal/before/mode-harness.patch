@@ -1,0 +1,126 @@
+--- a/src/balance/simulator.ts
++++ b/src/balance/simulator.ts
+@@ -6,7 +6,7 @@
+ import { GameLounge, type BattleObservation } from "../maingame/gameLounge";
+ import { defaultArena } from "../maps";
+ import { soloLargeArena } from "../maps/soloLargeArena";
+-import { teamDeathmatchArena } from "../maps/teamArenas";
++import { teamDeathmatchArena, teamControlArena, teamRelicArena } from "../maps/teamArenas";
+
+ export function createSeededRandom(seed: number): () => number {
+   let state = seed >>> 0;
+@@ -18,7 +18,7 @@
+   };
+ }
+
+-type Scenario = "duel" | "mirror" | "teams";
++type Scenario = "duel" | "mirror" | "teams" | "team-3v3" | "control" | "relic" | "ffa";
+ type Arena = Pick<typeof defaultArena, "width" | "height">;
+
+ export interface BalanceOptions {
+@@ -31,6 +31,7 @@
+   arena?: Arena;
+   scenario?: Scenario;
+   stepHz?: number;
++  playerCount?: number;
+ }
+
+ function counters() {
+@@ -123,8 +124,12 @@
+   const startingEquipment = options.startingEquipment ?? true;
+   const equipmentRule = options.equipmentRule ?? "constrained";
+   const legacyEquipment = equipmentRule === "legacy-three";
+-  const arenaSize = options.arena ?? (scenario === "teams" ? teamDeathmatchArena : defaultArena);
+-  if (configs.length < (scenario === "teams" ? 4 : 2) || new Set(configs.map(({ id }) => id)).size !== configs.length) {
++  const objectiveMode = scenario === "control" || scenario === "relic" ? scenario : "deathmatch";
++  const teamSize = scenario === "teams" ? 2 : scenario === "team-3v3" || objectiveMode !== "deathmatch" ? 3 : 0;
++  const battleSize = teamSize ? 2 * teamSize : scenario === "ffa" ? options.playerCount ?? configs.length : 2;
++  const arenaSize = options.arena ?? (objectiveMode === "control" ? teamControlArena : objectiveMode === "relic" ? teamRelicArena :
++    teamSize ? teamDeathmatchArena : battleSize >= 4 ? soloLargeArena : defaultArena);
++  if (configs.length < battleSize || new Set(configs.map(({ id }) => id)).size !== configs.length) {
+     throw new Error("Expected distinct roster characters");
+   }
+   if (!Number.isInteger(roundsPerPair) || roundsPerPair < 1 || !Number.isInteger(seed)) throw new Error("Expected integer seed and positive rounds");
+@@ -159,15 +164,16 @@
+     const input = entries.map(({ config, side }, index) => {
+       const instanceId = scenario === "mirror" ? `${config.id}@${side}` : config.id;
+       const state = createCharacterState(config, index, entries.length, arenaSize.width, arenaSize.height, instanceId);
+-      if (scenario === "teams") {
++      if (teamSize) {
+         state.teamId = side + 1;
+         state.x = side === 0 ? state.radius * 3 : arenaSize.width - state.radius * 3;
+-        state.y = arenaSize.height * ((index % 2 + 1) / 3);
+-      }
++        state.y = arenaSize.height * ((index % teamSize + 1) / (teamSize + 1));
++      }
++      if (!teamSize && battleSize >= 4) state.radius *= 53 / 35;
+       return state;
+     });
+     counts = new Map(input.map(({ id }) => [id, counters()]));
+-    match.init(input, 1, "deathmatch", {
++    match.init(input, 1, objectiveMode, {
+       startingEquipment,
+       equipmentFor: (fighter) => options.equipmentAssignments
+         ? options.equipmentAssignments.get(fighter.characterId ?? fighter.id) ?? []
+@@ -248,17 +254,20 @@
+   try {
+     Date.now = () => 1700000000000 + Math.floor(tick * 1000 / stepHz);
+     console.log = () => {};
+-    if (scenario === "teams") {
++    if (teamSize || scenario === "ffa") {
+       for (let round = 0; round < roundsPerPair; round++) {
+-        const random = createSeededRandom(seedFor(seed, "teams:roster", round));
++        const random = createSeededRandom(seedFor(seed, scenario + ":roster", round));
+         const roster = [...configs];
+         for (let i = roster.length - 1; i > 0; i--) {
+           const index = Math.floor(random() * (i + 1));
+           [roster[i], roster[index]] = [roster[index], roster[i]];
+         }
+         for (let leg = 0; leg < 2; leg++) {
+-          const entries = roster.slice(0, 4).map((config, i) => ({ config, side: (Number(i >= 2) + leg) % 2 }));
+-          runMatch(entries.sort((a, b) => a.side - b.side), seedFor(seed, "teams", round));
++          const entries = roster.slice(0, battleSize).map((config, i) => ({ config,
++            side: teamSize ? (Number(i >= teamSize) + leg) % 2 : i }));
++          if (teamSize) entries.sort((a, b) => a.side - b.side);
++          else if (leg) entries.reverse();
++          runMatch(entries, seedFor(seed, scenario, round));
+         }
+       }
+     } else {
+@@ -285,7 +294,7 @@
+     console.log = originalLog;
+   }
+   return {
+-    seed, scenario, roundsPerPair, stepHz, startingEquipment, equipmentRule: !startingEquipment ? "none" : options.equipmentAssignments ? "fixed" : equipmentRule, equipmentRulesVersion: legacyEquipment ? 2 : EQUIPMENT_RULES_VERSION, arena: { width: arenaSize.width, height: arenaSize.height },
++    seed, scenario, battleSize, roundsPerPair, stepHz, startingEquipment, equipmentRule: !startingEquipment ? "none" : options.equipmentAssignments ? "fixed" : equipmentRule, equipmentRulesVersion: legacyEquipment ? 2 : EQUIPMENT_RULES_VERSION, arena: { width: arenaSize.width, height: arenaSize.height },
+     games, timeouts, pairs,
+     equipment: [...equipmentTotals.values()].map(reportEquipment),
+     loadouts: [...loadoutTotals.values()].map((loadout) => {
+--- a/scripts/balance-smoke.ts
++++ b/scripts/balance-smoke.ts
+@@ -10,7 +10,7 @@
+     rounds: { type: "string" }, seed: { type: "string" }, output: { type: "string" },
+     scenario: { type: "string" }, arena: { type: "string" }, "no-gear": { type: "boolean" }, "legacy-gear": { type: "boolean" }, smoke: { type: "boolean" },
+     fighters: { type: "string" }, unconstrained: { type: "boolean" }, roster: { type: "boolean" }, hz: { type: "string" },
+-    "only-pairs-with": { type: "string" },
++    "only-pairs-with": { type: "string" }, players: { type: "string" },
+     compare: { type: "string" }, matrix: { type: "string" },
+   },
+ });
+@@ -26,7 +26,7 @@
+   process.exit(0);
+ }
+ const scenario = values.scenario ?? "duel";
+-assert.ok(scenario === "duel" || scenario === "mirror" || scenario === "teams");
++assert.ok(["duel","mirror","teams","team-3v3","control","relic","ffa"].includes(scenario));
+ const arena = values.arena ? BALANCE_ARENAS[values.arena as keyof typeof BALANCE_ARENAS] : undefined;
+ assert.ok(!values.arena || arena, "Use --arena standard, large, or team");
+ assert.ok([values["no-gear"], values["legacy-gear"], values.unconstrained].filter(Boolean).length <= 1, "Choose one alternative equipment rule");
+@@ -35,6 +35,7 @@
+   seed: Number(values.seed ?? "20261201"),
+   scenario, arena, stepHz: Number(values.hz ?? "60"), startingEquipment: !values["no-gear"], equipmentRule: values["legacy-gear"] ? "legacy-three" : values.unconstrained ? "unconstrained" : "constrained",
+   onlyPairsWith: values["only-pairs-with"],
++  playerCount: values.players === undefined ? undefined : Number(values.players),
+ } as const;
+ assert.ok(!options.onlyPairsWith || (!values.smoke && !values.matrix), "Focused pairs cannot produce the full matrix or smoke report");
+ const requestedIds = values.fighters?.split(",");
