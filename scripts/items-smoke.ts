@@ -450,4 +450,4 @@ Object.assign(far, { x: 675, y: 300, vx: -4, vy: 0 });
 contactArena['update'](1 / 60);
 assert.equal(left.battleItems!.effects['pressure-seal'].contacts, 1, 'Enemy bounces charge equipment in the actual engine');
 
-console.log('Equipment verified: full catalog, 5,400 reproducible loadouts, slot and affinity limits, procs, prediction, and match lifecycle.');
+console.log(`Equipment verified: full catalog, ${availableCharacters.length * 300} reproducible loadouts, slot and affinity limits, procs, prediction, and match lifecycle.`);

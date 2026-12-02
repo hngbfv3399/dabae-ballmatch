@@ -10,6 +10,7 @@ const { values } = parseArgs({
     rounds: { type: "string" }, seed: { type: "string" }, output: { type: "string" },
     scenario: { type: "string" }, arena: { type: "string" }, "no-gear": { type: "boolean" }, "legacy-gear": { type: "boolean" }, smoke: { type: "boolean" },
     fighters: { type: "string" }, unconstrained: { type: "boolean" }, roster: { type: "boolean" }, hz: { type: "string" },
+    "only-pairs-with": { type: "string" },
     compare: { type: "string" }, matrix: { type: "string" },
   },
 });
@@ -33,7 +34,9 @@ const options = {
   roundsPerPair: Number(values.rounds ?? (values.smoke ? "2" : "100")),
   seed: Number(values.seed ?? "20261201"),
   scenario, arena, stepHz: Number(values.hz ?? "60"), startingEquipment: !values["no-gear"], equipmentRule: values["legacy-gear"] ? "legacy-three" : values.unconstrained ? "unconstrained" : "constrained",
+  onlyPairsWith: values["only-pairs-with"],
 } as const;
+assert.ok(!options.onlyPairsWith || (!values.smoke && !values.matrix), "Focused pairs cannot produce the full matrix or smoke report");
 const requestedIds = values.fighters?.split(",");
 const roster = requestedIds ? availableCharacters.filter(({ id }) => requestedIds.includes(id)) : availableCharacters;
 assert.ok(!requestedIds || roster.length === requestedIds.length, "Use distinct roster IDs in --fighters");

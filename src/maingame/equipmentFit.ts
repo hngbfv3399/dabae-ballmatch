@@ -18,4 +18,5 @@ export const CHARACTER_EQUIPMENT_FIT: Record<string, { featured: readonly string
   seunghwan: { featured: ['arc-amplifier', 'close-ring', 'shrouding-coat'], limited: ['pressure-seal'], note: '철장 난타에는 스킬 장비가 적용됩니다. 장비는 철장 잠금 예고와 상대의 이탈 조건을 없애지 않습니다.' },
   hyeonkun: { featured: ['precision-sight', 'duel-hilt', 'barrier-crest'], limited: ['close-ring'], note: '재떨이는 발사 때 공격력과 치명타가 결정됩니다. 정밀 조준기는 피해를 높이며 연막 밖에서 유도를 새로 제공하지 않습니다.' },
   yoji: { featured: ['charge-coil', 'impact-pad', 'emergency-core'], limited: ['arc-amplifier', 'pressure-seal'], note: '충전 장비는 반사 접근을 앞당깁니다. 순수도 내상에는 일반 장비 피해 증폭이나 압력 봉인이 적용되지 않습니다.' },
+  youngchan: { featured: ['charge-coil', 'close-ring', 'arc-amplifier'], limited: ['emergency-core'], note: '충전 코일은 흡혈을 앞당기고 비전 증폭기는 실제 체력 피해와 회복을 높일 수 있습니다. 비상 회복으로 체력이 올라가도 이미 시작된 자폭은 계속됩니다.' },
 };

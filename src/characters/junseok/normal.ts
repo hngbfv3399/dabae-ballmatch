@@ -42,8 +42,6 @@ const SKILL_CONSTANTS = {
   ENHANCED_DAMAGE: 24,
   BASE_RADIUS: 60,
   ENHANCED_RADIUS: 86,
-  BASE_KNOCKBACK: 5.5,
-  ENHANCED_KNOCKBACK: 9,
   SLOW_DURATION: 0.5,
   SLOW_MULTIPLIER: 0.65,
 };
@@ -117,11 +115,12 @@ export const junseokConfig: PlayableCharacterConfig = {
       if (point.timeLeft > 0) return;
       ctx.characters.forEach((target) => {
         if (!isEnemy(char, target) || target.airborneHeight || Math.hypot(target.x - point.x, target.y - point.y) > point.radius + target.radius) return;
-        if (!ctx.dealDamage(char, target, point.damage, { kind: DAMAGE_SOURCES.blockade.kind, fromSkill: true, text: point.enhanced ? '포위 폭발' : '차단 폭발' })) return;
-        const angle = Math.atan2(target.y - point.y, target.x - point.x);
-        const force = point.enhanced ? SKILL_CONSTANTS.ENHANCED_KNOCKBACK : SKILL_CONSTANTS.BASE_KNOCKBACK;
-        target.vx += Math.cos(angle) * force;
-        target.vy += Math.sin(angle) * force;
+        if (!ctx.dealDamage(char, target, point.damage, {
+          kind: DAMAGE_SOURCES.blockade.kind,
+          fromSkill: true,
+          knockback: false,
+          text: point.enhanced ? '포위 폭발' : '차단 폭발',
+        })) return;
         state.slowedTargets ??= new Map();
         state.slowedTargets.set(target.id, SKILL_CONSTANTS.SLOW_DURATION);
       });

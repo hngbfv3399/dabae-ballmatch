@@ -2,7 +2,7 @@
 
 ## 실행
 
-`GameLounge`에서 실제 물리, 피해, 장비, 스킬 훅, 90초 체력 승패 판정을 실행한다. 기본 전장은 800×600px이며 60Hz 고정 스텝이다. 기본 시드 20261201, 서로 다른 캐릭터 18명 조합당 100판, 영웅 2개를 포함한 시작 장비 6개다. 같은 난수로 출발 좌석을 교대하고, 매치마다 난수를 초기화한다. 무승부는 게임 수에는 포함하고 승수에서는 뺀다.
+`GameLounge`에서 실제 물리, 피해, 장비, 스킬 훅, 90초 체력 승패 판정을 실행한다. 기본 전장은 800×600px이며 60Hz 고정 스텝이다. 기본 시드 20261201, 서로 다른 캐릭터의 각 조합당 100판, 영웅 2개를 포함한 시작 장비 6개다. 같은 난수로 출발 좌석을 교대하고, 매치마다 난수를 초기화한다. 무승부는 게임 수에는 포함하고 승수에서는 뺀다.
 
 ```bash
 npm run test:balance
@@ -14,13 +14,14 @@ npm run balance:report -- --scenario teams --rounds 100 --seed 20261207
 npm run balance:report -- --arena large --rounds 20 --seed 20261207
 npm run balance:report -- --fighters doyun,seunghwan,yoji --rounds 1000 --seed 20261213
 npm run balance:report -- --fighters doyun,junseok,yoji --hz 30 --rounds 100
+npm run balance:report -- --only-pairs-with youngchan --rounds 100
 npm run balance:report -- --no-gear --rounds 100
 npm run balance:report -- --legacy-gear --rounds 100
 npm run balance:report -- --unconstrained --rounds 10
 npm run balance:report -- --roster
 ```
 
-`test:balance`는 153개 조합을 두 좌석에서 실행하고 전체 집계가 완전히 재현되는지 다시 실행한다. `--scenario mirror`는 동일 캐릭터의 두 개체를 구분한다. 결과의 `pairs`에서 양측 디자인 좌석별 승수·무승부를 확인한다. `teams`는 2대2 편성을 시드로 뽑고 같은 두 팀의 진영을 교대하므로 `--rounds 100`은 200판이다. `--arena large`는 대형 전장에서 1대1을 수행한다. `--hz`는 브라우저 가변 스텝의 민감도를 조사할 때 사용하며 표준 비교는 60Hz로 한다. 쉘 출력은 요약이고 `--output` JSON에 전체 지표와 상대별 승패가 들어간다. 통계 비교 값은 내려받아 공통 시드와 환경, 장비 조건을 먼저 맞춘다.
+`test:balance`는 현행 로스터 171개 조합을 두 좌석에서 실행하고 전체 집계가 완전히 재현되는지 다시 실행한다. `--scenario mirror`는 동일 캐릭터의 두 개체를 구분한다. 결과의 `pairs`에서 양측 디자인 좌석별 승수·무승부를 확인한다. `teams`는 2대2 편성을 시드로 뽑고 같은 두 팀의 진영을 교대하므로 `--rounds 100`은 200판이다. `--arena large`는 대형 전장에서 1대1을 수행한다. `--hz`는 브라우저 가변 스텝의 민감도를 조사할 때 사용하며 표준 비교는 60Hz로 한다. 쉘 출력은 요약이고 `--output` JSON에 전체 지표와 상대별 승패가 들어간다. 통계 비교 값은 내려받아 공통 시드와 환경, 장비 조건을 먼저 맞춘다.
 
 난수와 `Date.now`는 동기 실행 범위에서 시드·틱 시간으로 교체하고 종료 시 복원한다. 같은 Node 프로세스에서 동시에 호출하지 않는다. 병렬 검증에는 프로세스를 분리한다. Headless는 일부 시각 효과를 생략하므로 녹화나 브라우저와 난수 소비량까지 동일하다고 해석할 수 없다.
 

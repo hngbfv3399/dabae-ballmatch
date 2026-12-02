@@ -50,7 +50,6 @@ const SKILL_CONSTANTS = {
   FLIGHT_SECONDS: 0.25,
   EXPLOSION_RADIUS: 110,
   SHELL_DAMAGE: 12,
-  PUSH: 3.5,
   ALERT_SPEED_MULTIPLIER: 0.8,
 };
 // #endregion CONSTANTS
@@ -63,7 +62,7 @@ export const chanikConfig: PlayableCharacterConfig = {
   profile: {
     archetype: '영역', secondary: '폭발', trigger: 'gauge',
     movement: '적의 예상 경로에 포격선 배치',
-    strength: '예상이 맞으면 연속 폭발로 이동 방향 변경',
+    strength: '포격선 안에서 감속된 적을 연속 폭발로 압박',
     weakness: '예고된 원 밖으로 벗어나는 적',
   },
   physics: SKILL_CONSTANTS.PHYSICS,
@@ -76,7 +75,7 @@ export const chanikConfig: PlayableCharacterConfig = {
   attackPower: SKILL_CONSTANTS.BASE_ATTACK_POWER,
   baseAttackRange: SKILL_CONSTANTS.BASE_ATTACK_RANGE,
   skillName: '차단 포격선',
-  skillDescription: `충전 후 가장 가까운 적의 예상 이동 경로에 ${SKILL_CONSTANTS.SHELL_COUNT}개의 표식을 표시합니다. ${SKILL_CONSTANTS.WARNING_DURATION}초 뒤 순서대로 포격해 각 지점 반경 ${SKILL_CONSTANTS.EXPLOSION_RADIUS}px에 ${SKILL_CONSTANTS.SHELL_DAMAGE} 피해와 넉백을 줍니다. 경보 감속은 포격선 안의 적에게만 적용합니다.`,
+  skillDescription: `충전 후 가장 가까운 적의 예상 이동 경로에 ${SKILL_CONSTANTS.SHELL_COUNT}개의 표식을 표시합니다. ${SKILL_CONSTANTS.WARNING_DURATION}초 뒤 순서대로 포격해 각 지점 반경 ${SKILL_CONSTANTS.EXPLOSION_RADIUS}px에 ${SKILL_CONSTANTS.SHELL_DAMAGE} 피해를 줍니다. 경보 감속은 포격선 안의 적에게만 적용합니다.`,
   color: '#4b5320', // 군용 국방색
   skillChargeRate: SKILL_CONSTANTS.CHARGE_PER_SECOND,
   tier: 'A',
@@ -159,18 +158,14 @@ export const chanikConfig: PlayableCharacterConfig = {
         ctx.createExplosion(proj.targetX, proj.targetY, '#ff3300', 18);
         ctx.addFloatingText(proj.targetX, proj.targetY - 20, '💥 BOMB!', '#ff3300', 1.0);
 
-        // Apply 10 damage within 135px radius
         const targetRadius = SKILL_CONSTANTS.EXPLOSION_RADIUS;
         ctx.characters.forEach((enemy) => {
           if (!isEnemy(char, enemy)) return;
           const dist = Math.hypot(enemy.x - proj.targetX, enemy.y - proj.targetY);
           if (dist <= targetRadius) {
-            if (!ctx.dealDamage(char, enemy, SKILL_CONSTANTS.SHELL_DAMAGE, { kind: DAMAGE_SOURCES.bombardment.kind, fromSkill: true, text: '차단 포격' })) return;
-            
-            // Strong explosion knockback
-            const kAngle = Math.atan2(enemy.y - proj.targetY, enemy.x - proj.targetX);
-            enemy.vx += Math.cos(kAngle) * SKILL_CONSTANTS.PUSH;
-            enemy.vy += Math.sin(kAngle) * SKILL_CONSTANTS.PUSH;
+            ctx.dealDamage(char, enemy, SKILL_CONSTANTS.SHELL_DAMAGE, {
+              kind: DAMAGE_SOURCES.bombardment.kind, fromSkill: true, knockback: false, text: '차단 포격',
+            });
           }
         });
       }

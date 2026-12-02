@@ -32,6 +32,7 @@ export interface DamageEvent {
   kind: DamageKind;
   text?: string;
   fromSkill?: boolean;
+  knockback?: boolean;
 }
 
 export function getDamageTakenPercent(profile: DamageTakenPercent | undefined, kind: DamageKind): number {

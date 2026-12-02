@@ -41,6 +41,8 @@ export interface CharacterBehaviorContext {
   createParticle: (x: number, y: number, color: string, size?: number, life?: number) => void;
   createExplosion: (x: number, y: number, color: string, count?: number) => void;
   dealDamage: (attacker: CharacterState, target: CharacterState, amount: number, event: DamageEvent) => boolean;
+  dealHpDamage: (attacker: CharacterState, target: CharacterState, amount: number, event: DamageEvent) => number;
+  defeatSelf: (fighter: CharacterState) => void;
   applyStun: (source: CharacterState, target: CharacterState, duration: number, isReflected?: boolean) => boolean;
   applyConfusion: (source: CharacterState, target: CharacterState, duration: number, rerollInterval: number, isReflected?: boolean) => boolean;
   applyCharm: (source: CharacterState, target: CharacterState, duration: number, isReflected?: boolean) => boolean;
@@ -98,6 +100,8 @@ export interface CharacterConfig {
   // === Damage Hooks (called from dealDamage) ===
   // Return modified damage. If blocked=true, damage is fully negated.
   onTakeDamage?: (target: CharacterState, attacker: CharacterState, damage: number, ctx: CharacterBehaviorContext, event: DamageEvent) => { finalDamage: number; blocked: boolean };
+  // Called when an applied hit leaves the target alive after all damage protection.
+  onHealthDamage?: (target: CharacterState, ctx: CharacterBehaviorContext) => void;
   // Return modified outgoing damage amount.
   onDealDamage?: (attacker: CharacterState, target: CharacterState, damage: number, ctx: CharacterBehaviorContext) => number;
   // Return true to cancel the original CC application.

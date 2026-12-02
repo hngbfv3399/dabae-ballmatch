@@ -218,7 +218,11 @@ export class GameLounge {
         amount: number,
         event: DamageEvent,
       ) => {
-        return this.dealDamage(attacker, target, amount, event);
+        return this.dealHpDamage(attacker, target, amount, event) > 0;
+      },
+      dealHpDamage: (attacker, target, amount, event) => this.dealHpDamage(attacker, target, amount, event),
+      defeatSelf: (fighter) => {
+        if (!this.isGameOver && !fighter.isDead) this.finishDefeat(fighter, fighter, this.getBehaviorContext());
       },
       applyStun: (source, target, duration, isReflected = false) => {
         if (!isReflected && target.onReceiveCrowdControl?.(target, source, 'stun', duration, this.getBehaviorContext())) return false;
@@ -561,6 +565,7 @@ export class GameLounge {
 
         // Restore new lifecycle hooks
         char.onTakeDamage = orig.onTakeDamage;
+        char.onHealthDamage = orig.onHealthDamage;
         char.onDealDamage = orig.onDealDamage;
         char.onReceiveCrowdControl = orig.onReceiveCrowdControl;
         char.onCrowdControlApplied = orig.onCrowdControlApplied;
@@ -1123,7 +1128,7 @@ export class GameLounge {
     } else {
       const { damage, critical } = rollBasicAttack(getBasicAttackStats(attacker));
       const event: DamageEvent | undefined = critical ? { kind: DEFAULT_BASIC_DAMAGE_KIND, text: "✦ 기본 공격 치명타" } : undefined;
-      const didDamage = this.dealDamage(attacker, target, damage, event);
+      const didDamage = this.dealHpDamage(attacker, target, damage, event) > 0;
       attacker.onBasicAttack?.(attacker, target, context, didDamage);
       this.renderBasicAttackImpact(attacker, target);
     }
@@ -1160,16 +1165,16 @@ export class GameLounge {
   /**
    * 데미지 일괄 계산 및 적용
    */
-  private dealDamage(
+  private dealHpDamage(
     attacker: CharacterState,
     target: CharacterState,
     amount: number,
     event: DamageEvent = { kind: DEFAULT_BASIC_DAMAGE_KIND },
   ) {
-    if (this.isGameOver || target.isDead || !Number.isFinite(amount) || amount <= 0) return false;
-    const { kind, text: customText, fromSkill = false } = event;
+    if (this.isGameOver || target.isDead || !Number.isFinite(amount) || amount <= 0) return 0;
+    const { kind, text: customText, fromSkill = false, knockback: appliesKnockback = true } = event;
 
-    if (attacker !== target && !isEnemy(attacker, target)) return false;
+    if (attacker !== target && !isEnemy(attacker, target)) return 0;
 
     let finalDamage = amount;
 
@@ -1220,7 +1225,7 @@ export class GameLounge {
       finalDamage = result.finalDamage;
       if (result.blocked) {
         this.observe?.({ type: "damage", source: attacker, target, attempted: attemptedDamage, applied: 0, fromSkill });
-        return false;
+        return 0;
       }
     }
 
@@ -1273,75 +1278,79 @@ export class GameLounge {
       life: 1.0,
     });
 
-    const angle = Math.atan2(target.y - attacker.y, target.x - attacker.x);
-    const knockback = 1.5 * (itemDamage ? itemKnockbackMultiplier(target) : 1) / getBaseCharacterPhysics(target).mass;
-    target.vx += Math.cos(angle) * knockback;
-    target.vy += Math.sin(angle) * knockback;
-    limitMinSpeed(target);
+    if (appliesKnockback) {
+      const angle = Math.atan2(target.y - attacker.y, target.x - attacker.x);
+      const force = 1.5 * (itemDamage ? itemKnockbackMultiplier(target) : 1) / getBaseCharacterPhysics(target).mass;
+      target.vx += Math.cos(angle) * force;
+      target.vy += Math.sin(angle) * force;
+      limitMinSpeed(target);
+    }
 
-    if (target.hp <= 1e-8) {
-      target.hp = 0;
-      target.isDead = true;
-      clearEquipmentOnDeath(target);
-      target.restrainedBy = undefined;
-      if (this.teamGameType === "relic") this.dropRelics(target);
-      target.opacity = 0.8;
-      if (
-        this.isObjectiveTeamMode() &&
-        target.teamId !== undefined &&
-        !summonOwnerId(target)
-      ) {
-        (
-          target as CharacterState & { respawnTimeLeft?: number }
-        ).respawnTimeLeft = this.objectiveRespawnTime;
+    if (target.hp <= 1e-8) this.finishDefeat(target, attacker, context, dmgAttacker);
+    else if (statDamage > 0) target.onHealthDamage?.(target, context);
+    return statDamage;
+  }
+
+  private finishDefeat(target: CharacterState, attacker: CharacterState, context: CharacterBehaviorContext, creditedAttacker = attacker) {
+    target.hp = 0;
+    target.isDead = true;
+    clearEquipmentOnDeath(target);
+    target.restrainedBy = undefined;
+    if (this.teamGameType === "relic") this.dropRelics(target);
+    target.opacity = 0.8;
+    if (
+      this.isObjectiveTeamMode() &&
+      target.teamId !== undefined &&
+      !summonOwnerId(target)
+    ) {
+      (
+        target as CharacterState & { respawnTimeLeft?: number }
+      ).respawnTimeLeft = this.objectiveRespawnTime;
+    }
+    target.deathAnimationTime = 1.5; // 1.5초 데스 애니메이션 타이머
+
+    this.eliminationCount++;
+    const totalRealCount = this.characters.filter(
+      (c) => !summonOwnerId(c) && c.id !== "dummy",
+    ).length;
+
+    // 실물 캐릭터인 경우 탈락 순서 및 처치 기록 누적
+    if (!summonOwnerId(target) && target.id !== "dummy") {
+      if (!this.eliminationOrder.includes(target.id)) {
+        this.eliminationOrder.push(target.id);
       }
-      target.deathAnimationTime = 1.5; // 1.5초 데스 애니메이션 타이머
-
-      this.eliminationCount++;
-      const totalRealCount = this.characters.filter(
-        (c) => !summonOwnerId(c) && c.id !== "dummy",
-      ).length;
-
-      // 실물 캐릭터인 경우 탈락 순서 및 처치 기록 누적
-      if (!summonOwnerId(target) && target.id !== "dummy") {
-        if (!this.eliminationOrder.includes(target.id)) {
-          this.eliminationOrder.push(target.id);
-        }
-
-        if (attacker && attacker.id !== target.id) {
-          const killAttacker = dmgAttacker;
-          killAttacker.kills += 1;
-        }
-      }
-
-      const currentRank = totalRealCount - this.eliminationOrder.length + 1;
-
-      this.log(
-        `💀 [탈락] #${currentRank}위 탈락: ${target.name} | 처치자: ${attacker.name} (탈락 누적: ${this.eliminationCount}/${this.characters.length})`,
-      );
-      this.onLogMessage?.(
-        `💀 [탈락] #${currentRank}위: ${target.name} (처치자: ${attacker.name})`,
-        "death",
-      );
 
       if (attacker && attacker.id !== target.id) {
-        this.onCharacterDeath?.(target.id, attacker.id, this.characters.length);
+        creditedAttacker.kills += 1;
       }
-
-      // Trigger the character-specific death hook.
-      target.onDeath?.(target, attacker, context);
-
-      this.createExplosion(target.x, target.y, "#ffffff", 40);
-      this.createExplosion(target.x, target.y, target.color, 30);
-      this.floatingTexts.push({
-        x: target.x,
-        y: target.y - 10,
-        text: "ELIMINATED",
-        color: "#ff0000",
-        life: 1.5,
-      });
     }
-    return statDamage > 0;
+
+    const currentRank = totalRealCount - this.eliminationOrder.length + 1;
+
+    this.log(
+      `💀 [탈락] #${currentRank}위 탈락: ${target.name} | 처치자: ${attacker.name} (탈락 누적: ${this.eliminationCount}/${this.characters.length})`,
+    );
+    this.onLogMessage?.(
+      `💀 [탈락] #${currentRank}위: ${target.name} (처치자: ${attacker.name})`,
+      "death",
+    );
+
+    if (attacker && attacker.id !== target.id) {
+      this.onCharacterDeath?.(target.id, attacker.id, this.characters.length);
+    }
+
+    // Trigger the character-specific death hook.
+    target.onDeath?.(target, attacker, context);
+
+    this.createExplosion(target.x, target.y, "#ffffff", 40);
+    this.createExplosion(target.x, target.y, target.color, 30);
+    this.floatingTexts.push({
+      x: target.x,
+      y: target.y - 10,
+      text: "ELIMINATED",
+      color: "#ff0000",
+      life: 1.5,
+    });
   }
 
   /**

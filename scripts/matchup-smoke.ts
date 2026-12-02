@@ -10,6 +10,8 @@ import { formatCombatNumber } from '../src/formatCombatNumber.ts';
 import { encodeDuelFrame, restoreDuelReferences } from '../src/maingame/duelPlayback.ts';
 import type { DuelFrame } from '../src/maingame/duelPlayback.ts';
 import { GameLounge } from '../src/maingame/gameLounge.ts';
+import { setEquipment } from '../src/maingame/battleItems.ts';
+import { EQUIPMENT_ITEMS } from '../src/maingame/equipmentCatalog.ts';
 import { checkWallCollision, recoverFlightSpeed, resolveCollision } from '../src/maingame/physics.ts';
 
 const arenaSize = { width: 800, height: 600 };
@@ -339,6 +341,7 @@ blockade.target.x = 485;
 blockade.attacker.onUpdate?.(blockade.attacker, 0.5, blockade.dispatch);
 assert.ok(blockade.target.hp < blockade.target.maxHp, 'Blockade follows a target that reflects off the wall');
 assert.equal(blockade.target.speed, originalSpeed);
+assert.deepEqual([blockade.target.vx, blockade.target.vy], [10, 0], 'The blockade hit adds no impulse');
 assert.equal(blockade.attacker.getMovementMultiplier?.(blockade.attacker, blockade.target), 0.65);
 blockade.dispatch.dealDamage(blockade.target, blockade.attacker, 1000, { kind: 'melee' });
 assert.equal(blockade.attacker.getMovementMultiplier?.(blockade.attacker, blockade.target), 1);
@@ -426,6 +429,22 @@ assert.equal(points.length, 5);
 assert.ok(points[0].x > artillery.target.x);
 assert.ok(new Set(points.map(({ x }) => x)).size > 1, 'Artillery is a predicted path');
 assert.ok(points.every(({ x, y }) => x >= 0 && x <= arenaSize.width && y >= 0 && y <= arenaSize.height));
+Object.assign(artillery.target, { x: points[0].x, y: points[0].y, vx: 4, vy: -2 });
+artillery.attacker.onUpdate?.(artillery.attacker, 0.75, artillery.dispatch);
+artillery.attacker.onUpdate?.(artillery.attacker, 0.25, artillery.dispatch);
+assert.equal(artillery.target.maxHp - artillery.target.hp, 12);
+assert.deepEqual([artillery.target.vx, artillery.target.vy], [4, -2], 'A shell adds no impulse');
+
+const encirclement = makeDuel(config('junseok'), config('jiho'));
+Object.assign(encirclement.target, { x: 400, y: 300, vx: 4, vy: 0 });
+for (let i = 0; i < 3; i++) {
+  encirclement.attacker.onBasicAttack?.(encirclement.attacker, encirclement.target, encirclement.dispatch, true);
+}
+encirclement.arena['triggerSkill'](encirclement.attacker);
+Object.assign(encirclement.target, { x: 722, y: 300, vx: -4, vy: 2 });
+encirclement.attacker.onUpdate?.(encirclement.attacker, 1.35, encirclement.dispatch);
+assert.equal(encirclement.target.maxHp - encirclement.target.hp, 24);
+assert.deepEqual([encirclement.target.vx, encirclement.target.vy], [-4, 2], 'The reinforced blast adds no impulse');
 
 const blast = makeDuel(config('chanhwi'), config('jiho'));
 const edge = createCharacterState({ ...config('jiho'), id: 'edge' }, 2, 3, 800, 600);
@@ -590,6 +609,142 @@ assert.equal(geometry.x, geometry.radius);
 geometry.vx = 9;
 recoverFlightSpeed(geometry, 1);
 assert.ok(geometry.vx > geometry.speed * 3.5 && geometry.vx < 9);
+
+function youngchanDuel(opponent = config('su')) {
+  const duel = makeDuel(config('youngchan'), opponent);
+  Object.assign(duel.attacker, { x: 300, y: 300, hp: 100 });
+  Object.assign(duel.target, { x: 400, y: 300 });
+  return duel;
+}
+
+{
+  const { arena, attacker, target, dispatch } = youngchanDuel();
+  target.x = 430.01;
+  assert.equal(attacker.canStartSkill?.(attacker, dispatch), false);
+  target.x = 430;
+  assert.equal(attacker.canStartSkill?.(attacker, dispatch), true);
+  arena['triggerSkill'](attacker);
+  const snapshot = restoreDuelReferences(JSON.parse(encodeDuelFrame({
+    characters: dispatch.characters, particles: [], floatingTexts: [], initialAngles: [],
+    prepSeconds: 0, roundTimer: 90, isGameOver: false,
+  })) as DuelFrame);
+  const recordedAttacker = snapshot.characters[0] as CharacterState & { bloodDrain?: { target: CharacterState } };
+  assert.equal(recordedAttacker.bloodDrain?.target, snapshot.characters[1], 'The replay tether follows the recorded target');
+  attacker.onUpdate?.(attacker, 0.89, dispatch);
+  assert.equal(attacker.hp, 100);
+  attacker.onUpdate?.(attacker, 0.01, dispatch);
+  assert.equal(attacker.hp, 104);
+  attacker.onUpdate?.(attacker, 2, dispatch);
+  assert.equal(attacker.hp, 112);
+  assert.equal(target.hp, target.maxHp - 12);
+  assert.equal(attacker.skillActive, false);
+}
+
+for (const interruption of ['distance', 'stun', 'hidden target', 'round over'] as const) {
+  const { arena, attacker, target, dispatch } = youngchanDuel();
+  arena['triggerSkill'](attacker);
+  if (interruption === 'distance') target.x = 431;
+  if (interruption === 'stun') dispatch.applyStun(target, attacker, 0.05);
+  if (interruption === 'hidden target') target.isSuInvisible = true;
+  if (interruption === 'round over') arena['isGameOver'] = true;
+  attacker.onUpdate?.(attacker, 1, arena['getBehaviorContext']());
+  assert.equal(target.hp, target.maxHp, interruption);
+  assert.equal(attacker.hp, 100, interruption);
+  assert.equal(attacker.skillActive, false, interruption);
+}
+
+{
+  const { arena, attacker, target, dispatch } = youngchanDuel(config('doyun'));
+  Object.assign(target, { doyunShield: 3, doyunShieldTimeLeft: 1 });
+  arena['triggerSkill'](attacker);
+  attacker.onUpdate?.(attacker, 0.9, dispatch);
+  assert.ok(Math.abs(attacker.hp - 101.4) < 1e-8);
+  assert.ok(Math.abs(target.hp - (target.maxHp - 1.4)) < 1e-8);
+  attacker.hp = attacker.maxHp - 1;
+  target.hp = 0.5;
+  attacker.onUpdate?.(attacker, 0.5, dispatch);
+  assert.equal(attacker.hp, attacker.maxHp - 0.5, 'Overkill cannot heal more than the target had');
+  assert.equal(attacker.skillActive, false);
+}
+
+{
+  const { arena, attacker, target, dispatch } = youngchanDuel(config('jiwoo'));
+  attacker.hp = 12;
+  arena['triggerSkill'](target);
+  arena['triggerSkill'](attacker);
+  attacker.onUpdate?.(attacker, 0.9, dispatch);
+  assert.ok(Math.abs(attacker.hp - 8.92) < 1e-8);
+  assert.equal(attacker.skillActive, false);
+  assert.equal(target.hp, target.maxHp);
+  Object.assign(target, { guardBudget: 13 });
+  attacker.onUpdate?.(attacker, 0.7, dispatch);
+  assert.equal(attacker.isDead, true);
+  assert.equal(target.hp, target.maxHp - 8, 'Partial guard can reflect the blast without duplicating it');
+  assert.equal(target.kills, 1, 'A lethal reflection keeps the defender’s kill credit');
+  assert.equal(attacker.kills, 0);
+}
+
+{
+  const { arena, attacker, target, dispatch } = youngchanDuel();
+  attacker.hp = 25;
+  const barrier = EQUIPMENT_ITEMS.find(({ id }) => id === 'barrier-crest');
+  assert.ok(barrier);
+  setEquipment(attacker, [barrier]);
+  dispatch.dealDamage(target, attacker, 18, { kind: 'attrition' });
+  assert.equal(attacker.hp, 12);
+  attacker.onUpdate?.(attacker, 1, dispatch);
+  assert.equal(attacker.isDead, false, 'Shield absorption can keep HP above the trigger');
+  arena['triggerSkill'](attacker);
+  dispatch.dealDamage(target, attacker, 2, { kind: 'attrition' });
+  assert.equal(attacker.hp, 10);
+  assert.equal(attacker.skillActive, false, 'The threshold ends an active tether');
+  attacker.onUpdate?.(attacker, 0.69, dispatch);
+  assert.equal(attacker.isDead, false);
+  target.hp = 22;
+  attacker.onUpdate?.(attacker, 0.01, dispatch);
+  assert.equal(attacker.isDead, true);
+  assert.equal(target.isDead, true);
+  assert.equal(attacker.kills, 1);
+  assert.equal(attacker.totalDamageDealt, 22, 'Self defeat contributes no outgoing damage');
+  arena['prepTimer'] = 0;
+  arena['isPrepared'] = true;
+  arena['update'](1 / 60);
+  assert.equal(arena['winnerCharacter'], null);
+  assert.equal(arena['isGameOver'], true);
+}
+
+for (const fatalHit of [100, 95]) {
+  const { attacker, target, dispatch } = youngchanDuel();
+  dispatch.dealDamage(target, attacker, fatalHit, { kind: 'attrition' });
+  if (fatalHit < 100) dispatch.dealDamage(target, attacker, 5, { kind: 'attrition' });
+  attacker.onUpdate?.(attacker, 0.7, dispatch);
+  assert.equal(target.hp, target.maxHp, 'A lethal hit before the blast cancels it');
+}
+
+{
+  const { arena, attacker, target, dispatch } = youngchanDuel();
+  arena['teamGameType'] = 'relic';
+  attacker.teamId = 1;
+  target.teamId = 2;
+  const ally = createCharacterState(config('eunsu'), 1, 4, 800, 600, 'friendly-summon');
+  Object.assign(ally, { teamId: 1, ownerId: 'friendly-owner', x: 340, y: 300 });
+  const enemy = createCharacterState(config('eunsu'), 2, 4, 800, 600, 'enemy-summon');
+  Object.assign(enemy, { teamId: 2, ownerId: target.id, x: 415, y: 300 });
+  dispatch.characters.push(ally, enemy);
+  dispatch.dealDamage(target, attacker, 94, { kind: 'attrition' });
+  attacker.x = 305;
+  target.x = 415.01;
+  attacker.onUpdate?.(attacker, 0.7, dispatch);
+  assert.equal(ally.hp, ally.maxHp);
+  assert.equal(enemy.hp, enemy.maxHp - 22);
+  assert.equal(target.hp, target.maxHp, 'The blast uses the moving center and exact radius');
+  assert.equal(attacker.isDead, true);
+  arena['respawnObjectivePlayers'](4);
+  assert.equal(attacker.hp, attacker.maxHp);
+  dispatch.dealDamage(target, attacker, 133, { kind: 'attrition' });
+  attacker.onUpdate?.(attacker, 0.7, dispatch);
+  assert.equal(attacker.hp, 7, 'The once-per-match flag persists after respawn');
+}
 
 let duels = 0;
 let seed = 20261128;
