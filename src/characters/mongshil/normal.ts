@@ -2,7 +2,7 @@ import type { CharacterState, PlayableCharacterConfig } from '../character.inter
 import { isEnemy } from '../targeting';
 import { predictBounce } from '../kinetics';
 
-import { direction, clock, distance, findEnemy, markTarget, point, ring, skillHit, updateMarks, type Point, type TimedMark } from '../combatActions';
+import { scaleSkillDistance, direction, clock, distance, findSkillEnemy, markTarget, point, ring, skillHit, updateMarks, type Point, type TimedMark } from '../combatActions';
 import { aura, diamond, disc, path, polar, reticle, visualPhase } from '../combatVisuals';
 
 // #region TYPES
@@ -50,9 +50,9 @@ export const mongshilConfig: PlayableCharacterConfig = {
   // #endregion
 
   // #region SKILL_TRIGGER
-  canStartSkill(char: Mongshil, ctx) { return !!findEnemy(char, ctx, C.range); },
+  canStartSkill(char: Mongshil, ctx) { return !!findSkillEnemy(char, ctx, C.range); },
   onSkillTrigger(char: Mongshil, ctx) {
-    const enemy = findEnemy(char, ctx, C.range) ?? char;
+    const enemy = findSkillEnemy(char, ctx, C.range) ?? char;
     const opens = clock(ctx) + C.warning;
     char.toxins = { centers: C.predictions.map((seconds) => predictBounce(enemy, seconds, ctx)),
       opens, closes: opens + C.duration, active: false, dotBudget: C.tickBudget,
@@ -71,7 +71,7 @@ export const mongshilConfig: PlayableCharacterConfig = {
     zone.active = now >= zone.opens;
     if (!zone.active) return;
     for (const target of ctx.characters) {
-      if (!isEnemy(char, target) || !zone.centers.some((p) => distance(p, target) <= C.radius)) {
+      if (!isEnemy(char, target) || !zone.centers.some((p) => distance(p, target) <= scaleSkillDistance(char, C.radius))) {
         delete zone.next[target.id];
         continue;
       }
@@ -109,17 +109,18 @@ export const mongshilConfig: PlayableCharacterConfig = {
 
   // #region RENDER
   onRenderBackground(char: Mongshil, canvas, _width, _height, frame) {
+    const radius = scaleSkillDistance(char, C.radius);
     for (const center of char.toxins?.centers ?? []) {
       const active = char.toxins?.active;
-      ring(canvas, center, C.radius, active ? '#a6ea5a' : '#f8eb72', !active);
+      ring(canvas, center, radius, active ? '#a6ea5a' : '#f8eb72', !active);
       if (!active) {
-        reticle(canvas, center, C.radius * 0.57, '#e7f37e', 0, 1.6);
+        reticle(canvas, center, radius * 0.57, '#e7f37e', 0, 1.6);
         continue;
       }
-      aura(canvas, center, C.radius, '#91e347', 0.37);
+      aura(canvas, center, radius, '#91e347', 0.37);
       for (let i = 0; i < 7; i++) {
         const angle = i * 2.4 + visualPhase(frame, 0.5);
-        disc(canvas, polar(center, angle, C.radius * (0.27 + (i % 4) * 0.14)), 3 + i % 3, '#c7f775', 0.65);
+        disc(canvas, polar(center, angle, radius * (0.27 + (i % 4) * 0.14)), 3 + i % 3, '#c7f775', 0.65);
       }
     }
   },

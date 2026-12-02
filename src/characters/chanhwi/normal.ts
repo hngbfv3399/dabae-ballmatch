@@ -1,5 +1,5 @@
 import type { CharacterBehaviorContext, CharacterState, PlayableCharacterConfig } from '../character.interface';
-import { clock, CRUISE_SPEED, distance, percent, point, setHeading, status, type Point } from '../combatActions';
+import { scaleSkillDistance, clock, CRUISE_SPEED, distance, percent, point, setHeading, status, type Point } from '../combatActions';
 import { isEnemy } from '../targeting';
 import { arc, arcs, aura, diamond, disc, polar, unitProgress, visualPhase } from '../combatVisuals';
 
@@ -36,10 +36,12 @@ const C = SKILL_CONSTANTS;
 
 // #region HELPERS
 function release(char: Chanhwi, origin: Point, ctx: CharacterBehaviorContext) {
+  const nearRange = scaleSkillDistance(char, C.nearRange);
+  const midRange = scaleSkillDistance(char, C.midRange);
   for (const target of ctx.characters) {
     if (!isEnemy(char, target)) continue;
     const range = distance(origin, target);
-    const hpRatio = range <= C.nearRange ? C.nearHp : range <= C.midRange ? C.midHp : C.farHp;
+    const hpRatio = range <= nearRange ? C.nearHp : range <= midRange ? C.midHp : C.farHp;
     const amount = Math.max(1, target.hp - Math.round(target.maxHp * hpRatio));
     ctx.dealHpDamage(char, target, amount, { kind: 'fixedHp', fromSkill: true, knockback: false, text: '신라천정' });
     if (!target.isDead) ctx.applyStun(char, target, C.stun);
@@ -116,6 +118,8 @@ export const chanhwiConfig: PlayableCharacterConfig = {
 
   // #region RENDER
   onRenderBackground(char: Chanhwi, canvas, width, height, frame) {
+    const midRange = scaleSkillDistance(char, C.midRange);
+    const nearRange = scaleSkillDistance(char, C.nearRange);
     const cast = char.shinra;
     if (!cast) {
       // Earlier replay frames carry the pressure-cast state.
@@ -134,14 +138,14 @@ export const chanhwiConfig: PlayableCharacterConfig = {
       canvas.globalAlpha *= 0.30 + progress * 0.18;
       canvas.fillRect(0, 0, width, height);
       canvas.restore();
-      aura(canvas, origin, C.midRange, '#8c4ee6', 0.30 + progress * 0.16);
-      arc(canvas, origin, C.nearRange, 0, 2 * Math.PI, '#d6aaff', 1.8, 0.6);
-      arc(canvas, origin, C.midRange, 0, 2 * Math.PI, '#b37deb', 1.6, 0.5);
+      aura(canvas, origin, midRange, '#8c4ee6', 0.30 + progress * 0.16);
+      arc(canvas, origin, nearRange, 0, 2 * Math.PI, '#d6aaff', 1.8, 0.6);
+      arc(canvas, origin, midRange, 0, 2 * Math.PI, '#b37deb', 1.6, 0.5);
       arcs(canvas, origin, 78 + progress * 20, '#bd83ff', 5, visualPhase(frame, 1.2), 0.65, 2.5, 0.82);
     } else {
       const far = Math.hypot(Math.max(origin.x, width - origin.x), Math.max(origin.y, height - origin.y));
-      const radius = frame.reducedMotion ? C.midRange : Math.max(4, far * Math.sqrt(progress));
-      aura(canvas, origin, Math.min(radius, C.nearRange), '#cc9aff', 0.42 * (1 - progress));
+      const radius = frame.reducedMotion ? midRange : Math.max(4, far * Math.sqrt(progress));
+      aura(canvas, origin, Math.min(radius, nearRange), '#cc9aff', 0.42 * (1 - progress));
       arc(canvas, origin, radius, 0, 2 * Math.PI, '#e7c7ff', 7, 0.85 * (1 - progress));
       arc(canvas, origin, Math.max(1, radius - 17), 0, 2 * Math.PI, '#c578ff', 3, 0.68 * (1 - progress));
     }

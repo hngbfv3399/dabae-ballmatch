@@ -6,5 +6,6 @@ export interface ArenaConfig {
   width: number;
   height: number;
   backgroundColor: string;
+  combatScale?: number;
   teamGameType?: TeamGameType;
 }

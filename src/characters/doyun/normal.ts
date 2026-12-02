@@ -1,7 +1,7 @@
 import type { CharacterState, PlayableCharacterConfig } from '../character.interface';
 
 import { getBasicAttackStats } from '../../maingame/battleItems';
-import { absorb, clock, CRUISE_SPEED, direction, findEnemy, isInterrupted, isOrdinary, line, meter, point, setHeading, skillHit, status, type Point } from '../combatActions';
+import { scaleSkillDistance, absorb, clock, CRUISE_SPEED, direction, findSkillEnemy, isInterrupted, isOrdinary, line, meter, point, setHeading, skillHit, status, type Point } from '../combatActions';
 import { arc, arcs, aura, chevron, path, polar, visualPhase } from '../combatVisuals';
 
 // #region TYPES
@@ -59,12 +59,12 @@ export const doyunConfig: PlayableCharacterConfig = {
 
   // #region SKILL_TRIGGER
   canStartSkill(char: Doyun, ctx) {
-    return (char.momentum ?? 0) >= C.minimum && !!findEnemy(char, ctx, C.range);
+    return (char.momentum ?? 0) >= C.minimum && !!findSkillEnemy(char, ctx, C.range);
   },
   onSkillTrigger(char: Doyun, ctx) {
     char.spent = char.momentum;
     char.momentum = 0;
-    char.aimAt = point(findEnemy(char, ctx, C.range) ?? char);
+    char.aimAt = point(findSkillEnemy(char, ctx, C.range) ?? char);
     char.phase = 'aim';
     char.skillDurationLeft = C.windup;
   },
@@ -83,7 +83,7 @@ export const doyunConfig: PlayableCharacterConfig = {
     }
     if (char.phase === 'dash') {
       if (char.skillDurationLeft <= 0 || isInterrupted(char)) recover(char);
-      else setHeading(char, char.heading!, CRUISE_SPEED * char.speed * C.dashSpeed);
+      else setHeading(char, char.heading!, scaleSkillDistance(char, CRUISE_SPEED * char.speed * C.dashSpeed));
     } else if (char.phase === 'recover' && char.skillDurationLeft <= 0) {
       char.phase = undefined;
       char.skillActive = false;

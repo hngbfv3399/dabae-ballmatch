@@ -2,7 +2,7 @@ import type { CharacterBehaviorContext, CharacterState, PlayableCharacterConfig 
 import { isEnemy } from '../targeting';
 import { predictBounce } from '../kinetics';
 
-import { CRUISE_SPEED, degrees, direction, distance, findEnemy, insideArena, isInterrupted, isOrdinary, line, meter, percent, point, ring, setHeading, skillHit, type Point } from '../combatActions';
+import { scaleSkillDistance, CRUISE_SPEED, degrees, direction, distance, findSkillEnemy, insideArena, isInterrupted, isOrdinary, line, meter, percent, point, ring, setHeading, skillHit, type Point } from '../combatActions';
 import { arc, arcs, aura, chevron, path, polar, visualPhase } from '../combatVisuals';
 
 // #region TYPES
@@ -29,7 +29,7 @@ function gain(char: Gaeun, resource: number) {
   char.airflow = Math.min(C.cap, (char.airflow ?? 0) + resource);
 }
 function landing(char: Gaeun, origin: Point, angle: number, range: number, ctx: CharacterBehaviorContext) {
-  const travel = Math.min(range, C.maxLeap);
+  const travel = Math.min(range, scaleSkillDistance(char, C.maxLeap));
   return insideArena({ x: origin.x + Math.cos(angle) * travel, y: origin.y + Math.sin(angle) * travel }, char.radius, ctx);
 }
 // #endregion
@@ -56,9 +56,9 @@ export const gaeunConfig: PlayableCharacterConfig = {
   // #endregion
 
   // #region SKILL_TRIGGER
-  canStartSkill(char: Gaeun, ctx) { return !!findEnemy(char, ctx, C.maxLeap); },
+  canStartSkill(char: Gaeun, ctx) { return !!findSkillEnemy(char, ctx, C.maxLeap); },
   onSkillTrigger(char: Gaeun, ctx) {
-    const target = findEnemy(char, ctx, C.maxLeap);
+    const target = findSkillEnemy(char, ctx, C.maxLeap);
     if (!target) return;
     const origin = point(char);
     const predicted = predictBounce(target, C.predict, ctx);
@@ -95,7 +95,7 @@ export const gaeunConfig: PlayableCharacterConfig = {
     char.y += dy;
     if (dx || dy) flight.velocity = { x: dx, y: dy };
     flight.remaining -= dt;
-    char.airborneHeight = Math.max(Number.EPSILON, Math.sin(Math.PI * flight.remaining / C.airtime) * C.maxHeight);
+    char.airborneHeight = Math.max(Number.EPSILON, Math.sin(Math.PI * flight.remaining / C.airtime) * scaleSkillDistance(char, C.maxHeight));
     if (flight.remaining > 1e-9) return;
     Object.assign(char, flight.destination);
     char.flight = undefined;
@@ -104,7 +104,7 @@ export const gaeunConfig: PlayableCharacterConfig = {
     char.exposed = C.recovery;
     setHeading(char, Math.atan2(flight.velocity.y, flight.velocity.x), CRUISE_SPEED * char.speed * C.exitSpeed);
     for (const enemy of ctx.characters) {
-      if (isEnemy(char, enemy) && distance(char, enemy) <= C.impactRadius) skillHit(ctx, char, enemy, flight.damage, 'area');
+      if (isEnemy(char, enemy) && distance(char, enemy) <= scaleSkillDistance(char, C.impactRadius)) skillHit(ctx, char, enemy, flight.damage, 'area');
     }
     ctx.createExplosion(char.x, char.y, char.color, 18);
   },
@@ -134,11 +134,11 @@ export const gaeunConfig: PlayableCharacterConfig = {
   onRenderBackground(char: Gaeun, canvas, _width, _height, frame) {
     if (!char.flight) return;
     const center = char.flight.destination;
-    ring(canvas, center, C.impactRadius, '#d6c7ff', true);
-    aura(canvas, center, C.impactRadius, '#b9b0ff', 0.30);
+    ring(canvas, center, scaleSkillDistance(char, C.impactRadius), '#d6c7ff', true);
+    aura(canvas, center, scaleSkillDistance(char, C.impactRadius), '#b9b0ff', 0.30);
     const progress = 1 - char.flight.remaining / C.airtime;
-    arc(canvas, center, C.impactRadius, -Math.PI / 2, Math.PI * 2 * progress, '#f0e6ff', 2.6);
-    arcs(canvas, center, C.impactRadius * 0.58, '#d4c7ff', 3, visualPhase(frame, 1), 0.6, 2);
+    arc(canvas, center, scaleSkillDistance(char, C.impactRadius), -Math.PI / 2, Math.PI * 2 * progress, '#f0e6ff', 2.6);
+    arcs(canvas, center, scaleSkillDistance(char, C.impactRadius) * 0.58, '#d4c7ff', 3, visualPhase(frame, 1), 0.6, 2);
   },
   onRenderExtra(char: Gaeun, canvas, radius, frame) {
     const charge = (char.airflow ?? 0) / C.cap;

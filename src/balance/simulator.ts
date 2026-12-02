@@ -5,14 +5,14 @@ import { drawStartingEquipment, EQUIPMENT_RULES_VERSION, isLegalLegacyLoadout, i
 import type { EquipmentItem } from "../maingame/equipmentCatalog";
 import { GameLounge, type BattleObservation } from "../maingame/gameLounge";
 import { defaultArena } from "../maps";
-import { LARGE_SOLO_RADIUS_MULTIPLIER, soloLargeArena } from "../maps/soloLargeArena";
+import { soloLargeArena } from "../maps/soloLargeArena";
 import { teamControlArena, teamDeathmatchArena, teamRelicArena } from "../maps/teamArenas";
 
 import { createSeededRandom, deriveBattleSeed } from "../maingame/battleRandom";
 export { createSeededRandom } from "../maingame/battleRandom";
 
 export type Scenario = "duel" | "mirror" | "teams" | "team-3v3" | "control" | "relic" | "ffa";
-type Arena = Pick<typeof defaultArena, "width" | "height">;
+type Arena = Pick<typeof defaultArena, "width" | "height" | "combatScale">;
 
 export interface BalanceOptions {
   seed?: number;
@@ -156,12 +156,12 @@ export function runBalanceSimulation(configs: readonly CharacterConfig[], option
         state.x = side === 0 ? state.radius * 3 : arenaSize.width - state.radius * 3;
         state.y = arenaSize.height * ((index % teamSize + 1) / (teamSize + 1));
       }
-      if (!teamSize && battleSize >= 4) state.radius *= LARGE_SOLO_RADIUS_MULTIPLIER;
       return state;
     });
     counts = new Map(input.map(({ id }) => [id, counters()]));
     match.init(input, 1, objectiveMode, {
       seed: matchSeed,
+      combatScale: arenaSize.combatScale,
       startingEquipment,
       equipmentFor: (fighter) => options.equipmentAssignments
         ? options.equipmentAssignments.get(fighter.characterId ?? fighter.id) ?? []

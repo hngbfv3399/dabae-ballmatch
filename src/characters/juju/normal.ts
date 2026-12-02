@@ -2,7 +2,7 @@ import type { CharacterBehaviorContext, CharacterState, PlayableCharacterConfig 
 import { isEnemy } from '../targeting';
 import { predictBounce } from '../kinetics';
 
-import { clock, CRUISE_SPEED, direction, distance, findEnemy, insideArena, isInterrupted, isOrdinary, label, percent, safePosition, skillHit, type Point } from '../combatActions';
+import { scaleSkillDistance, clock, CRUISE_SPEED, direction, distance, findSkillEnemy, insideArena, isInterrupted, isOrdinary, label, percent, safePosition, skillHit, type Point } from '../combatActions';
 import { arc, arcs, aura, diamond, disc, path, polar, unitProgress, visualPhase } from '../combatVisuals';
 
 // #region TYPES
@@ -38,13 +38,13 @@ function hit(char: Juju, target: CharacterState, raw: number, kind: 'area' | 'at
   }
 }
 
-function orbitTarget(target: CharacterState, well: GravityWell, phase: NonNullable<Juju['phase']>,
+function orbitTarget(char: Juju, target: CharacterState, well: GravityWell, phase: NonNullable<Juju['phase']>,
   range: number, dt: number) {
   if (range < 1e-6) return;
   const inwardX = (well.x - target.x) / range;
   const inwardY = (well.y - target.y) / range;
-  const cruise = CRUISE_SPEED * target.speed;
-  const wantedRadius = phase === 'orbit' ? C.orbitRadius : 0;
+  const cruise = scaleSkillDistance(char, CRUISE_SPEED * target.speed);
+  const wantedRadius = phase === 'orbit' ? scaleSkillDistance(char, C.orbitRadius) : 0;
   const radialSpeed = Math.max(-cruise * C.pullSpeed,
     Math.min(cruise * C.pullSpeed, (range - wantedRadius) * C.radialCorrection / 60));
   const tangentSpeed = cruise * (phase === 'orbit' ? C.orbitSpeed : phase === 'collapse' ? C.warningOrbit : 0);
@@ -76,10 +76,14 @@ export const jujuConfig: PlayableCharacterConfig = {
   // #endregion
 
   // #region SKILL_TRIGGER
-  canStartSkill(char: Juju, ctx) { return !!findEnemy(char, ctx, C.targetRange); },
+  canStartSkill(char: Juju, ctx) { return !!findSkillEnemy(char, ctx, C.targetRange); },
   onSkillTrigger(char: Juju, ctx) {
-    const target = findEnemy(char, ctx, C.targetRange);
-    char.well = { ...predictBounce(target ?? char, C.predict, ctx), started: clock(ctx), fieldRadius: C.radius, burstRadius: C.collapseRadius, next: {}, damage: {} };
+    const target = findSkillEnemy(char, ctx, C.targetRange);
+    char.well = {
+      ...predictBounce(target ?? char, C.predict, ctx), started: clock(ctx),
+      fieldRadius: scaleSkillDistance(char, C.radius), burstRadius: scaleSkillDistance(char, C.collapseRadius),
+      next: {}, damage: {},
+    };
     char.phase = 'pull';
   },
   // #endregion
@@ -91,16 +95,18 @@ export const jujuConfig: PlayableCharacterConfig = {
     if (char.transferFlash && now >= char.transferFlash.until) char.transferFlash = undefined;
     const well = char.well;
     if (!well) return;
+    const fieldRadius = well.fieldRadius ?? scaleSkillDistance(char, C.radius);
+    const burstRadius = well.burstRadius ?? scaleSkillDistance(char, C.collapseRadius);
     const elapsed = now - well.started;
     char.phase = elapsed < C.inward ? 'pull' : elapsed < C.inward + C.orbit ? 'orbit' : 'collapse';
     const ends = elapsed >= C.inward + C.orbit + C.warning;
     for (const target of ctx.characters) {
       if (!isEnemy(char, target)) continue;
       const separation = distance(well, target);
-      if (ends && separation <= C.collapseRadius) hit(char, target, C.collapseDamage, 'area', well, ctx);
-      if (ends || separation > C.radius) { delete well.next[target.id]; continue; }
+      if (ends && separation <= burstRadius) hit(char, target, C.collapseDamage, 'area', well, ctx);
+      if (ends || separation > fieldRadius) { delete well.next[target.id]; continue; }
       if (!target.airborneHeight && !isInterrupted(target)) {
-        orbitTarget(target, well, char.phase, separation, dt);
+        orbitTarget(char, target, well, char.phase, separation, dt);
       }
       if (now >= (well.next[target.id] ??= now + C.tick)) {
         hit(char, target, C.tickDamage, 'attrition', well, ctx);
@@ -108,7 +114,7 @@ export const jujuConfig: PlayableCharacterConfig = {
       }
     }
     if (ends) {
-      char.burst = { x: well.x, y: well.y, until: now + C.burstDisplay, radius: C.collapseRadius };
+      char.burst = { x: well.x, y: well.y, until: now + C.burstDisplay, radius: burstRadius };
       ctx.createExplosion(well.x, well.y, char.color, 24);
       char.well = char.phase = undefined;
       char.skillActive = false;
@@ -122,9 +128,10 @@ export const jujuConfig: PlayableCharacterConfig = {
       return { finalDamage: damage, blocked: false };
     }
     const outward = direction(attacker, char);
+    const travel = scaleSkillDistance(char, C.escapeDistance);
     for (const turn of [0, Math.PI / 2, -Math.PI / 2, Math.PI]) {
       const angle = outward + turn;
-      const p = insideArena({ x: char.x + Math.cos(angle) * C.escapeDistance, y: char.y + Math.sin(angle) * C.escapeDistance }, char.radius, ctx);
+      const p = insideArena({ x: char.x + Math.cos(angle) * travel, y: char.y + Math.sin(angle) * travel }, char.radius, ctx);
       if (distance(p, char) <= char.radius || !safePosition(char, p, ctx)) continue;
       char.transferFlash = { from: { x: char.x, y: char.y }, to: p, until: clock(ctx) + C.transferDisplay };
       ctx.createExplosion(char.x, char.y, char.color, 12);

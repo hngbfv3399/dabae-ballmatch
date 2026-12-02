@@ -2,7 +2,7 @@ import type { CharacterState, PlayableCharacterConfig } from '../character.inter
 import { isEnemy } from '../targeting';
 import { distanceToSegment } from '../kinetics';
 
-import { direction, aim, clock, CRUISE_SPEED, degrees, findEnemy, isInterrupted, meter, point, setHeading, skillHit, type Point } from '../combatActions';
+import { scaleSkillDistance, direction, aim, clock, CRUISE_SPEED, degrees, findSkillEnemy, isInterrupted, meter, point, setHeading, skillHit, type Point } from '../combatActions';
 import { arc, aura, chevron, path, polar, visualPhase } from '../combatVisuals';
 
 // #region TYPES
@@ -64,10 +64,10 @@ export const yunjiConfig: PlayableCharacterConfig = {
 
   // #region SKILL_TRIGGER
   canStartSkill(char: Yunji, ctx) {
-    return (char.moonlight ?? 0) >= C.minimum && !!findEnemy(char, ctx, C.aimRange);
+    return (char.moonlight ?? 0) >= C.minimum && !!findSkillEnemy(char, ctx, C.aimRange);
   },
   onSkillTrigger(char: Yunji, ctx) {
-    const target = findEnemy(char, ctx, C.aimRange);
+    const target = findSkillEnemy(char, ctx, C.aimRange);
     if (target) aim(char, target, C.turn);
     char.dir = Math.atan2(char.vy, char.vx);
     char.spent = char.moonlight;
@@ -92,7 +92,7 @@ export const yunjiConfig: PlayableCharacterConfig = {
         char.skillDurationLeft = C.recovery;
         if (!isInterrupted(char)) setHeading(char, Math.atan2(char.vy, char.vx), CRUISE_SPEED * char.speed);
       } else {
-        setHeading(char, char.dir!, CRUISE_SPEED * char.speed * C.speed);
+        setHeading(char, char.dir!, scaleSkillDistance(char, CRUISE_SPEED * char.speed * C.speed));
       }
     } else if (char.skillDurationLeft <= 0) {
       char.phase = undefined;
@@ -108,7 +108,7 @@ export const yunjiConfig: PlayableCharacterConfig = {
       if (!isEnemy(char, target) || target.airborneHeight) continue;
       const hit = char.targets![target.id];
       if (hit && (hit.count >= C.maxPerTarget || hit.ready > clock(ctx))) continue;
-      if (!char.trails!.some((path) => distanceToSegment(target, path.start, path.end) <= C.width / 2 + target.radius)) continue;
+      if (!char.trails!.some((path) => distanceToSegment(target, path.start, path.end) <= scaleSkillDistance(char, C.width) / 2 + target.radius)) continue;
       char.targets![target.id] = { count: (hit?.count ?? 0) + 1, ready: clock(ctx) + C.hitInterval };
       char.hits = (char.hits ?? 0) + 1;
       skillHit(ctx, char, target, C.flat + (char.spent ?? 0) * C.perMoonlight, 'impact');
@@ -144,7 +144,7 @@ export const yunjiConfig: PlayableCharacterConfig = {
     }
     for (const trail of char.trails ?? []) {
       const heading = direction(trail.start, trail.end);
-      path(canvas, [trail.start, trail.end], '#fc7599', C.width, 0.22);
+      path(canvas, [trail.start, trail.end], '#fc7599', scaleSkillDistance(char, C.width), 0.22);
       path(canvas, [trail.start, trail.end], '#ffc4d0', 3.5, 0.82);
       const tail = polar(trail.end, heading + Math.PI, 10);
       arc(canvas, tail, 18, heading - 1.1, 2.2, '#fff3de', 2.5, 0.88);

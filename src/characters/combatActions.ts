@@ -14,6 +14,7 @@ export const clock = (ctx: CharacterBehaviorContext) => ctx.time ?? 0;
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 export const direction = (a: Point, b: Point) => Math.atan2(b.y - a.y, b.x - a.x);
 export const point = ({ x, y }: Point): Point => ({ x, y });
+export const scaleSkillDistance = (source: Pick<CharacterState, 'combatScale'>, value: number) => value * (source.combatScale ?? 1);
 export const isOrdinary = (kind: DamageKind): kind is MatchupDamageKind =>
   kind !== 'reflection' && kind !== 'self' && kind !== 'fixedHp' && kind !== 'gossip';
 
@@ -29,6 +30,10 @@ export function findEnemy(char: CharacterState, ctx: CharacterBehaviorContext, r
     bestDistance = separation;
   }
   return best;
+}
+
+export function findSkillEnemy(char: CharacterState, ctx: CharacterBehaviorContext, range: number) {
+  return findEnemy(char, ctx, scaleSkillDistance(char, range));
 }
 
 export function isInterrupted(char: CharacterState) {
@@ -143,9 +148,9 @@ export function updateMarks(marks: Record<string, TimedMark>, ctx: CharacterBeha
   }
 }
 
-export function shoot(from: Point, angle: number, speed: number, reach: number, radius: number, damage: number): Shot {
-  const shot: Shot = { ...point(from), vx: 0, vy: 0, remaining: reach, radius, damage };
-  setHeading(shot, angle, speed);
+export function shoot(from: Point & Pick<CharacterState, 'combatScale'>, angle: number, speed: number, reach: number, radius: number, damage: number): Shot {
+  const shot: Shot = { ...point(from), vx: 0, vy: 0, remaining: scaleSkillDistance(from, reach), radius: scaleSkillDistance(from, radius), damage };
+  setHeading(shot, angle, scaleSkillDistance(from, speed));
   return shot;
 }
 

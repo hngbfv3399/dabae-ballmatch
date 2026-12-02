@@ -144,6 +144,7 @@ export interface PlayableCharacterConfig extends CharacterConfig {
 }
 
 export interface CharacterState extends CharacterConfig {
+  combatScale?: number;   // 전장 기준 볼과 스킬의 거리 배율
   stepTravel?: number;
   previousX?: number;
   previousY?: number;

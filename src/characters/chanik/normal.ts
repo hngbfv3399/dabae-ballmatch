@@ -2,7 +2,7 @@ import type { CharacterBehaviorContext, CharacterState, PlayableCharacterConfig 
 import { isEnemy } from '../targeting';
 import { predictBounce } from '../kinetics';
 
-import { clock, distance, findEnemy, ring, skillHit, status, type Point } from '../combatActions';
+import { scaleSkillDistance, clock, distance, findSkillEnemy, ring, skillHit, status, type Point } from '../combatActions';
 import { arc, arcs, aura, chevron, path, polar, reticle, unitProgress, visualPhase } from '../combatVisuals';
 
 // #region TYPES
@@ -57,7 +57,7 @@ export const chanikConfig: PlayableCharacterConfig = {
   // #endregion
 
   // #region SKILL_TRIGGER
-  canStartSkill(char: Chanik, ctx) { return !!findEnemy(char, ctx, C.range); },
+  canStartSkill(char: Chanik, ctx) { return !!findSkillEnemy(char, ctx, C.range); },
   onSkillTrigger(char: Chanik, ctx) {
     char.barrage = { launched: 0, nextShot: clock(ctx), shells: [], damage: {}, nextTick: {} };
   },
@@ -69,7 +69,7 @@ export const chanikConfig: PlayableCharacterConfig = {
     if (!barrage) return;
     const now = clock(ctx);
     if (barrage.launched < C.shells && now >= barrage.nextShot) {
-      const enemy = findEnemy(char, ctx, C.range);
+      const enemy = findSkillEnemy(char, ctx, C.range);
       if (enemy) barrage.shells.push({ ...predictBounce(enemy, C.predict, ctx), impactAt: now + C.warning,
         fadesAt: now + C.warning + C.zoneTime, impacted: false });
       barrage.launched++;
@@ -83,7 +83,7 @@ export const chanikConfig: PlayableCharacterConfig = {
       if (shell.impacted || now < shell.impactAt) continue;
       shell.impacted = true;
       for (const target of ctx.characters) {
-        if (isEnemy(char, target) && distance(shell, target) <= C.radius) {
+        if (isEnemy(char, target) && distance(shell, target) <= scaleSkillDistance(char, C.radius)) {
           hit(char, target, C.damage, 'area', barrage, ctx);
           barrage.nextTick[target.id] ??= now + C.tick;
         }
@@ -91,7 +91,7 @@ export const chanikConfig: PlayableCharacterConfig = {
       ctx.createExplosion(shell.x, shell.y, char.color, 12);
     }
     for (const target of ctx.characters) {
-      if (!isEnemy(char, target) || !barrage.shells.some((shell) => shell.impacted && now < shell.fadesAt && distance(shell, target) <= C.radius)) continue;
+      if (!isEnemy(char, target) || !barrage.shells.some((shell) => shell.impacted && now < shell.fadesAt && distance(shell, target) <= scaleSkillDistance(char, C.radius))) continue;
       const due = barrage.nextTick[target.id] ??= now + C.tick;
       if (now >= due) {
         hit(char, target, C.tickDamage, 'attrition', barrage, ctx);
@@ -111,21 +111,22 @@ export const chanikConfig: PlayableCharacterConfig = {
 
   // #region RENDER
   onRenderBackground(char: Chanik, canvas, _width, _height, frame) {
+    const radius = scaleSkillDistance(char, C.radius);
     for (const shell of char.barrage?.shells ?? []) {
-      ring(canvas, shell, C.radius, shell.impacted ? '#ed811f' : '#ffd26f', !shell.impacted);
+      ring(canvas, shell, radius, shell.impacted ? '#ed811f' : '#ffd26f', !shell.impacted);
       if (!shell.impacted) {
-        reticle(canvas, shell, C.radius * 0.63, '#ffd26f', visualPhase(frame, 0.5), 1.6);
-        for (const angle of [-Math.PI / 2, 0, Math.PI / 2, Math.PI]) chevron(canvas, polar(shell, angle, C.radius - 9), angle + Math.PI, 8, '#fff2b8');
+        reticle(canvas, shell, radius * 0.63, '#ffd26f', visualPhase(frame, 0.5), 1.6);
+        for (const angle of [-Math.PI / 2, 0, Math.PI / 2, Math.PI]) chevron(canvas, polar(shell, angle, radius - 9), angle + Math.PI, 8, '#fff2b8');
         const p = unitProgress(1 - (shell.impactAt - frame.time) / C.warning);
-        arc(canvas, shell, C.radius, -Math.PI / 2, Math.PI * 2 * p, '#fff4bc', 3);
+        arc(canvas, shell, radius, -Math.PI / 2, Math.PI * 2 * p, '#fff4bc', 3);
       } else {
         const age = frame.time - shell.impactAt;
-        aura(canvas, shell, C.radius, '#ff713c', 0.45);
+        aura(canvas, shell, radius, '#ff713c', 0.45);
         if (age < 0.30) {
-          const shock = frame.reducedMotion ? C.radius : C.radius * unitProgress(age / 0.30);
+          const shock = frame.reducedMotion ? radius : radius * unitProgress(age / 0.30);
           arc(canvas, shell, shock, 0, Math.PI * 2, '#fff3ce', 4, 0.75);
         }
-        arcs(canvas, shell, C.radius * 0.72, '#ffc276', 5, visualPhase(frame, 0.35), 0.65, 1.7, 0.62);
+        arcs(canvas, shell, radius * 0.72, '#ffc276', 5, visualPhase(frame, 0.35), 0.65, 1.7, 0.62);
       }
     }
   },

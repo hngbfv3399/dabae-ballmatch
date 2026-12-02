@@ -1,7 +1,7 @@
 import type { CharacterState, PlayableCharacterConfig } from '../character.interface';
 import { isEnemy } from '../targeting';
 
-import { aim, clock, CRUISE_SPEED, degrees, direction, distance, findEnemy, isInterrupted, line, setHeading, skillHit, status } from '../combatActions';
+import { scaleSkillDistance, aim, clock, CRUISE_SPEED, degrees, direction, distance, findSkillEnemy, isInterrupted, line, setHeading, skillHit, status } from '../combatActions';
 import { aura, beam, chevron, disc, path, polar, visualPhase } from '../combatVisuals';
 
 // #region TYPES
@@ -68,11 +68,11 @@ export const seunghwanConfig: PlayableCharacterConfig = {
 
   // #region SKILL_TRIGGER
   canStartSkill(char: Seunghwan, ctx) {
-    const target = findEnemy(char, ctx, C.range);
+    const target = findSkillEnemy(char, ctx, C.range);
     return !!target && target.airborneHeight === undefined && (char.lockouts?.[target.id] ?? 0) <= clock(ctx);
   },
   onSkillTrigger(char: Seunghwan, ctx) {
-    const target = findEnemy(char, ctx, C.range) ?? char;
+    const target = findSkillEnemy(char, ctx, C.range) ?? char;
     char.heading = direction(char, target);
     char.phase = 'charge';
     char.timer = C.range / (CRUISE_SPEED * char.speed * C.chargeSpeed * 60);
@@ -85,8 +85,8 @@ export const seunghwanConfig: PlayableCharacterConfig = {
     char.now = now;
     if (!char.phase) {
       if (char.skillGauge >= C.stepGauge && now >= (char.steerAt ?? 0) && !isInterrupted(char)) {
-        const target = findEnemy(char, ctx, C.stepMax);
-        if (target && distance(char, target) >= C.stepMin) {
+        const target = findSkillEnemy(char, ctx, C.stepMax);
+        if (target && distance(char, target) >= scaleSkillDistance(char, C.stepMin)) {
           aim(char, target, C.stepTurn);
           char.steerAt = now + C.stepInterval;
         }
@@ -101,7 +101,7 @@ export const seunghwanConfig: PlayableCharacterConfig = {
     if (isInterrupted(char)) { release(char); return; }
     if (char.phase === 'charge') {
       if (char.timer <= 0) release(char);
-      else setHeading(char, char.heading!, CRUISE_SPEED * char.speed * C.chargeSpeed);
+      else setHeading(char, char.heading!, scaleSkillDistance(char, CRUISE_SPEED * char.speed * C.chargeSpeed));
       return;
     }
     const captive = char.captive;
@@ -112,9 +112,9 @@ export const seunghwanConfig: PlayableCharacterConfig = {
     }
     if (char.phase === 'grab') {
       aim(char, captive, C.captureTurn * dt);
-      setHeading(char, Math.atan2(char.vy, char.vx), CRUISE_SPEED * char.speed * C.captureSpeed);
+      setHeading(char, Math.atan2(char.vy, char.vx), scaleSkillDistance(char, CRUISE_SPEED * char.speed * C.captureSpeed));
       if (char.timer > 1e-9) return;
-      if (distance(char, captive) > char.radius + captive.radius + C.captureMargin ||
+      if (distance(char, captive) > char.radius + captive.radius + scaleSkillDistance(char, C.captureMargin) ||
           ctx.applyRestraint(char, captive) === false) {
         release(char);
         return;
@@ -150,7 +150,7 @@ export const seunghwanConfig: PlayableCharacterConfig = {
       release(char);
       return;
     }
-    setHeading(char, direction(char, target), CRUISE_SPEED * char.speed * C.captureSpeed);
+    setHeading(char, direction(char, target), scaleSkillDistance(char, CRUISE_SPEED * char.speed * C.captureSpeed));
     char.captive = target;
     char.captiveUntil = undefined;
     char.phase = 'grab';
@@ -179,7 +179,7 @@ export const seunghwanConfig: PlayableCharacterConfig = {
       for (const offset of [-0.45, 0.45]) chevron(canvas, polar(char, heading + offset, radius + 9), heading, 7, '#ffbc7f', 2);
     }
     if (char.phase === 'charge') {
-      line(canvas, char, polar(char, heading, C.range), '#ffb278', 2.5, true);
+      line(canvas, char, polar(char, heading, scaleSkillDistance(char, C.range)), '#ffb278', 2.5, true);
       for (let i = 1; i <= 3; i++) chevron(canvas, polar(char, heading, radius + i * 14), heading, 10, '#ffe0b6');
     }
     const captive = char.captive;

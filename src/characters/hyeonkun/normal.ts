@@ -1,7 +1,7 @@
 import type { CharacterState, PlayableCharacterConfig } from '../character.interface';
 
 import { getBasicAttackStats, rollBasicAttack } from '../../maingame/battleItems';
-import { advanceShot, aim, clock, degrees, direction, distance, findEnemy, isInterrupted, point, renderShot, shoot, status, type Point, type Shot } from '../combatActions';
+import { scaleSkillDistance, advanceShot, aim, clock, degrees, direction, distance, findSkillEnemy, isInterrupted, point, renderShot, shoot, status, type Point, type Shot } from '../combatActions';
 import { arc, arcs, aura, path, polar, visualPhase } from '../combatVisuals';
 
 // #region TYPES
@@ -24,7 +24,7 @@ const C = SKILL_CONSTANTS;
 
 // #region HELPERS
 function hidden(char: Hyeonkun) {
-  return !!char.smoke && (char.now ?? 0) >= (char.revealUntil ?? 0) && distance(char, char.smoke) <= C.radius;
+  return !!char.smoke && (char.now ?? 0) >= (char.revealUntil ?? 0) && distance(char, char.smoke) <= scaleSkillDistance(char, C.radius);
 }
 // #endregion
 
@@ -50,9 +50,9 @@ export const hyeonkunConfig: PlayableCharacterConfig = {
   // #endregion
 
   // #region SKILL_TRIGGER
-  canStartSkill(char: Hyeonkun, ctx) { return clock(ctx) >= (char.recoverAt ?? 0) && !!findEnemy(char, ctx, C.throwReach); },
+  canStartSkill(char: Hyeonkun, ctx) { return clock(ctx) >= (char.recoverAt ?? 0) && !!findSkillEnemy(char, ctx, C.throwReach); },
   onSkillTrigger(char: Hyeonkun, ctx) {
-    const target = findEnemy(char, ctx, C.deployRange);
+    const target = findSkillEnemy(char, ctx, C.deployRange);
     const center = target ? { x: (char.x + target.x) / 2, y: (char.y + target.y) / 2 } : point(char);
     char.smoke = { ...center, expires: clock(ctx) + C.duration, hits: 0, ready: {} };
     char.steerAt = clock(ctx);
@@ -69,14 +69,14 @@ export const hyeonkunConfig: PlayableCharacterConfig = {
       char.skillActive = false;
     }
     const cloud = char.smoke;
-    if (cloud && distance(char, cloud) > C.radius && now >= (char.steerAt ?? 0) && !isInterrupted(char)) {
+    if (cloud && distance(char, cloud) > scaleSkillDistance(char, C.radius) && now >= (char.steerAt ?? 0) && !isInterrupted(char)) {
       aim(char, cloud, C.turn);
       char.steerAt = now + C.steerInterval;
     }
     char.shots = char.shots?.filter((shot) => {
       const { target, ended } = advanceShot(char, shot, dt, ctx);
       if (!target) return !ended;
-      const bonus = cloud && cloud.hits < C.cap && now >= (cloud.ready[target.id] ?? 0) && distance(cloud, target) <= C.radius;
+      const bonus = cloud && cloud.hits < C.cap && now >= (cloud.ready[target.id] ?? 0) && distance(cloud, target) <= scaleSkillDistance(char, C.radius);
       const dealt = ctx.dealHpDamage(char, target, shot.damage + (bonus ? C.bonus : 0), { kind: 'projectile', text: bonus ? '연막 투척' : '재떨이' });
       if (bonus && dealt > 0) {
         cloud.hits++;
@@ -102,15 +102,16 @@ export const hyeonkunConfig: PlayableCharacterConfig = {
 
   // #region RENDER
   onRenderBackground(char: Hyeonkun, canvas, _width, _height, frame) {
+    const radius = scaleSkillDistance(char, C.radius);
     const smoke = char.smoke;
     if (!smoke) return;
-    arc(canvas, smoke, C.radius, 0, Math.PI * 2, '#9ed9cb', 1.6, 0.46);
-    aura(canvas, smoke, C.radius, '#879f9f', 0.46);
+    arc(canvas, smoke, radius, 0, Math.PI * 2, '#9ed9cb', 1.6, 0.46);
+    aura(canvas, smoke, radius, '#879f9f', 0.46);
     for (let i = 0; i < 6; i++) {
       const angle = i * Math.PI / 3 + visualPhase(frame, 0.53);
-      aura(canvas, polar(smoke, angle, C.radius * 0.48), C.radius * 0.49, i % 2 ? '#9eb5ac' : '#6e9692', 0.29);
+      aura(canvas, polar(smoke, angle, radius * 0.48), radius * 0.49, i % 2 ? '#9eb5ac' : '#6e9692', 0.29);
     }
-    arcs(canvas, smoke, C.radius * 0.86, '#cbe9de', 4, visualPhase(frame, 0.35), 0.63, 1.3, 0.36);
+    arcs(canvas, smoke, radius * 0.86, '#cbe9de', 4, visualPhase(frame, 0.35), 0.63, 1.3, 0.36);
   },
   onRenderExtra(char: Hyeonkun, canvas, radius, frame) {
     if (hidden(char)) arcs(canvas, char, radius + 7, '#c4eadd', 3, visualPhase(frame, -0.55), 0.48, 1.7);

@@ -305,107 +305,62 @@
         </div>
       </div>
 
-      <!-- 캐릭터 상세 설명 모달 -->
-      <div id="char-detail-modal" class="modal-overlay hidden">
-        <div class="modal-content card" style="max-width: 580px; width: 90%; max-height: 85vh; padding: 2rem; display: flex; flex-direction: column; overflow: hidden; border-color: rgba(255, 255, 255, 0.15); box-shadow: 0 0 35px rgba(255, 255, 255, 0.05); text-align: left;">
-          <!-- 모달 헤더 (이름, 역할군) -->
-          <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: 1.2rem; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.8rem;">
-            <div style="display: flex; align-items: center; gap: 0.8rem;">
-              <h2 id="detail-char-name" style="margin: 0; font-family: 'Orbit', sans-serif; font-weight: 800; font-size: 1.8rem; color: #fff;">캐릭터명</h2>
-              <span id="detail-char-role-badge" style="font-size: 0.78rem; font-weight: 800; padding: 3px 10px; border-radius: 12px; font-family: 'Orbit', sans-serif;">역할군</span>
-            </div>
-            <button id="detail-close-btn" class="btn btn-secondary" style="font-size: 0.85rem; padding: 0.35rem 0.8rem; cursor: pointer;">✕ 닫기</button>
+      <dialog id="char-detail-modal" class="character-detail" aria-labelledby="detail-char-name">
+        <header class="character-detail-header">
+          <div id="detail-char-avatar-container" aria-hidden="true"></div>
+          <div class="character-detail-identity">
+            <h2 id="detail-char-name"></h2>
+            <span id="detail-char-role-badge" class="character-detail-role"></span>
           </div>
+          <form method="dialog">
+            <button type="submit" class="character-detail-close" autofocus>닫기</button>
+          </form>
+        </header>
 
-          <!-- 모달 바디 (스크롤 가능한 콘텐츠) -->
-          <div style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 1.2rem; text-align: left; padding-right: 0.3rem;">
-            <!-- 프로필 & 설명 -->
-            <div style="display: flex; gap: 1.2rem; align-items: center; flex-wrap: wrap; background: rgba(255,255,255,0.015); border: 1px solid rgba(255,255,255,0.03); border-radius: 10px; padding: 1rem;">
-              <div id="detail-char-avatar-container" style="flex-shrink: 0;"></div>
-              <div id="detail-char-desc" style="flex: 1; min-width: 200px; font-size: 0.88rem; line-height: 1.5; color: var(--text-secondary);">
-                상세 설명글이 들어갑니다.
-              </div>
+        <div class="character-detail-scroll" tabindex="0" role="region" aria-label="캐릭터 상세 정보">
+          <p id="detail-char-desc" class="character-detail-summary"></p>
+          <dl id="detail-core-stats" class="character-detail-metrics" aria-label="핵심 능력치"></dl>
+
+          <section class="character-detail-skill" aria-labelledby="detail-skill-name">
+            <p class="character-detail-skill-label">고유 스킬</p>
+            <h3 id="detail-skill-name"></h3>
+            <p id="detail-skill-desc"></p>
+            <p id="detail-arena-scaling" class="character-detail-arena-note"></p>
+            <div id="detail-passive" class="character-detail-passive" hidden>
+              <h4>패시브 · 고유 자원</h4>
+              <p id="detail-passive-desc"></p>
             </div>
+          </section>
 
-            <dl id="detail-character-profile" class="detail-damage-sources" aria-label="전투 특성"></dl>
-
-            <section aria-labelledby="detail-physics-heading">
-              <h3 id="detail-physics-heading" class="detail-damage-heading">충돌 물리</h3>
-              <dl id="detail-physics-stats" class="detail-damage-sources"></dl>
-            </section>
-
-            <section aria-labelledby="detail-damage-heading">
-              <h3 id="detail-damage-heading" class="detail-damage-heading">주는 피해 유형</h3>
-              <dl id="detail-damage-sources" class="detail-damage-sources"></dl>
-            </section>
-
-            <section aria-labelledby="detail-equipment-heading">
-              <h3 id="detail-equipment-heading" class="detail-damage-heading">장비 궁합</h3>
-              <p id="detail-equipment-note" class="detail-equipment-note"></p>
-              <dl id="detail-equipment-list" class="hud-item-details"></dl>
-            </section>
-
-            <!-- 스탯 그래프 부문 -->
-            <div>
-              <h3 style="margin-top: 0; margin-bottom: 0.8rem; font-family: 'Orbit', sans-serif; font-size: 1.05rem; color: #fff; display: flex; align-items: center; gap: 0.3rem;">📊 시뮬레이션 기본 능력치</h3>
-              <div class="detail-stats-grid" style="display: flex; flex-direction: column; gap: 0.7rem; background: rgba(0, 0, 0, 0.15); border-radius: 10px; padding: 1rem; border: 1px solid rgba(255,255,255,0.02);">
-                <!-- HP -->
-                <div style="display: flex; align-items: center; gap: 1rem;">
-                  <span style="font-size: 0.75rem; width: 75px; color: var(--text-secondary); font-weight: 700;">체력 (HP)</span>
-                  <div style="flex: 1; height: 8px; background: rgba(255,255,255,0.05); border-radius: 4px; overflow: hidden;">
-                    <div id="detail-stat-bar-hp" style="height: 100%; width: 0%; background: linear-gradient(90deg, #ff4d4d 0%, #ff8080 100%); transition: width 0.3s ease-out;"></div>
-                  </div>
-                  <span id="detail-stat-val-hp" style="font-size: 0.85rem; font-family: monospace; width: 35px; text-align: right; color: #fff;">0</span>
-                </div>
-                <!-- ATK -->
-                <div style="display: flex; align-items: center; gap: 1rem;">
-                  <span style="font-size: 0.75rem; width: 75px; color: var(--text-secondary); font-weight: 700;">공격력 (ATK)</span>
-                  <div style="flex: 1; height: 8px; background: rgba(255,255,255,0.05); border-radius: 4px; overflow: hidden;">
-                    <div id="detail-stat-bar-atk" style="height: 100%; width: 0%; background: linear-gradient(90deg, #ff9f43 0%, #ffb976 100%); transition: width 0.3s ease-out;"></div>
-                  </div>
-                  <span id="detail-stat-val-atk" style="font-size: 0.85rem; font-family: monospace; width: 35px; text-align: right; color: #fff;">0</span>
-                </div>
-                <!-- SPEED -->
-                <div style="display: flex; align-items: center; gap: 1rem;">
-                  <span style="font-size: 0.75rem; width: 75px; color: var(--text-secondary); font-weight: 700;">속도 (SPD)</span>
-                  <div style="flex: 1; height: 8px; background: rgba(255,255,255,0.05); border-radius: 4px; overflow: hidden;">
-                    <div id="detail-stat-bar-speed" style="height: 100%; width: 0%; background: linear-gradient(90deg, #2ed573 0%, #7bed9f 100%); transition: width 0.3s ease-out;"></div>
-                  </div>
-                  <span id="detail-stat-val-speed" style="font-size: 0.85rem; font-family: monospace; width: 35px; text-align: right; color: #fff;">0</span>
-                </div>
-                <dl class="detail-damage-sources detail-extra-stats">
-                  <dt>기본 방어력</dt><dd id="detail-stat-val-defense"></dd>
-                  <dt>평타 치명타율</dt><dd id="detail-stat-val-critical-chance"></dd>
-                  <dt>치명타 피해 배율</dt><dd id="detail-stat-val-critical-multiplier"></dd>
-                  <dt>충돌 반지름</dt><dd id="detail-stat-val-radius"></dd>
-                  <dt>기본 공격 사거리</dt><dd id="detail-stat-val-range"></dd>
-                  <dt>스킬 자동 충전</dt><dd id="detail-stat-val-charge"></dd>
-                </dl>
-              </div>
+          <div class="character-detail-columns">
+            <div class="character-detail-column">
+              <section class="character-detail-panel" aria-labelledby="detail-profile-heading">
+                <h3 id="detail-profile-heading">전투 특성</h3>
+                <dl id="detail-character-profile" class="character-detail-facts character-detail-facts--prose"></dl>
+              </section>
+              <section class="character-detail-panel" aria-labelledby="detail-damage-heading">
+                <h3 id="detail-damage-heading">주는 피해 유형</h3>
+                <dl id="detail-damage-sources" class="character-detail-facts"></dl>
+                <h3 class="character-detail-subgroup">받는 피해 상성</h3>
+                <dl id="detail-matchups" class="character-detail-facts character-detail-facts--prose"></dl>
+              </section>
             </div>
-
-            <div>
-              <h3 style="margin: 0 0 0.45rem; font-size: 1rem;">받는 피해 상성</h3>
-              <p id="detail-matchup-resistances" style="margin: 0 0 0.25rem; font-size: 0.85rem; color: var(--text-secondary);"></p>
-              <p id="detail-matchup-weaknesses" style="margin: 0; font-size: 0.85rem; color: var(--text-secondary);"></p>
-            </div>
-
-            <!-- 스킬 정보 부문 -->
-            <div>
-              <h3 style="margin-top: 0; margin-bottom: 0.8rem; font-family: 'Orbit', sans-serif; font-size: 1.05rem; color: #fff; display: flex; align-items: center; gap: 0.3rem;">⚡ 보유 고유 기술</h3>
-              <div style="background: rgba(255, 255, 255, 0.015); border: 1px solid rgba(255, 255, 255, 0.03); border-radius: 10px; padding: 1.2rem; display: flex; flex-direction: column; gap: 0.5rem;">
-                <div style="display: flex; justify-content: space-between; align-items: center;">
-                  <strong id="detail-skill-name" style="font-size: 1rem; color: var(--neon-yellow); font-family: 'Orbit', sans-serif;">스킬명</strong>
-                </div>
-                <div id="detail-skill-desc" style="font-size: 0.85rem; line-height: 1.6; color: var(--text-primary); margin-top: 0.3rem;">
-                  스킬 설명글이 들어갑니다.
-                </div>
-              </div>
+            <div class="character-detail-column">
+              <section class="character-detail-panel" aria-labelledby="detail-stats-heading">
+                <h3 id="detail-stats-heading">상세 능력치</h3>
+                <dl id="detail-base-stats" class="character-detail-facts"></dl>
+                <h3 class="character-detail-subgroup">충돌 물리</h3>
+                <dl id="detail-physics-stats" class="character-detail-facts"></dl>
+              </section>
+              <section class="character-detail-panel" aria-labelledby="detail-equipment-heading">
+                <h3 id="detail-equipment-heading">장비 궁합</h3>
+                <p id="detail-equipment-note" class="character-detail-equipment-note"></p>
+                <dl id="detail-equipment-list" class="hud-item-details"></dl>
+              </section>
             </div>
           </div>
         </div>
-      </div>
-    </div>
+      </dialog>
     </div>
 
     <script type="module" src="/src/main.ts"></script>

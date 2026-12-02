@@ -781,10 +781,8 @@ body {
 .equipment-live-state { display: block; color: #9aead0; font-size: 0.68rem; }
 .battle-equipment-results { width: 100%; text-align: left; }
 .battle-equipment-results summary { cursor: pointer; font-weight: 700; margin-bottom: 0.45rem; }
-.detail-equipment-note { margin-bottom: 0.6rem; color: var(--text-secondary); font-size: 0.8rem; }
 .hud-equipment-stats { color: #e2e5f2; font-size: 0.72rem; line-height: 1.4; }
 
-.detail-damage-sources.detail-extra-stats { padding: 0; background: transparent; border: 0; }
 
 @media (max-width: 980px) {
   #app { padding: 1rem; justify-content: flex-start; }
@@ -1967,35 +1965,6 @@ body {
   text-shadow: 0 0 4px rgba(255, 215, 0, 0.2);
 }
 
-.char-detail-trigger-btn:hover {
-  background: rgba(0, 0, 0, 0.7) !important;
-  border-color: rgba(255, 255, 255, 0.45) !important;
-  transform: scale(1.05);
-}
-
-/* 상세 보기 모달 커스텀 아바타 크기 */
-.detail-avatar-img {
-  width: 70px;
-  height: 70px;
-  border-radius: 50%;
-  object-fit: cover;
-  background: #111;
-}
-
-.avatar-text.detail-avatar-img {
-  display: flex !important;
-  font-size: 1.6rem;
-  font-weight: 800;
-  color: #fff;
-  margin-bottom: 0;
-}
-
-/* 스탯 게이지 수치 스타일 */
-#detail-stat-val-hp, #detail-stat-val-atk, #detail-stat-val-speed {
-  font-weight: 700;
-  text-shadow: 0 0 6px rgba(255, 255, 255, 0.15);
-}
-
 /* 게임 모드 전용 CSS 스타일링 */
 .mode-tab {
   transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
@@ -2081,11 +2050,11 @@ body {
 .random-item-rules { margin-top: 0.35rem; color: var(--text-secondary); font-size: 0.75rem; line-height: 1.45; }
 
 .lobby-main { grid-template-columns: minmax(0, 1fr) 290px; align-items: start; gap: 1.25rem; }
-.roster-panel { min-width: 0; padding: 1.25rem; border-top: 1px solid rgba(255,255,255,0.14); background: rgba(6, 8, 20, 0.38); }
+.roster-panel { container: roster / inline-size; min-width: 0; padding: 1.25rem; border-top: 1px solid rgba(255,255,255,0.14); background: rgba(6, 8, 20, 0.38); }
 .character-grid { display: flex; flex-direction: column; gap: 0.38rem; }
 .character-row {
   display: grid;
-  grid-template-columns: 30px minmax(180px, 1.35fr) minmax(180px, 1fr) minmax(105px, 0.55fr) auto auto;
+  grid-template-columns: 30px minmax(0, 1.35fr) minmax(0, 1fr) minmax(4.25rem, 0.55fr) auto auto;
   align-items: center;
   gap: 0.65rem;
   min-height: 64px;
@@ -2100,8 +2069,10 @@ body {
 .character-row.selected { background: linear-gradient(90deg, rgba(0,242,254,0.16), rgba(127,0,255,0.08)); border-left: 4px solid var(--neon-cyan); }
 .character-row .tier-card-badge { position: static; width: 25px; height: 25px; display: grid; place-items: center; border-radius: 3px; font-size: 0.7rem; }
 .row-identity { min-width: 0; gap: 0.55rem; }
-.character-row .avatar-img, .character-row .avatar-text { width: 38px; height: 38px; flex: 0 0 38px; font-size: 0.68rem; }
-.character-row .char-name { margin: 0; font-size: 1rem; line-height: 1.1; }
+.row-identity-text { min-width: 0; }
+.row-name { display: flex; align-items: center; flex-wrap: wrap; gap: 0.25rem 0.4rem; }
+.character-row .avatar-img, .character-row .avatar-text { width: 38px; height: 38px; flex: 0 0 38px; margin: 0; font-size: 0.68rem; }
+.character-row .char-name { min-width: 0; margin: 0; font-size: 1rem; line-height: 1.1; overflow-wrap: anywhere; }
 .row-archetype { color: var(--neon-cyan); margin-inline-end: 0.25rem; }
 
 .row-skill-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 0.2rem; color: #969dbd; font-size: 0.7rem; }
@@ -2111,7 +2082,19 @@ body {
 .row-winrate { color: #9298b5; font-size: 0.66rem; white-space: nowrap; }
 .row-winrate strong { display: block; color: var(--neon-yellow); font-size: 0.9rem; }
 .row-winrate small { color: #747b99; font-size: 0.62rem; }
-.character-row .char-detail-trigger-btn { border: 1px solid rgba(255,255,255,0.16); border-radius: 4px; background: transparent; color: #cfd4ea; padding: 0.35rem 0.48rem; cursor: pointer; font-size: 0.68rem; }
+.character-row .char-detail-trigger-btn {
+  min-height: 36px;
+  padding: 0.3rem 0.62rem;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 5px;
+  background: transparent;
+  color: #e2e7f8;
+  cursor: pointer;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+.character-row .char-detail-trigger-btn:hover { border-color: var(--neon-cyan); color: #fff; }
+.character-row .char-detail-trigger-btn:focus-visible { outline: 2px solid var(--neon-cyan); outline-offset: 2px; }
 .character-row .char-history { display: none; }
 .row-team-selector { gap: 0.35rem; }
 .row-team-selector button { min-width: 65px; padding: 0.36rem 0.45rem !important; font-size: 0.64rem !important; }
@@ -2142,11 +2125,14 @@ body {
   .combat-settings-panel { width: 100%; }
   .combat-setting-block { align-items: flex-start; flex-direction: column; }
   .roster-panel { padding: 0.85rem 0.55rem; }
+}
+
+@container roster (max-width: 34rem) {
   .character-row { grid-template-columns: 26px minmax(0, 1fr) auto; gap: 0.45rem; min-height: 58px; padding: 0.45rem; }
   .character-row .tier-card-badge { width: 22px; height: 22px; font-size: 0.62rem; }
   .character-row .avatar-img, .character-row .avatar-text { width: 34px; height: 34px; flex-basis: 34px; }
   .row-stats, .row-winrate { display: none; }
-  .character-row .char-detail-trigger-btn { font-size: 0.62rem; }
+  .character-row .char-detail-trigger-btn { min-width: 44px; min-height: 44px; }
   .row-team-selector { grid-column: 2 / -1; grid-row: 2; }
   .row-team-selector button { flex: 1; }
 }
@@ -2162,33 +2148,187 @@ body {
 .stats-reset-btn:disabled { cursor: wait; opacity: 0.68; }
 @media (max-width: 620px) { .stats-reset-zone { align-items: stretch; flex-direction: column; } .stats-reset-btn { width: 100%; } }
 
-.detail-damage-heading {
-  margin: 0 0 0.45rem;
-  font-size: 1rem;
+/* Character details */
+.character-detail {
+  --detail-cyan: #00ffff;
+  --detail-pink: #ff006e;
+  --character-color: var(--detail-cyan);
+  --detail-border: rgba(208, 214, 255, 0.17);
+  --detail-muted: #b7bbd5;
+  --detail-padding: clamp(0.8rem, 2.6vw, 1.55rem);
+  width: min(52rem, calc(100% - 1.25rem));
+  max-width: none;
+  max-height: min(50rem, calc(100vh - 1.25rem));
+  max-height: min(50rem, calc(100dvh - 1.25rem));
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--detail-border);
+  border-radius: 14px;
+  background: #0a0014;
+  color: #f3f4ff;
+  box-shadow: 0 15px 60px #000a, 0 0 32px #00ffff14;
+  color-scheme: dark;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
 }
 
-.detail-damage-sources {
+.character-detail[open] { display: flex; flex-direction: column; }
+.character-detail::backdrop { background: #06030bd9; }
+body:has(.character-detail[open]) { overflow: hidden; }
+
+.character-detail-header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: 0.4rem 0.8rem;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  flex: none;
+  gap: clamp(0.6rem, 2.2vw, 1.1rem);
+  padding: 0.85rem var(--detail-padding);
+  border-bottom: 1px solid var(--detail-border);
+  background:
+    repeating-linear-gradient(0deg, transparent 0 3px, #f1d9ff0b 3px 4px),
+    linear-gradient(105deg, #00ffff22, #ff006e20 85%);
+}
+
+.character-detail-identity h2 {
+  color: #fff;
+  font-family: 'Orbit', sans-serif;
+  font-size: clamp(1.25rem, 4vw, 1.85rem);
+  line-height: 1.2;
+}
+
+.character-detail-role {
+  display: inline-block;
+  margin-top: 0.25rem;
+  color: #b0fcff;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.detail-avatar-img {
+  width: clamp(2.65rem, 8vw, 3.85rem);
+  height: clamp(2.65rem, 8vw, 3.85rem);
   margin: 0;
-  padding: 0.75rem 0.9rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.025);
+  border-color: var(--character-color);
+  background: #110c22;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--character-color) 42%, transparent);
+}
+
+img.detail-avatar-img { display: block; }
+.avatar-text.detail-avatar-img { font: 700 clamp(0.7rem, 2.35vw, 1rem) 'Orbit', sans-serif; text-align: center; }
+
+.character-detail-close {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--detail-border);
+  border-radius: 6px;
+  background: #141024;
+  color: #f1f3ff;
+  font-size: 0.83rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.character-detail-close:hover { border-color: var(--detail-cyan); }
+.character-detail-close:focus-visible,
+.character-detail-scroll:focus-visible { outline: 2px solid var(--detail-cyan); outline-offset: -3px; }
+
+.character-detail-scroll {
+  flex: 0 1 auto;
+  min-height: 0;
+  padding: var(--detail-padding);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  font-size: 0.92rem;
+  line-height: 1.65;
+}
+
+.character-detail-scroll,
+.character-detail-scroll * { user-select: text; }
+
+.character-detail-summary {
+  margin-bottom: 0.85rem;
+  color: var(--detail-muted);
+}
+
+.character-detail-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+  margin-bottom: 0.9rem;
+}
+
+.character-detail-metrics > div {
+  min-width: 0;
+  padding: 0.5rem clamp(0.4rem, 2vw, 0.85rem);
+  border: 1px solid var(--detail-border);
+  border-top-color: #00ffff66;
+  border-radius: 6px;
+  background: #132032;
+}
+
+.character-detail-metrics dt { color: var(--detail-muted); font-size: 0.8rem; }
+.character-detail-metrics dd {
+  margin: 0;
+  color: #edfeff;
+  font-family: 'Orbit', ui-monospace, monospace;
+  font-size: clamp(1rem, 3.5vw, 1.5rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.character-detail-skill,
+.character-detail-panel {
+  min-width: 0;
+  padding: clamp(0.7rem, 2vw, 1rem);
+  border: 1px solid var(--detail-border);
+  border-radius: 8px;
+  background: #130f23;
+}
+
+.character-detail-skill {
+  margin-bottom: 0.85rem;
+  border-inline-start: 3px solid var(--detail-pink);
+  background: linear-gradient(120deg, #ff006e13, transparent 58%), #161126;
+}
+
+.character-detail-skill-label { color: #ffadd1; font-size: 0.78rem; font-weight: 700; }
+.character-detail-skill h3 { margin-bottom: 0.3rem; font-size: clamp(1.12rem, 3.6vw, 1.45rem); }
+.character-detail-arena-note { margin-top: 0.45rem; color: var(--detail-muted); font-size: 0.82rem; }
+.character-detail-passive { margin-top: 0.7rem; padding-top: 0.65rem; border-top: 1px solid var(--detail-border); }
+.character-detail-passive h4 { margin-bottom: 0.18rem; color: #b0fcff; font-size: 0.82rem; }
+.character-detail-passive p { color: var(--detail-muted); }
+#detail-skill-desc, #detail-passive-desc, .character-detail-equipment-note { white-space: pre-line; }
+
+.character-detail-columns,
+.character-detail-column { display: grid; gap: 0.85rem; align-content: start; min-width: 0; }
+.character-detail-columns { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: start; }
+.character-detail-panel h3 { margin-bottom: 0.4rem; font-size: 1rem; line-height: 1.3; }
+.character-detail-panel .character-detail-subgroup { margin-top: 0.75rem; }
+
+.character-detail-facts { margin: 0; }
+.character-detail-facts > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.7fr);
+  align-items: baseline;
+  gap: 0.55rem;
+  padding: 0.34rem 0;
+  border-top: 1px solid var(--detail-border);
   font-size: 0.85rem;
 }
 
-.detail-damage-sources dt {
-  color: var(--text-primary);
-  overflow-wrap: anywhere;
-}
+.character-detail-facts dt { color: var(--detail-muted); }
+.character-detail-facts dd { margin: 0; color: #d4eaff; text-align: end; font-variant-numeric: tabular-nums; }
+.character-detail-facts--prose > div { grid-template-columns: minmax(0, 5.25rem) minmax(0, 1fr); }
+.character-detail-facts--prose dd { color: #e5e7f5; text-align: start; }
+.character-detail-equipment-note { margin-bottom: 0.6rem; color: var(--detail-muted); font-size: 0.85rem; }
+.character-detail-equipment-note:empty { display: none; }
+.character-detail .hud-item-detail { padding: 0.35rem 0.6rem; background: #ffffff08; font-size: 0.82rem; line-height: 1.5; }
 
-.detail-damage-sources dd {
-  margin: 0;
-  color: #a8ddff;
-  font-weight: 700;
-  text-align: right;
-  white-space: nowrap;
+@media (max-width: 42rem) {
+  .character-detail-columns { grid-template-columns: minmax(0, 1fr); }
 }

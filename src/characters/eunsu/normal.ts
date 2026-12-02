@@ -2,7 +2,7 @@ import type { CharacterBehaviorContext, CharacterState, PlayableCharacterConfig 
 import { isEnemy } from '../targeting';
 import { distanceToSegment } from '../kinetics';
 
-import { aim, clock, degrees, distance, findEnemy, isInterrupted, line, percent, point, safePosition, skillHit } from '../combatActions';
+import { scaleSkillDistance, aim, clock, degrees, distance, findSkillEnemy, isInterrupted, line, percent, point, safePosition, skillHit } from '../combatActions';
 import { arcs, aura, beam, diamond, reticle, visualPhase } from '../combatVisuals';
 
 // #region TYPES
@@ -29,7 +29,7 @@ const C = SKILL_CONSTANTS;
 
 // #region HELPERS
 function spawnPosition(char: Eunsu, radius: number, ctx: CharacterBehaviorContext) {
-  const spread = char.radius + radius + C.spawnMargin;
+  const spread = char.radius + radius + scaleSkillDistance(char, C.spawnMargin);
   const heading = Math.atan2(char.vy, char.vx);
   for (const offset of [Math.PI, Math.PI / 2, -Math.PI / 2, 0]) {
     const angle = heading + offset;
@@ -71,13 +71,13 @@ export const eunsuConfig: PlayableCharacterConfig = {
 
   // #region SKILL_TRIGGER
   onSkillTrigger(char: Eunsu, ctx) {
-    const radius = C.stats.radius * C.radiusRatio;
+    const radius = char.radius * C.radiusRatio;
     const position = spawnPosition(char, radius, ctx);
     if (!position) { char.expires = clock(ctx) + C.swapWarning; return; }
     const maxHp = C.stats.maxHp * C.hpRatio;
     const clone: CharacterState = {
       id: char.id + ':mirror', ownerId: char.id, name: char.name + ' 분신', color: char.color, role: char.role,
-      teamId: char.teamId, radius, maxHp, hp: maxHp, speed: char.speed, physics: char.physics,
+      teamId: char.teamId, combatScale: char.combatScale, radius, maxHp, hp: maxHp, speed: char.speed, physics: char.physics,
       attackPower: C.stats.attackPower * C.attackRatio, baseAttackRange: char.baseAttackRange,
       skillName: '', skillDescription: '', detailedDescription: '', skillChargeRate: 0, skillChargeFromCombat: false,
       ...position, vx: char.vx, vy: char.vy, skillGauge: 0, isDead: false, baseAttackCooldown: 0, skillCooldown: 0,
@@ -130,11 +130,11 @@ export const eunsuConfig: PlayableCharacterConfig = {
   },
   onAfterPhysics(char: Eunsu, ctx) {
     const clone = char.clone;
-    if (!clone || clone.isDead || distance(char, clone) > C.connectRange) return;
+    if (!clone || clone.isDead || distance(char, clone) > scaleSkillDistance(char, C.connectRange)) return;
     for (const enemy of ctx.characters) {
       if ((char.hits ?? 0) >= C.crossCap) break;
       if (!isEnemy(char, enemy) || clock(ctx) < (char.ready![enemy.id] ?? 0) ||
-          distanceToSegment(enemy, char, clone) > C.crossRadius) continue;
+          distanceToSegment(enemy, char, clone) > scaleSkillDistance(char, C.crossRadius)) continue;
       char.hits = (char.hits ?? 0) + 1;
       char.ready![enemy.id] = clock(ctx) + C.crossInterval;
       skillHit(ctx, char, enemy, C.crossDamage, 'disruption');
@@ -145,7 +145,7 @@ export const eunsuConfig: PlayableCharacterConfig = {
   // #region COLLISION
   onWallCollision(char: Eunsu, ctx) {
     if (char.skillActive || char.skillGauge < C.approachGauge || isInterrupted(char)) return;
-    const target = findEnemy(char, ctx, C.approachRange);
+    const target = findSkillEnemy(char, ctx, C.approachRange);
     if (target) aim(char, target, C.approachTurn);
   },
   // #endregion
@@ -158,14 +158,14 @@ export const eunsuConfig: PlayableCharacterConfig = {
   onRenderExtra(char: Eunsu, canvas, radius, frame) {
     const clone = char.clone;
     if (!clone || clone.isDead) return;
-    const canCrossAttack = distance(char, clone) <= C.connectRange && (char.hits ?? 0) < C.crossCap;
+    const canCrossAttack = distance(char, clone) <= scaleSkillDistance(char, C.connectRange) && (char.hits ?? 0) < C.crossCap;
     aura(canvas, clone, clone.radius * 1.55, '#ff62cf', 0.45);
     arcs(canvas, clone, clone.radius + 7, '#ffb4ea', 3, visualPhase(frame, -1.2), 0.66, 2.8);
     if (canCrossAttack) {
       canvas.save();
       canvas.globalAlpha *= 0.14;
       canvas.lineCap = 'round';
-      line(canvas, char, clone, '#ff8dde', C.crossRadius * 2);
+      line(canvas, char, clone, '#ff8dde', scaleSkillDistance(char, C.crossRadius) * 2);
       canvas.restore();
       beam(canvas, char, clone, '#ffa4e5', 2.8, visualPhase(frame, 7));
     } else line(canvas, char, clone, '#f978c8', 1.5, true);

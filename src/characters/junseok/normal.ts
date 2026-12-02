@@ -2,7 +2,7 @@ import type { CharacterState, PlayableCharacterConfig } from '../character.inter
 import { isEnemy } from '../targeting';
 import { predictBounce } from '../kinetics';
 
-import { direction, distance, clock, findEnemy, insideArena, line, meter, skillHit, type Point } from '../combatActions';
+import { scaleSkillDistance, direction, distance, clock, findSkillEnemy, insideArena, line, meter, skillHit, type Point } from '../combatActions';
 import { chevron, diamond, path, polar, reticle, visualPhase } from '../combatVisuals';
 
 // #region TYPES
@@ -59,12 +59,12 @@ export const junseokConfig: PlayableCharacterConfig = {
   // #endregion
 
   // #region SKILL_TRIGGER
-  canStartSkill(char: Junseok, ctx) { return !!findEnemy(char, ctx, C.range); },
+  canStartSkill(char: Junseok, ctx) { return !!findSkillEnemy(char, ctx, C.range); },
   onSkillTrigger(char: Junseok, ctx) {
-    const target = findEnemy(char, ctx, C.range) ?? char;
+    const target = findSkillEnemy(char, ctx, C.range) ?? char;
     const heading = Math.atan2(target.vy, target.vx) + Math.PI / 2;
-    const dx = Math.cos(heading) * C.length / 2;
-    const dy = Math.sin(heading) * C.length / 2;
+    const dx = Math.cos(heading) * scaleSkillDistance(char, C.length) / 2;
+    const dy = Math.sin(heading) * scaleSkillDistance(char, C.length) / 2;
     const times = (char.intel ?? 0) >= C.extraLine ? C.predictions : C.predictions.slice(0, 1);
     char.lines = times.map((seconds) => {
       const center = predictBounce(target, seconds, ctx);

@@ -1,7 +1,7 @@
 import type { CharacterBehaviorContext, CharacterState, PlayableCharacterConfig } from '../character.interface';
 
 import { getBasicAttackStats, rollBasicAttack } from '../../maingame/battleItems';
-import { advanceShot, degrees, direction, findEnemy, firstShotContact, label, moveShot, renderShot, shoot, skillHit, type Shot } from '../combatActions';
+import { advanceShot, degrees, direction, findSkillEnemy, firstShotContact, label, moveShot, renderShot, shoot, skillHit, type Shot } from '../combatActions';
 import { steerVelocity } from '../kinetics';
 import { arcs, aura, disc, path, polar, visualPhase } from '../combatVisuals';
 
@@ -54,7 +54,7 @@ function moveBank(char: Myeongseok, ball: BankShot, dt: number, ctx: CharacterBe
     if (end <= segment) ball.vy *= -1;
     ball.bounces++;
     if (ball.bounces !== 1) continue;
-    const target = findEnemy(char, ctx, C.range);
+    const target = findSkillEnemy(char, ctx, C.range);
     if (!target) continue;
     const x = ball.vx, y = ball.vy;
     steerVelocity(ball, target, C.firstTurn);
@@ -87,9 +87,9 @@ export const myeongseokConfig: PlayableCharacterConfig = {
   // #endregion
 
   // #region SKILL_TRIGGER
-  canStartSkill(char: Myeongseok, ctx) { return !!findEnemy(char, ctx, C.range); },
+  canStartSkill(char: Myeongseok, ctx) { return !!findSkillEnemy(char, ctx, C.range); },
   onSkillTrigger(char: Myeongseok, ctx) {
-    const enemy = findEnemy(char, ctx, C.range);
+    const enemy = findSkillEnemy(char, ctx, C.range);
     if (!enemy) return;
     char.ball = { ...shoot(char, direction(char, enemy), C.speed, C.lifetime * C.speed, C.radius, C.damage),
       bounces: 0, targets: [], budget: C.budget, rewarded: false };

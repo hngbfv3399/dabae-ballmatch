@@ -1,7 +1,7 @@
 import type { CharacterBehaviorContext, CharacterState, PlayableCharacterConfig } from '../character.interface';
 
 import { predictBounce } from '../kinetics';
-import { absorb, degrees, distance, findEnemy, advanceShot, clock, direction, isOrdinary, line, meter, percent, renderShot, shoot, skillHit, type Shot } from '../combatActions';
+import { scaleSkillDistance, absorb, degrees, distance, findSkillEnemy, advanceShot, clock, direction, isOrdinary, line, meter, percent, renderShot, shoot, skillHit, type Shot } from '../combatActions';
 import { arcs, aura, diamond, path, polar, visualPhase } from '../combatVisuals';
 
 // #region TYPES
@@ -79,8 +79,8 @@ export const jiwooConfig: PlayableCharacterConfig = {
     if (char.phase === 'guard') {
       const angle = char.shards?.at(-1)?.angle;
       if (angle !== undefined) {
-        const target = findEnemy(char, ctx, C.range);
-        const estimate = target ? predictBounce(target, distance(char, target) / C.speed, ctx) : undefined;
+        const target = findSkillEnemy(char, ctx, C.range);
+        const estimate = target ? predictBounce(target, distance(char, target) / scaleSkillDistance(char, C.speed), ctx) : undefined;
         const candidate = estimate ? direction(char, estimate) : angle;
         const delta = Math.atan2(Math.sin(candidate - angle), Math.cos(candidate - angle));
         const heading = Math.abs(delta) <= C.turn ? candidate : angle;
@@ -129,7 +129,7 @@ export const jiwooConfig: PlayableCharacterConfig = {
       aura(canvas, char, radius * 1.45, '#bda5ff', 0.4);
       arcs(canvas, char, radius + 9, '#dcd0ff', 6, visualPhase(frame, 0.8), 0.7, 1.4);
       const heading = char.shards?.at(-1)?.angle;
-      if (heading !== undefined) line(canvas, char, polar(char, heading, C.range), char.color, 2, true);
+      if (heading !== undefined) line(canvas, char, polar(char, heading, scaleSkillDistance(char, C.range)), char.color, 2, true);
     }
     if (char.echo) {
       const heading = Math.atan2(char.echo.vy, char.echo.vx);

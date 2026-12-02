@@ -33,7 +33,7 @@ const results = opponents.map((opponent) => {
   for (let round = 0; round < rounds; round++) {
     const entries = round % 2 ? [opponent, juju] : [juju, opponent];
     match.init(entries.map((entry, index) => createCharacterState(entry, index, 2, arena.width, arena.height)),
-      1, 'deathmatch', { seed: seed + Math.floor(round / 2), startingEquipment });
+      1, 'deathmatch', { seed: seed + Math.floor(round / 2), combatScale: arena.combatScale, startingEquipment });
     let resolved = false;
     for (let step = 0; step < 95 / BATTLE_STEP; step++) {
       appliedDamage = false;

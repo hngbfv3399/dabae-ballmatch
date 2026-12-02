@@ -1,4 +1,4 @@
-import { LARGE_SOLO_RADIUS_MULTIPLIER } from "./maps/soloLargeArena";
+import { soloLargeArena } from "./maps/soloLargeArena";
 import "./style.css";
 import "./characters/hyeonkun/smoke.css";
 import "./predictions.css";
@@ -27,7 +27,7 @@ import { getBasicAttackStats, getDefense, supportsEquipment } from "./maingame/b
 import { describeEquipment, EQUIPMENT_CATEGORIES, EQUIPMENT_ITEMS, ITEM_GRADES } from "./maingame/equipmentCatalog";
 import { CHARACTER_EQUIPMENT_FIT } from "./maingame/equipmentFit";
 import { getRemainingTeamHp } from "./maingame/matchResults";
-import { getBaseCharacterStats, SKILL_TRIGGER_LABELS } from "./characters/characterStats";
+import { SKILL_TRIGGER_LABELS } from "./characters/characterStats";
 import { rosterId, summonOwnerId } from "./characters/targeting";
 import { getCharacterStatusEffects } from "./maingame/statusEffects";
 import { initPatchNotesSubscription, convexClient } from "./convexClient";
@@ -690,12 +690,17 @@ function initLobby(preserveSelections = false) {
 
     const currentTier = char.tier || "C";
     card.innerHTML = `
-      ${modeBadgeHTML}
       <span class="tier-card-badge tier-badge-${currentTier.toLowerCase()}">${currentTier}</span>
-      <div class="row-identity">${getAvatarHTML(char.name, char.image)}<div><div class="char-name">${char.name}</div><div class="row-skill-name"><span class="row-archetype">${char.profile.archetype}</span> ${char.skillName}</div></div></div>
+      <div class="row-identity">
+        ${getAvatarHTML(char.name, char.image)}
+        <div class="row-identity-text">
+          <div class="row-name"><div class="char-name">${char.name}</div>${modeBadgeHTML}</div>
+          <div class="row-skill-name"><span class="row-archetype">${char.profile.archetype}</span> ${char.skillName}</div>
+        </div>
+      </div>
       <div class="char-stats row-stats"><span>HP <b>${char.maxHp}</b></span><span>SPD <b>${char.speed.toFixed(1)}x</b></span><span>ATK <b>${char.attackPower}</b></span></div>
       <div class="row-winrate">승률 <strong class="text-neon-yellow">${winRateStr}</strong><small>${wins}승/${games}판</small></div>
-      <button class="char-detail-trigger-btn" data-id="${char.id}" title="상세 설명 보기">정보</button>
+      <button type="button" class="char-detail-trigger-btn" aria-haspopup="dialog" aria-controls="char-detail-modal" aria-label="${char.name} 정보">정보</button>
       <div class="char-history">
         <span class="avg-rank-val">${avgRank}위</span><span class="mvp-count-val">${mvpCount}회</span><span class="text-neon-green">${dmgDealt}</span><span class="text-neon-red">${dmgTaken}</span><span class="text-neon-red">${worstKillerStr}</span><span class="text-neon-green">${bestVictimStr}</span>
       </div>
@@ -703,11 +708,11 @@ function initLobby(preserveSelections = false) {
     `;
 
     // 상세 정보 버튼 이벤트 리스너 바인딩
-    const detailBtn = card.querySelector(".char-detail-trigger-btn");
+    const detailBtn = card.querySelector<HTMLButtonElement>(".char-detail-trigger-btn");
     if (detailBtn) {
       detailBtn.addEventListener("click", (e) => {
         e.stopPropagation(); // 카드 선택 차단
-        openCharacterDetail(char.id);
+        openCharacterDetail(char.id, detailBtn);
       });
     }
 
@@ -845,7 +850,8 @@ function startGame() {
   isPracticeMode = false; // 표준 대전 모드로 보정
 
   const selectedConfigs = availableCharacters.filter((char) => selectedIds.has(char.id));
-  applyArenaToCanvas(getArenaForMatch(currentMode, selectedConfigs.length, teamGameType));
+  const arena = getArenaForMatch(currentMode, selectedConfigs.length, teamGameType);
+  applyArenaToCanvas(arena);
 
   lobbyView.classList.add("hidden");
   gameView.classList.remove("hidden");
@@ -855,8 +861,6 @@ function startGame() {
   document.getElementById("team-battle-header")?.classList.toggle("hidden", currentMode !== "team");
 
   const total = selectedConfigs.length;
-  const isLargeSoloMatch = currentMode === "solo" && total >= 4;
-
   const initialStates = selectedConfigs.map((config, index) => {
     const state = createCharacterState(
       config,
@@ -865,8 +869,6 @@ function startGame() {
       gameCanvas.width,
       gameCanvas.height,
     );
-    if (isLargeSoloMatch) state.radius *= LARGE_SOLO_RADIUS_MULTIPLIER;
-
     if (currentMode === "team") state.teamId = selectedRedIds.has(state.id) ? 1 : 2;
     state.cooldownMultiplier = 1.0;
     state.damageMultiplier = 1.0;
@@ -913,6 +915,7 @@ function startGame() {
     initialStates,
     speedMultiplier,
     currentMode === "team" ? teamGameType : "deathmatch",
+    { combatScale: arena.combatScale },
   );
 }
 
@@ -1698,21 +1701,12 @@ function updateLobbyUI() {
 // ==========================================
 // 캐릭터 상세 모달 및 역할군 필터 이벤트 핸들링
 // ==========================================
-const detailCloseBtn = document.getElementById("detail-close-btn");
-const charDetailModal = document.getElementById("char-detail-modal");
+const charDetailModal = document.querySelector<HTMLDialogElement>("#char-detail-modal");
+const charDetailScroll = charDetailModal?.querySelector<HTMLElement>(".character-detail-scroll");
 
-if (detailCloseBtn && charDetailModal) {
-  detailCloseBtn.addEventListener("click", () => {
-    charDetailModal.classList.add("hidden");
-  });
-
-  // 모달 영역 외 바깥 클릭 시 닫기
-  charDetailModal.addEventListener("click", (e) => {
-    if (e.target === charDetailModal) {
-      charDetailModal.classList.add("hidden");
-    }
-  });
-}
+charDetailModal?.addEventListener("click", (event) => {
+  if (event.target === charDetailModal) charDetailModal.close();
+});
 
 // 역할군 필터 탭 바인딩
 const roleTabs = document.querySelectorAll(".role-tab");
@@ -1725,191 +1719,115 @@ roleTabs.forEach((tab) => {
   });
 });
 
-function openCharacterDetail(charId: string) {
-  const char = availableCharacters.find((c) => c.id === charId);
-  if (!char) return;
+const detailRoleLabels = {
+  Nuker: "누커",
+  Sniper: "저격수",
+  Speedster: "기동형",
+  Guardian: "수호형",
+  Juggernaut: "돌격형",
+  Disabler: "제어형",
+  Summoner: "소환형",
+  Specialist: "변수형",
+  Supporter: "지원형",
+} satisfies Record<CharacterState["role"], string>;
 
-  if (!charDetailModal) return;
+function setDetailText(id: string, value: string) {
+  const target = document.getElementById(id);
+  if (target) target.textContent = value;
+}
 
-  // 이름 주입
-  const nameEl = document.getElementById("detail-char-name");
-  if (nameEl) nameEl.textContent = char.name;
+function createDetailEntry(label: string, value: string) {
+  const group = document.createElement("div");
+  const term = document.createElement("dt");
+  const description = document.createElement("dd");
+  term.textContent = label;
+  description.textContent = value;
+  group.append(term, description);
+  return group;
+}
 
-  // 역할군 배지 주입
-  const roleEl = document.getElementById("detail-char-role-badge");
-  if (roleEl) {
-    const roleMap: Record<string, { label: string; color: string }> = {
-      Nuker: { label: "🔥 누커", color: "#ff3366" },
-      Sniper: { label: "🎯 저격수", color: "#ff2d55" },
-      Speedster: { label: "⚡ 기동형", color: "#ffd700" },
-      Guardian: { label: "🛡️ 수호형", color: "#33cc66" },
-      Juggernaut: { label: "🦖 돌격형", color: "#ff8c00" },
-      Disabler: { label: "🌀 제어형", color: "#00bfff" },
-      Summoner: { label: "🌪️ 소환형", color: "#ff007f" },
-      Specialist: { label: "🎰 변수형", color: "#9933ff" },
-      Supporter: { label: "🧪 지원형", color: "#888888" },
-    };
-    const roleInfo = roleMap[char.role] || {
-      label: char.role,
-      color: "#888888",
-    };
-    roleEl.textContent = roleInfo.label;
-    roleEl.style.backgroundColor = `${roleInfo.color}25`;
-    roleEl.style.border = `1px solid ${roleInfo.color}80`;
-    roleEl.style.color = roleInfo.color;
-  }
-
-  // 아바타 렌더링
-  const avatarContainer = document.getElementById(
-    "detail-char-avatar-container",
+function renderDetailEntries(id: string, entries: readonly (readonly [string, string])[]) {
+  document.getElementById(id)?.replaceChildren(
+    ...entries.map(([label, value]) => createDetailEntry(label, value)),
   );
-  if (avatarContainer) {
-    avatarContainer.innerHTML = getAvatarHTML(
-      char.name,
-      char.image,
-      "detail-avatar-img",
-    );
-    const avatarEl = avatarContainer.firstElementChild as HTMLElement;
-    if (avatarEl) {
-      avatarEl.style.width = "70px";
-      avatarEl.style.height = "70px";
-      avatarEl.style.border = `2px solid ${char.color}`;
-      avatarEl.style.boxShadow = `0 0 12px ${char.color}50`;
-      if (avatarEl.classList.contains("avatar-text")) {
-        avatarEl.style.background = `radial-gradient(circle, ${char.color}35 0%, rgba(0,0,0,0.6) 100%)`;
-      }
-    }
+}
+
+function openCharacterDetail(charId: string, trigger: HTMLButtonElement) {
+  const char = registeredCharacters.get(charId);
+  if (!char || !charDetailModal) return;
+
+  charDetailModal.style.setProperty("--character-color", char.color);
+  setDetailText("detail-char-name", char.name);
+  setDetailText("detail-char-role-badge", detailRoleLabels[char.role]);
+  setDetailText("detail-char-desc", char.detailedDescription);
+  setDetailText("detail-skill-name", char.skillName);
+  setDetailText("detail-skill-desc", char.skillDescription);
+  setDetailText("detail-arena-scaling", `${soloLargeArena.name}에서는 볼 크기와 스킬·평타의 거리가 ${formatCombatNumber(soloLargeArena.combatScale ?? 1)}배로 적용됩니다.`);
+
+  const passive = document.getElementById("detail-passive");
+  if (passive) passive.hidden = !char.passiveDescription;
+  setDetailText("detail-passive-desc", char.passiveDescription ?? "");
+
+  const avatar = document.getElementById("detail-char-avatar-container");
+  if (avatar) avatar.innerHTML = getAvatarHTML(char.name, char.image, "detail-avatar-img");
+
+  const [health, attack, defense, speed, ...stats] = getBattleBaseStatEntries(char);
+  renderDetailEntries("detail-core-stats", [health, attack, speed]);
+  renderDetailEntries("detail-base-stats", [defense, ...stats]);
+  renderDetailEntries("detail-physics-stats", getBattlePhysicsStatEntries(char));
+
+  const { archetype, secondary, movement, trigger: skillTrigger, strength, weakness } = char.profile;
+  renderDetailEntries("detail-character-profile", [
+    ["전투 유형", [archetype, secondary].filter(Boolean).join(" · ")],
+    ["이동 방식", movement],
+    ["스킬 발동", SKILL_TRIGGER_LABELS[skillTrigger]],
+    ["강점", strength],
+    ["약점", weakness],
+  ]);
+
+  const damageSources = [...char.damageSources];
+  if (!char.replaceBasicAttack) {
+    damageSources.unshift({
+      label: "기본 공격",
+      kind: char.attackPower > 0 ? DEFAULT_BASIC_DAMAGE_KIND : "none",
+    });
   }
+  renderDetailEntries("detail-damage-sources", damageSources.map(({ label, kind }) => [label, DAMAGE_SOURCE_LABELS[kind]]));
 
-  // 상세 설명 주입
-  const descEl = document.getElementById("detail-char-desc");
-  if (descEl) descEl.textContent = char.detailedDescription;
-
-  const profileEl = document.getElementById("detail-character-profile");
-  if (profileEl) {
-    const { archetype, secondary, movement, trigger, strength, weakness } = char.profile;
-    const entries = document.createDocumentFragment();
-    for (const [label, value] of [
-      ["전투 유형", [archetype, secondary].filter(Boolean).join(" · ")],
-      ["이동 방식", movement],
-      ["스킬 발동", SKILL_TRIGGER_LABELS[trigger]],
-      ["강점", strength],
-      ["약점", weakness],
-      ["패시브 · 고유 자원", char.passiveDescription ?? "—"],
-    ]) {
-      const term = document.createElement("dt");
-      term.textContent = label;
-      const description = document.createElement("dd");
-      description.textContent = value;
-      entries.append(term, description);
-    }
-    profileEl.replaceChildren(entries);
-  }
-
-  const physicsEl = document.getElementById("detail-physics-stats");
-  if (physicsEl) {
-    const entries = document.createDocumentFragment();
-    for (const [label, value] of getBattlePhysicsStatEntries(char)) {
-      const name = document.createElement("dt");
-      name.textContent = label;
-      const stat = document.createElement("dd");
-      stat.textContent = value;
-      entries.append(name, stat);
-    }
-    physicsEl.replaceChildren(entries);
-  }
-
-  const damageSourcesEl = document.getElementById("detail-damage-sources");
-  if (damageSourcesEl) {
-    const damageSources = [...(char.damageSources ?? [])];
-    if (!char.replaceBasicAttack) {
-      damageSources.unshift({
-        label: "기본 공격",
-        kind: char.attackPower > 0 ? DEFAULT_BASIC_DAMAGE_KIND : "none",
-      });
-    }
-    const entries = document.createDocumentFragment();
-    for (const source of damageSources) {
-      const attack = document.createElement("dt");
-      attack.textContent = source.label;
-      const damageType = document.createElement("dd");
-      damageType.textContent = DAMAGE_SOURCE_LABELS[source.kind];
-      entries.append(attack, damageType);
-    }
-    damageSourcesEl.replaceChildren(entries);
-  }
-
-  const fit = CHARACTER_EQUIPMENT_FIT[char.id];
-  const equipmentNote = document.getElementById("detail-equipment-note");
-  const equipmentList = document.getElementById("detail-equipment-list");
-  if (equipmentNote && equipmentList) {
-    const excluded = EQUIPMENT_ITEMS.filter((item) => !supportsEquipment(char, item)).map(({ name }) => name);
-    equipmentNote.textContent = [fit?.note, excluded.length && `추첨 제외 · ${excluded.join(", ")}`].filter(Boolean).join(" ");
-    equipmentList.innerHTML = (fit?.featured ?? []).map((id) => {
-      const item = EQUIPMENT_ITEMS.find((equipment) => equipment.id === id);
-      if (!item) return "";
-      return `<div class="hud-item-detail" data-item-grade="${item.grade}">
-        <dt>${item.name}</dt><dd>${equipmentDescriptions.get(id)}</dd>
-      </div>`;
-    }).join("");
-  }
-
-  const damageKinds = Object.keys(MATCHUP_DAMAGE_LABELS) as MatchupDamageKind[];
   const resistances: string[] = [];
   const weaknesses: string[] = [];
-  for (const kind of damageKinds) {
+  for (const kind of Object.keys(MATCHUP_DAMAGE_LABELS) as MatchupDamageKind[]) {
     const percent = getDamageTakenPercent(char.damageTakenPercent, kind);
     const label = `${MATCHUP_DAMAGE_LABELS[kind]} ${percent}%`;
     if (percent < 100) resistances.push(label);
     if (percent > 100) weaknesses.push(label);
   }
-  const resistanceEl = document.getElementById("detail-matchup-resistances");
-  if (resistanceEl) resistanceEl.textContent = `저항 · ${resistances.join(" · ")}`;
-  const weaknessEl = document.getElementById("detail-matchup-weaknesses");
-  if (weaknessEl) weaknessEl.textContent = `약점 · ${weaknesses.join(" · ")}`;
+  renderDetailEntries("detail-matchups", [
+    ["저항", resistances.join(" · ") || "없음"],
+    ["약점", weaknesses.join(" · ") || "없음"],
+  ]);
 
-  // 스탯 게이지 채우기
-  const baseStats = getBaseCharacterStats(char);
-  const hpPercent = Math.min(100, (baseStats.maxHp / 200) * 100);
-  const hpBar = document.getElementById("detail-stat-bar-hp");
-  if (hpBar) hpBar.style.width = `${hpPercent}%`;
-  const hpVal = document.getElementById("detail-stat-val-hp");
-  if (hpVal) hpVal.textContent = baseStats.maxHp.toString();
+  const fit = CHARACTER_EQUIPMENT_FIT[char.id];
+  const excluded = EQUIPMENT_ITEMS.filter((item) => !supportsEquipment(char, item)).map(({ name }) => name);
+  setDetailText("detail-equipment-note", [
+    fit?.note,
+    excluded.length ? `추첨 제외 · ${excluded.join(", ")}` : "",
+  ].filter(Boolean).join("\n"));
+  const equipment = (fit?.featured ?? []).flatMap((id) => {
+    const item = EQUIPMENT_ITEMS.find((entry) => entry.id === id);
+    if (!item) return [];
+    const group = createDetailEntry(item.name, equipmentDescriptions.get(id) ?? "");
+    group.className = "hud-item-detail";
+    group.dataset.itemGrade = item.grade;
+    return [group];
+  });
+  document.getElementById("detail-equipment-list")?.replaceChildren(...equipment);
 
-  const atkPercent = Math.min(100, (baseStats.attackPower / 30) * 100);
-  const atkBar = document.getElementById("detail-stat-bar-atk");
-  if (atkBar) atkBar.style.width = `${atkPercent}%`;
-  const atkVal = document.getElementById("detail-stat-val-atk");
-  if (atkVal) atkVal.textContent = baseStats.attackPower.toString();
-
-  const speedPercent = Math.min(100, (baseStats.speed / 2.0) * 100);
-  const speedBar = document.getElementById("detail-stat-bar-speed");
-  if (speedBar) speedBar.style.width = `${speedPercent}%`;
-  const speedVal = document.getElementById("detail-stat-val-speed");
-  if (speedVal) speedVal.textContent = `${formatCombatNumber(baseStats.speed)}x`;
-  const defenseVal = document.getElementById("detail-stat-val-defense");
-  if (defenseVal) defenseVal.textContent = formatCombatNumber(baseStats.defense);
-  const criticalChanceVal = document.getElementById("detail-stat-val-critical-chance");
-  if (criticalChanceVal) criticalChanceVal.textContent = `${formatCombatNumber(baseStats.criticalChance * 100)}%`;
-  const criticalMultiplierVal = document.getElementById("detail-stat-val-critical-multiplier");
-  if (criticalMultiplierVal) criticalMultiplierVal.textContent = `${formatCombatNumber(baseStats.criticalMultiplier)}배`;
-  const radiusVal = document.getElementById("detail-stat-val-radius");
-  if (radiusVal) radiusVal.textContent = `${baseStats.radius}px`;
-  const rangeVal = document.getElementById("detail-stat-val-range");
-  if (rangeVal) rangeVal.textContent = `${baseStats.baseAttackRange}px`;
-  const chargeVal = document.getElementById("detail-stat-val-charge");
-  if (chargeVal) chargeVal.textContent = `${formatCombatNumber(baseStats.skillChargeRate)}%p/초`;
-
-  // 스킬 정보
-  const skillNameEl = document.getElementById("detail-skill-name");
-  if (skillNameEl) {
-    skillNameEl.textContent = char.skillName;
-    skillNameEl.style.color = char.color;
+  if (!charDetailModal.open) {
+    trigger.focus({ preventScroll: true });
+    charDetailModal.showModal();
   }
-  const skillDescEl = document.getElementById("detail-skill-desc");
-  if (skillDescEl) skillDescEl.textContent = char.skillDescription;
-
-  charDetailModal.classList.remove("hidden");
+  if (charDetailScroll) charDetailScroll.scrollTop = 0;
 }
 
 // Initialize Game Mode Tab Selection

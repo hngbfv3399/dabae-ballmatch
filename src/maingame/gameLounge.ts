@@ -7,7 +7,7 @@ import { createSeededRandom, deriveBattleSeed } from "./battleRandom";
 import { DEFAULT_BASIC_DAMAGE_KIND, getDamageTakenPercent } from "../characters/damageMatchups";
 import type { DamageEvent } from "../characters/damageMatchups";
 import { getBaseCharacterPhysics } from "../characters/characterStats";
-import { aim, degrees, distance, findEnemy, insideArena, isInterrupted, safePosition } from "../characters/combatActions";
+import { aim, degrees, distance, findEnemy, insideArena, isInterrupted, safePosition, scaleSkillDistance } from "../characters/combatActions";
 import { isEnemy, rosterId, summonOwnerId } from "../characters/targeting";
 import { formatCombatNumber } from "../formatCombatNumber";
 import { DUEL_FRAME_RATE, encodeDuelFrame } from "./duelPlayback";
@@ -586,7 +586,7 @@ export class GameLounge {
     selectedCharacters: CharacterState[],
     simulationSpeed: number = 1.0,
     teamGameType: TeamGameType = "deathmatch",
-    options: { seed?: number; startingEquipment?: boolean; equipmentFor?: (fighter: CharacterState) => readonly EquipmentItem[] } = {},
+    options: { seed?: number; combatScale?: number; startingEquipment?: boolean; equipmentFor?: (fighter: CharacterState) => readonly EquipmentItem[] } = {},
   ) {
     this.arenaEffects?.replaceChildren();
     const seed = options.seed ?? Math.floor(Math.random() * 0x100000000);
@@ -604,6 +604,11 @@ export class GameLounge {
       ...character,
       ...JSON.parse(JSON.stringify(character)),
     }));
+    const combatScale = options.combatScale ?? 1;
+    for (const fighter of this.characters) {
+      fighter.radius *= combatScale / (fighter.combatScale ?? 1);
+      fighter.combatScale = combatScale === 1 ? undefined : combatScale;
+    }
     separateStartingPositions(this.characters, this.canvas);
     this.simulationSpeed = simulationSpeed;
     this.particles = [];
@@ -1023,7 +1028,7 @@ export class GameLounge {
         if (
           closestEnemy &&
           minDist <=
-            (char.getBasicAttackRange?.(char) ?? char.baseAttackRange) + (closestEnemy as CharacterState).radius
+            scaleSkillDistance(char, char.getBasicAttackRange?.(char) ?? char.baseAttackRange) + (closestEnemy as CharacterState).radius
         ) {
           this.performBasicAttack(char, closestEnemy);
         }

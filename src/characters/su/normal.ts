@@ -2,7 +2,7 @@ import type { CharacterBehaviorContext, CharacterState, PlayableCharacterConfig 
 import { predictBounce } from '../kinetics';
 import { isEnemy } from '../targeting';
 
-import { advanceShot, aim, clock, CRUISE_SPEED, degrees, direction, distance, findEnemy, isInterrupted, line, renderShot, setHeading, shoot, skillHit, type Point, type Shot } from '../combatActions';
+import { scaleSkillDistance, advanceShot, aim, clock, CRUISE_SPEED, degrees, direction, distance, findSkillEnemy, isInterrupted, line, renderShot, setHeading, shoot, skillHit, type Point, type Shot } from '../combatActions';
 import { arcs, aura, path, polar, reticle, visualPhase } from '../combatVisuals';
 
 // #region TYPES
@@ -59,10 +59,10 @@ export const suConfig: PlayableCharacterConfig = {
 
   // #region SKILL_TRIGGER
   canStartSkill(char: Su, ctx) {
-    return clock(ctx) >= (char.recoveryUntil ?? 0) && !!findEnemy(char, ctx, C.range);
+    return clock(ctx) >= (char.recoveryUntil ?? 0) && !!findSkillEnemy(char, ctx, C.range);
   },
   onSkillTrigger(char: Su, ctx) {
-    const target = findEnemy(char, ctx, C.range);
+    const target = findSkillEnemy(char, ctx, C.range);
     char.targetId = target?.id;
     char.phase = 'aim';
     char.skillDurationLeft = C.windup;
@@ -84,7 +84,7 @@ export const suConfig: PlayableCharacterConfig = {
       return;
     }
     if (!char.phase) {
-      const near = findEnemy(char, ctx, C.closeRange);
+      const near = findSkillEnemy(char, ctx, C.closeRange);
       if (near && clock(ctx) >= (char.evadeAt ?? 0) && !isInterrupted(char)) {
         aim(char, { x: 2 * char.x - near.x, y: 2 * char.y - near.y }, C.evadeTurn);
         char.evadeAt = clock(ctx) + C.evadeInterval;
@@ -97,15 +97,16 @@ export const suConfig: PlayableCharacterConfig = {
       const target = ctx.characters.find((fighter) => fighter.id === char.targetId);
       if (!target || !isEnemy(char, target) || target.isTargetable?.(target) === false) { cancel(char, ctx); return; }
       const range = distance(char, target);
-      if (range > C.range) { cancel(char, ctx); return; }
+      if (range > scaleSkillDistance(char, C.range)) { cancel(char, ctx); return; }
       const travel = char.skillDurationLeft;
       const firingPosition = { x: char.x + char.vx * travel * 60 * C.aimSpeed, y: char.y + char.vy * travel * 60 * C.aimSpeed };
-      const estimated = predictBounce(target, travel + range / C.bulletSpeed, ctx);
-      const intercept = predictBounce(target, travel + distance(firingPosition, estimated) / C.bulletSpeed, ctx);
+      const bulletSpeed = scaleSkillDistance(char, C.bulletSpeed);
+      const estimated = predictBounce(target, travel + range / bulletSpeed, ctx);
+      const intercept = predictBounce(target, travel + distance(firingPosition, estimated) / bulletSpeed, ctx);
       char.aimPoint = intercept;
       if (char.skillDurationLeft <= C.lockBefore) {
         char.lockedAngle = direction(firingPosition, intercept);
-        char.shotDamage = range < C.short ? C.damage[0] : range <= C.medium ? C.damage[1] : C.damage[2];
+        char.shotDamage = range < scaleSkillDistance(char, C.short) ? C.damage[0] : range <= scaleSkillDistance(char, C.medium) ? C.damage[1] : C.damage[2];
       }
     }
     if (char.skillDurationLeft <= 0 && char.lockedAngle !== undefined) {
@@ -145,7 +146,7 @@ export const suConfig: PlayableCharacterConfig = {
     if (evading) arcs(canvas, char, radius + 8, '#ffb9cc', 3, Math.atan2(char.vy, char.vx), 0.33, 2, 0.7);
     if (char.phase !== 'aim' || !char.aimPoint) return;
     const angle = char.lockedAngle ?? direction(char, char.aimPoint);
-    line(canvas, char, polar(char, angle, C.range), '#ff628e', char.lockedAngle === undefined ? 1.5 : 3, true);
+    line(canvas, char, polar(char, angle, scaleSkillDistance(char, C.range)), '#ff628e', char.lockedAngle === undefined ? 1.5 : 3, true);
     reticle(canvas, char.aimPoint, 14, '#ffd2e0', visualPhase(frame, 0.75));
   },
   // #endregion

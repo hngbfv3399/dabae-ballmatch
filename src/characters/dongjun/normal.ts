@@ -1,6 +1,6 @@
 import type { CharacterBehaviorContext, CharacterState, PlayableCharacterConfig } from '../character.interface';
 
-import { absorb, aim, clock, CRUISE_SPEED, degrees, direction, findEnemy, isInterrupted, isOrdinary, meter, setHeading, skillHit, status } from '../combatActions';
+import { scaleSkillDistance, absorb, aim, clock, CRUISE_SPEED, degrees, direction, findSkillEnemy, isInterrupted, isOrdinary, meter, setHeading, skillHit, status } from '../combatActions';
 import { arc, aura, beam, chevron, diamond, polar, visualPhase } from '../combatVisuals';
 
 // #region TYPES
@@ -72,12 +72,12 @@ export const dongjunConfig: PlayableCharacterConfig = {
 
   // #region SKILL_TRIGGER
   canStartSkill(char: Dongjun, ctx) {
-    return (char.grade ?? 0) >= 2 || !!findEnemy(char, ctx, C.dashRange);
+    return (char.grade ?? 0) >= 2 || !!findSkillEnemy(char, ctx, C.dashRange);
   },
   onSkillTrigger(char: Dongjun, ctx) {
     const rank = char.grade ?? 0;
     if (rank < 2) {
-      char.dashAngle = direction(char, findEnemy(char, ctx, C.dashRange) ?? char);
+      char.dashAngle = direction(char, findSkillEnemy(char, ctx, C.dashRange) ?? char);
       char.dashTravel = 0;
       char.skillDurationLeft = C.dashRange / (CRUISE_SPEED * char.speed * C.dashSpeed * 60);
     } else if (rank === 2) {
@@ -97,16 +97,16 @@ export const dongjunConfig: PlayableCharacterConfig = {
   onUpdate(char: Dongjun, dt, ctx) {
     const rank = char.grade ?? 0;
     if ((rank === 1 || rank === 3) && !char.skillActive && !isInterrupted(char) && clock(ctx) >= (char.steerAt ?? 0)) {
-      const target = findEnemy(char, ctx, C.approachRange);
+      const target = findSkillEnemy(char, ctx, C.approachRange);
       if (target) { aim(char, target, C.promotionTurn); char.steerAt = clock(ctx) + C.approachInterval; }
     }
     if (!char.skillActive) return;
     char.skillDurationLeft -= dt;
-    if (char.skillDurationLeft <= 0 || (char.dashTravel ?? 0) >= C.dashRange || char.dashAngle !== undefined && isInterrupted(char)) {
+    if (char.skillDurationLeft <= 0 || (char.dashTravel ?? 0) >= scaleSkillDistance(char, C.dashRange) || char.dashAngle !== undefined && isInterrupted(char)) {
       finish(char);
       return;
     }
-    if (char.dashAngle !== undefined) setHeading(char, char.dashAngle, CRUISE_SPEED * char.speed * C.dashSpeed);
+    if (char.dashAngle !== undefined) setHeading(char, char.dashAngle, scaleSkillDistance(char, CRUISE_SPEED * char.speed * C.dashSpeed));
   },
   onAfterPhysics(char: Dongjun) {
     if (char.dashAngle !== undefined) char.dashTravel = (char.dashTravel ?? 0) +
@@ -175,7 +175,7 @@ export const dongjunConfig: PlayableCharacterConfig = {
     if (!char.skillActive) return;
     aura(canvas, char, radius * 1.45, '#a7ca62', 0.33);
     if (char.dashAngle !== undefined) {
-      beam(canvas, char, polar(char, char.dashAngle, Math.max(radius, C.dashRange - (char.dashTravel ?? 0))), '#ddef8f', 2.5, visualPhase(frame, 8));
+      beam(canvas, char, polar(char, char.dashAngle, Math.max(radius, scaleSkillDistance(char, C.dashRange) - (char.dashTravel ?? 0))), '#ddef8f', 2.5, visualPhase(frame, 8));
     } else {
       arc(canvas, char, radius + 8, -Math.PI / 2, Math.PI * 2, (char.shield ?? 0) > 0 ? '#eaffe0' : '#f6cf75', 3);
     }

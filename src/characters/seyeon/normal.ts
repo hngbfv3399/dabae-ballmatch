@@ -1,7 +1,7 @@
 import type { CharacterState, PlayableCharacterConfig } from '../character.interface';
 import { isEnemy } from '../targeting';
 
-import { clock, distance, findEnemy, label, markTarget, percent, skillHit, updateMarks, type TimedMark } from '../combatActions';
+import { scaleSkillDistance, clock, distance, findSkillEnemy, label, markTarget, percent, skillHit, updateMarks, type TimedMark } from '../combatActions';
 import { arc, aura, disc, polar, visualPhase } from '../combatVisuals';
 
 // #region TYPES
@@ -49,7 +49,7 @@ export const seyeonConfig: PlayableCharacterConfig = {
   // #endregion
 
   // #region SKILL_TRIGGER
-  canStartSkill(char: Seyeon, ctx) { return !!findEnemy(char, ctx, C.range); },
+  canStartSkill(char: Seyeon, ctx) { return !!findSkillEnemy(char, ctx, C.range); },
   onSkillTrigger(char: Seyeon) {
     char.beats = 0;
     char.beatTimer = C.firstBeat;
@@ -72,7 +72,7 @@ export const seyeonConfig: PlayableCharacterConfig = {
     char.beatFlash = C.flash;
     char.marks ??= {};
     for (const target of ctx.characters) {
-      if (!isEnemy(char, target) || distance(char, target) > C.range) continue;
+      if (!isEnemy(char, target) || distance(char, target) > scaleSkillDistance(char, C.range)) continue;
       if (skillHit(ctx, char, target, C.damage, 'disruption') <= 0 || target.isDead) continue;
       if (char.beats % 2 === 0) char.slows![target.id] = clock(ctx) + C.slowTime;
       if (markTarget(char.marks, target, ctx, C.marks, C.markLife) < C.marks || char.charmed!.includes(target.id)) continue;
@@ -95,13 +95,14 @@ export const seyeonConfig: PlayableCharacterConfig = {
 
   // #region RENDER
   onRenderExtra(char: Seyeon, canvas, _radius, frame) {
+    const radius = scaleSkillDistance(char, C.range);
     if (char.beatFlash) {
       const odd = (char.beats ?? 0) % 2 === 1;
       const hue = odd ? '#ff8cd2' : '#ba94ff';
       const progress = 1 - char.beatFlash / C.flash;
-      aura(canvas, char, C.range, hue, 0.40);
-      arc(canvas, char, C.range, 0, 2 * Math.PI, hue, 2.5, 0.72);
-      const wave = frame.reducedMotion ? C.range * 0.75 : Math.max(1, C.range * progress);
+      aura(canvas, char, radius, hue, 0.40);
+      arc(canvas, char, radius, 0, 2 * Math.PI, hue, 2.5, 0.72);
+      const wave = frame.reducedMotion ? radius * 0.75 : Math.max(1, radius * progress);
       arc(canvas, char, wave, 0, 2 * Math.PI, '#ffe5f6', 3.5, 0.57);
       for (let i = 0; i < 6; i++) {
         const note = polar(char, visualPhase(frame, 1.4) + i * Math.PI / 3, wave);

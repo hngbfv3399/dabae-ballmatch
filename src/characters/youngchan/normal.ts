@@ -1,7 +1,7 @@
 import type { CharacterState, PlayableCharacterConfig } from '../character.interface';
 import { isEnemy } from '../targeting';
 
-import { direction, aim, degrees, clock, distance, findEnemy, isInterrupted, meter, percent, ring, skillHit } from '../combatActions';
+import { scaleSkillDistance, direction, aim, degrees, clock, distance, findSkillEnemy, isInterrupted, meter, percent, ring, skillHit } from '../combatActions';
 import { arc, aura, beam, path, polar, unitProgress, visualPhase } from '../combatVisuals';
 
 // #region TYPES
@@ -54,9 +54,9 @@ export const youngchanConfig: PlayableCharacterConfig = {
   // #endregion
 
   // #region SKILL_TRIGGER
-  canStartSkill(char: Youngchan, ctx) { return !!findEnemy(char, ctx, C.range); },
+  canStartSkill(char: Youngchan, ctx) { return !!findSkillEnemy(char, ctx, C.range); },
   onSkillTrigger(char: Youngchan, ctx) {
-    char.victim = findEnemy(char, ctx, C.range);
+    char.victim = findSkillEnemy(char, ctx, C.range);
     char.phase = 'drink';
     char.drinkAt = clock(ctx) + C.tick;
     char.ticks = 0;
@@ -80,7 +80,7 @@ export const youngchanConfig: PlayableCharacterConfig = {
       char.skillDurationLeft -= dt;
       if (char.skillDurationLeft > 0) return;
       let budget: number = C.maxDamage;
-      const targets = ctx.characters.filter((target) => isEnemy(char, target) && distance(char, target) <= C.radius)
+      const targets = ctx.characters.filter((target) => isEnemy(char, target) && distance(char, target) <= scaleSkillDistance(char, C.radius))
         .sort((a, b) => distance(char, a) - distance(char, b) || a.id.localeCompare(b.id));
       for (const target of targets) {
         const damage = Math.min(char.budget ?? 0, budget);
@@ -113,7 +113,7 @@ export const youngchanConfig: PlayableCharacterConfig = {
     if (char.phase !== 'drink') return;
     const victim = char.victim;
     if (!victim || !isEnemy(char, victim) || isInterrupted(char) ||
-        distance(char, victim) > C.range) { endLink(char); return; }
+        distance(char, victim) > scaleSkillDistance(char, C.range)) { endLink(char); return; }
     aim(char, victim, C.linkTurn * dt);
     if (now + 1e-9 < (char.drinkAt ?? 0)) return;
     const damage = skillHit(ctx, char, victim, C.tickDamage, 'attrition');
@@ -130,7 +130,7 @@ export const youngchanConfig: PlayableCharacterConfig = {
   // #region COLLISION
   onWallCollision(char: Youngchan, ctx) {
     if (char.skillActive || char.skillGauge < C.prepareGauge || isInterrupted(char)) return;
-    const target = findEnemy(char, ctx, C.approach);
+    const target = findSkillEnemy(char, ctx, C.approach);
     if (target) aim(char, target, C.approachTurn);
   },
   // #endregion
@@ -144,6 +144,7 @@ export const youngchanConfig: PlayableCharacterConfig = {
 
   // #region RENDER
   onRenderExtra(char: Youngchan, canvas, radius, frame) {
+    const blastRadius = scaleSkillDistance(char, C.radius);
     const fill = unitProgress((char.cup ?? 0) / C.cupCap);
     meter(canvas, char, char.cup ?? 0, C.cupCap, '종이컵');
     if (fill > 0 || char.healRemaining) {
@@ -154,9 +155,9 @@ export const youngchanConfig: PlayableCharacterConfig = {
       if (char.healRemaining) aura(canvas, char, radius * 1.45, '#f9bcb5', 0.46);
     }
     if (char.phase === 'warning') {
-      ring(canvas, char, C.radius, '#ffac92', true);
-      aura(canvas, char, C.radius, '#f76b76', 0.36);
-      arc(canvas, char, C.radius, -Math.PI / 2, Math.PI * 2 * (1 - char.skillDurationLeft / C.warning), '#ffe0b9', 3);
+      ring(canvas, char, blastRadius, '#ffac92', true);
+      aura(canvas, char, blastRadius, '#f76b76', 0.36);
+      arc(canvas, char, blastRadius, -Math.PI / 2, Math.PI * 2 * (1 - char.skillDurationLeft / C.warning), '#ffe0b9', 3);
     }
     if (char.victim && !char.victim.isDead) {
       beam(canvas, char.victim, char, '#f58a9c', 3.6, visualPhase(frame, 9), 4);

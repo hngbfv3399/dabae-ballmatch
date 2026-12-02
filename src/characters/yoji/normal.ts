@@ -1,6 +1,6 @@
 import type { CharacterState, PlayableCharacterConfig } from '../character.interface';
 
-import { aim, clock, degrees, findEnemy, isInterrupted, markTarget, skillHit, status, updateMarks, type TimedMark } from '../combatActions';
+import { aim, clock, degrees, findSkillEnemy, isInterrupted, markTarget, skillHit, status, updateMarks, type TimedMark } from '../combatActions';
 import { arcs, aura, diamond, path, visualPhase } from '../combatVisuals';
 
 // #region TYPES
@@ -61,7 +61,7 @@ export const yojiConfig: PlayableCharacterConfig = {
     if (char.whispers) updateMarks(char.whispers, ctx);
     if (!char.phase) return;
     if (char.phase === 'ready' && char.now >= (char.steerAt ?? 0) && !isInterrupted(char)) {
-      const target = findEnemy(char, ctx, C.seekRange);
+      const target = findSkillEnemy(char, ctx, C.seekRange);
       if (target) { aim(char, target, C.seekTurn); char.steerAt = char.now + C.seekDelay; }
     }
     char.skillDurationLeft -= dt;
@@ -81,7 +81,7 @@ export const yojiConfig: PlayableCharacterConfig = {
   // #region COLLISION
   onWallCollision(char: Yoji, ctx) {
     if (char.phase !== 'ready' || isInterrupted(char)) return;
-    const target = findEnemy(char, ctx, C.seekRange);
+    const target = findSkillEnemy(char, ctx, C.seekRange);
     if (target) aim(char, target, C.turn);
   },
   onBodyImpact(char: Yoji, target, _impact, ctx) {
