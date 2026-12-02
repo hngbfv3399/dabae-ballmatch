@@ -1,332 +1,138 @@
-import { steerVelocity } from '../kinetics';
-import { isEnemy, nearestEnemy } from '../targeting';
-import type { DamageSource } from '../damageMatchups';
-import type { PlayableCharacterConfig, CharacterState } from '../character.interface';
-import { firstProjectileTarget } from '../targeting';
+import type { CharacterBehaviorContext, CharacterState, PlayableCharacterConfig } from '../character.interface';
+
 import { getBasicAttackStats, rollBasicAttack } from '../../maingame/battleItems';
-
-// ═══════════════════════════════════════════
+import { advanceShot, degrees, direction, findEnemy, firstShotContact, label, moveShot, renderShot, shoot, skillHit, type Shot } from '../combatActions';
+import { steerVelocity } from '../kinetics';
 // #region TYPES
-// ═══════════════════════════════════════════
-interface BowlingBall {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  damage: number;
-  radius: number;
-  timeLeft: number;
-  lastHitTargetId: string; // Used to manage hit cooldowns for the same target
-  hitCooldown: number;
-  banked?: boolean;
-}
+type BankShot = Shot & { bounces: number; targets: string[]; budget: number; rewarded: boolean };
+type Myeongseok = CharacterState & { ball?: BankShot; throws?: Shot[]; bonus?: number };
+// #endregion
 
-interface MyeongseokState extends CharacterState {
-  bowlingBalls?: BowlingBall[];
-  basicBalls?: BasicBowlingBall[];
-}
-
-interface BasicBowlingBall {
-  x: number;
-  y: number;
-  directionX: number;
-  directionY: number;
-  remainingDistance: number;
-  radius: number;
-  damage: number;
-  critical?: boolean;
-}
-// #endregion TYPES
-
-// ═══════════════════════════════════════════
 // #region CONSTANTS
-// ═══════════════════════════════════════════
-const DAMAGE_SOURCES = {
-  basicBall: { label: '기본 공격 · 볼링공', kind: 'projectile' },
-  strike: { label: '퍼펙트 스트라이크', kind: 'projectile' },
-} as const satisfies Record<string, DamageSource>;
-
 const SKILL_CONSTANTS = {
-  MAX_HP: 136,
-  BASE_SPEED: 1.19,
-  BASE_ATTACK_POWER: 11,
-  BASE_ATTACK_RANGE: 45,
-  PHYSICS: { mass: 1.29, rebound: 0.93, recovery: 0.72, maxSpeedRatio: 2.9 },
-  BODY_RADIUS: 38,
-  DAMAGE_TAKEN_PERCENT: { melee: 90, projectile: 90, precision: 105, impact: 90, area: 105, disruption: 110, attrition: 110 },
-  COOLDOWN: 6.2,
-  BALL_DURATION: 2.8,          // reduced from 5s to 3s (nerf)
-  BALL_START_DMG: 15,
-  WALL_DMG_INCREMENT: 4,
-  CHAR_DMG_INCREMENT: 4,
-  MAX_BALL_DAMAGE: 27,
-  BANK_TURN: Math.PI / 4,
-  BALL_SPEED: 11.5,
-  BALL_RADIUS: 15,
-  BASIC_BALL_RADIUS: 22,
-  BASIC_BALL_SPEED: 620,
-};
-// #endregion CONSTANTS
+  stats: { maxHp: 138, attackPower: 12, defense: 0, criticalChance: 0, baseAttackRange: 45, radius: 39, speed: 1.15 },
+  chargeSeconds: 7.0,
+  physics: { mass: 1.35, rebound: 0.90, recovery: 0.75, maxSpeedRatio: 2.80 },
+  damageTakenPercent: { melee: 100, projectile: 95, precision: 101, impact: 99, area: 100, disruption: 103, attrition: 100 },
+  basicSpeed: 550, basicRadius: 7, basicReach: 115, range: 360, speed: 480, radius: 16,
+  lifetime: 3, maxBounces: 3, damage: 18, bounceDamage: 4, damageCap: 30, targetCap: 3,
+  firstTurn: degrees(20), speedLoss: 0.15, budget: 50, rewardHits: 2, rewardBounce: 2, reward: 10,
+} as const;
+const C = SKILL_CONSTANTS;
+// #endregion
 
-// ═══════════════════════════════════════════
-// #region CONFIG — character stats & metadata
-// ═══════════════════════════════════════════
+// #region HELPERS
+function moveBank(char: Myeongseok, ball: BankShot, dt: number, ctx: CharacterBehaviorContext) {
+  let remaining = dt;
+  while (remaining > 1e-9 && ball.bounces <= C.maxBounces && ball.targets.length < C.targetCap && ball.budget > 0) {
+    const speed = Math.hypot(ball.vx, ball.vy);
+    const side = ball.vx === 0 ? Infinity : Math.max(0, ((ball.vx > 0 ? ctx.arenaWidth - ball.radius : ball.radius) - ball.x) / ball.vx);
+    const end = ball.vy === 0 ? Infinity : Math.max(0, ((ball.vy > 0 ? ctx.arenaHeight - ball.radius : ball.radius) - ball.y) / ball.vy);
+    const segment = Math.min(side, end, remaining);
+    const hit = firstShotContact(char, ball, speed * segment, ctx, ball.targets);
+    if (hit) {
+      moveShot(ball, hit.distance);
+      remaining -= hit.distance / speed;
+      ball.targets.push(hit.target.id);
+      const damage = Math.min(C.damageCap, C.damage + ball.bounces * C.bounceDamage, ball.budget);
+      ball.budget -= damage;
+      const applied = skillHit(ctx, char, hit.target, damage, 'projectile');
+      if (applied > 0 && !ball.rewarded && (ball.targets.length >= C.rewardHits || ball.bounces >= C.rewardBounce)) {
+        ball.rewarded = true;
+        char.bonus = C.reward;
+      }
+      ball.vx *= 1 - C.speedLoss;
+      ball.vy *= 1 - C.speedLoss;
+      continue;
+    }
+    moveShot(ball, speed * segment);
+    remaining -= segment;
+    if (side > segment && end > segment) break;
+    if (side <= segment) ball.vx *= -1;
+    if (end <= segment) ball.vy *= -1;
+    ball.bounces++;
+    if (ball.bounces !== 1) continue;
+    const target = findEnemy(char, ctx, C.range);
+    if (!target) continue;
+    const x = ball.vx, y = ball.vy;
+    steerVelocity(ball, target, C.firstTurn);
+    if ((side <= segment && ball.vx * x < 0) || (end <= segment && ball.vy * y < 0)) {
+      ball.vx = x; ball.vy = y;
+    }
+  }
+}
+// #endregion
+
 export const myeongseokConfig: PlayableCharacterConfig = {
+  // #region CONFIG
   id: 'myeongseok',
-  profile: {
-    archetype: '반발', secondary: '원거리', trigger: 'gauge',
-    movement: '볼링공의 첫 벽 반사에서 조향',
-    strength: '벽을 쓴 공은 한 번 궤도가 보정됨',
-    weakness: '첫 반사 각도를 피하거나 가까이 접근',
-  },
-  physics: SKILL_CONSTANTS.PHYSICS,
-  radius: SKILL_CONSTANTS.BODY_RADIUS,
-  damageSources: Object.values(DAMAGE_SOURCES),
-  damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '명석',
-  maxHp: SKILL_CONSTANTS.MAX_HP,
-  speed: SKILL_CONSTANTS.BASE_SPEED,
-  attackPower: SKILL_CONSTANTS.BASE_ATTACK_POWER,
-  baseAttackRange: SKILL_CONSTANTS.BASE_ATTACK_RANGE,
-  skillName: '퍼펙트 뱅크 샷',
-  skillDescription: `스킬 볼링공은 ${SKILL_CONSTANTS.BALL_DURATION}초간 튕깁니다. 첫 벽 반사에서 가까운 적을 향해 최대 45도 조향하며, 벽이나 적에 튕길 때마다 피해가 올라 최대 ${SKILL_CONSTANTS.MAX_BALL_DAMAGE}가 됩니다.`,
-  color: '#4a154b', // Heavy eggplant / purple
-  skillChargeRate: 100 / SKILL_CONSTANTS.COOLDOWN, // 6s cooldown
-  tier: 'B',
+  color: '#905085',
   role: 'Sniper',
-  detailedDescription: '명석은 첫 벽에서 공의 각도를 보정해 두 번째 궤도를 만드는 볼러입니다. 공 자체의 반사와 본체의 움직임은 따로 계산됩니다.',
-// #endregion CONFIG
-
-  // ═══════════════════════════════════════════
-  // #region SKILL_TRIGGER — shoot bowling ball
-  // ═══════════════════════════════════════════
-  onSkillTrigger(char: CharacterState, ctx) {
-    // Cooldown starts immediately
-    char.skillActive = false;
-    char.skillDurationLeft = 0;
-
-    const target = nearestEnemy(char, ctx.characters);
-    const angle = target ? Math.atan2(target.y - char.y, target.x - char.x) : Math.atan2(char.vy, char.vx);
-
-    const ms = char as MyeongseokState;
-    const bowlingBalls = ms.bowlingBalls || [];
-    
-    // Launch bowling ball at high velocity
-    bowlingBalls.push({
-      x: char.x,
-      y: char.y,
-      vx: Math.cos(angle) * SKILL_CONSTANTS.BALL_SPEED,
-      vy: Math.sin(angle) * SKILL_CONSTANTS.BALL_SPEED,
-      damage: SKILL_CONSTANTS.BALL_START_DMG,
-      radius: SKILL_CONSTANTS.BALL_RADIUS,
-      timeLeft: SKILL_CONSTANTS.BALL_DURATION,
-      lastHitTargetId: '',
-      hitCooldown: 0
-    });
-    ms.bowlingBalls = bowlingBalls;
-
-    ctx.addFloatingText(char.x, char.y - 50, '🎳 퍼펙트 스트라이크!', '#4a154b', 1.5);
-    ctx.createExplosion(char.x, char.y, '#4a154b', 15);
+  ...SKILL_CONSTANTS.stats,
+  physics: SKILL_CONSTANTS.physics,
+  skillChargeRate: 100 / SKILL_CONSTANTS.chargeSeconds,
+  damageSources: [{ label: '기본 투척', kind: 'projectile' }, { label: '트릭 스트라이크', kind: 'projectile' }],
+  damageTakenPercent: SKILL_CONSTANTS.damageTakenPercent,
+  skillName: '트릭 스트라이크',
+  detailedDescription: '벽과 적을 거치는 볼링공의 경로로 다음 적중을 강화한다.',
+  passiveDescription: `두 적에게 적중하거나 두 번 이상 반사된 공이 적중하면 다음 충전에 게이지 +${C.reward}%p. 평타는 작은 직선 볼링공을 던진다.`,
+  skillDescription: `${C.speed}px/s, 반경 ${C.radius}px의 공이 최대 ${C.lifetime}초간 날아간다. 벽 반사 ${C.maxBounces}회까지 피해 ${C.damage}에서 반사당 +${C.bounceDamage}. 한 대상 상한 ${C.damageCap}, 최대 ${C.targetCap}명과 전체 예산 ${C.budget}이다. 적중 시 탄속이 ${Math.round(C.speedLoss * 100)}% 감소한다.`,
+  profile: {
+    archetype: '반발', secondary: '원거리', trigger: 'gauge-in-range',
+    movement: '벽과 적을 거치는 볼링공의 경로로 다음 적중을 강화한다.', strength: '반사각을 내주는 규칙적인 이동', weakness: '빠르게 각을 바꾸거나 경로를 벗어나는 상대',
   },
-  // #endregion SKILL_TRIGGER
+  // #endregion
 
-  // ═══════════════════════════════════════════
-  // #region UPDATE — ball movement, wall bounces, enemy hit resolutions
-  // ═══════════════════════════════════════════
-  onUpdate(char: CharacterState, dt: number, ctx) {
-    const ms = char as MyeongseokState;
-    const basicBalls = ms.basicBalls?.filter((ball) => {
-      if (char.isDead) return false;
-      const distance = Math.min(ball.remainingDistance, SKILL_CONSTANTS.BASIC_BALL_SPEED * dt);
-      const target = firstProjectileTarget(char, ball, ball.radius, distance, ctx.characters);
-      if (target) {
-        ctx.dealDamage(char, target, ball.damage, { kind: DAMAGE_SOURCES.basicBall.kind, text: ball.critical ? '✦ 볼링공 치명타' : '🎳 볼링공' });
-        ctx.createExplosion(target.x, target.y, char.color, 8);
-        return false;
-      }
-      ball.x += ball.directionX * distance;
-      ball.y += ball.directionY * distance;
-      ball.remainingDistance -= distance;
-      return ball.remainingDistance > 0 && ball.x >= 0 && ball.y >= 0 &&
-        ball.x <= ctx.arenaWidth && ball.y <= ctx.arenaHeight;
-    });
-    if (char.isDead) return;
-    ms.basicBalls = basicBalls;
-    if (ms.bowlingBalls === undefined) ms.bowlingBalls = [];
-
-    ms.bowlingBalls.forEach((ball) => {
-      ball.timeLeft -= dt;
-
-      // 1. Physical translation
-      ball.x += ball.vx * dt * 60;
-      ball.y += ball.vy * dt * 60;
-
-      // Decrement hit cooldowns
-      if (ball.hitCooldown > 0) {
-        ball.hitCooldown -= dt;
-      }
-
-      // 2. Wall bounce handling (gain damage +4)
-      let wallHit = false;
-      const restitution = 1.0;
-      
-      if (ball.x - ball.radius < 0) {
-        ball.x = ball.radius;
-        ball.vx = -ball.vx * restitution;
-        wallHit = true;
-      } else if (ball.x + ball.radius > ctx.arenaWidth) {
-        ball.x = ctx.arenaWidth - ball.radius;
-        ball.vx = -ball.vx * restitution;
-        wallHit = true;
-      }
-
-      if (ball.y - ball.radius < 0) {
-        ball.y = ball.radius;
-        ball.vy = -ball.vy * restitution;
-        wallHit = true;
-      } else if (ball.y + ball.radius > ctx.arenaHeight) {
-        ball.y = ctx.arenaHeight - ball.radius;
-        ball.vy = -ball.vy * restitution;
-        wallHit = true;
-      }
-
-      if (wallHit) {
-        ball.damage = Math.min(SKILL_CONSTANTS.MAX_BALL_DAMAGE, ball.damage + SKILL_CONSTANTS.WALL_DMG_INCREMENT);
-        if (!ball.banked) {
-          ball.banked = true;
-          const target = nearestEnemy(char, ctx.characters);
-          if (target) steerVelocity(ball, target, SKILL_CONSTANTS.BANK_TURN);
-          ctx.addFloatingText(ball.x, ball.y - ball.radius, '뱅크 샷', char.color);
-        }
-        ball.lastHitTargetId = ''; // Reset hit lock on wall bounce
-        ctx.addFloatingText(ball.x, ball.y - 12, `🎳 +${SKILL_CONSTANTS.WALL_DMG_INCREMENT} 대미지 (벽)`, '#ffc107', 0.8);
-        ctx.createExplosion(ball.x, ball.y, '#ffffff', 4);
-      }
-
-      // 3. Enemy collision handling (bounce & damage increase +6, apply damage)
-      ctx.characters.forEach((enemy) => {
-        if (!isEnemy(char, enemy) || enemy.airborneHeight) return;
-        
-        // Cooldown check
-        if (ball.lastHitTargetId === enemy.id && ball.hitCooldown > 0) return;
-
-        const dist = Math.hypot(enemy.x - ball.x, enemy.y - ball.y);
-        const minDist = enemy.radius + ball.radius;
-
-        if (dist < minDist) {
-          // Bounce mathematics
-          const dx = enemy.x - ball.x;
-          const dy = enemy.y - ball.y;
-          const nx = dist > 0 ? dx / dist : 1;
-          const ny = dist > 0 ? dy / dist : 0;
-
-          // Push out of overlapping circles
-          ball.x -= nx * ((minDist - dist) / 2);
-          ball.y -= ny * ((minDist - dist) / 2);
-
-          const kx = ball.vx - enemy.vx;
-          const ky = ball.vy - enemy.vy;
-          const vn = kx * nx + ky * ny;
-
-          if (vn > 0) {
-            // Speed reflection
-            ball.vx -= vn * nx * 2;
-            ball.vy -= vn * ny * 2;
-          } else {
-            return;
-          }
-
-          // Damage application & knockback
-          ctx.dealDamage(char, enemy, ball.damage, { kind: DAMAGE_SOURCES.strike.kind, fromSkill: true, text: '🎳 STRIKE!' });
-          
-          enemy.vx += nx * 4.5;
-          enemy.vy += ny * 4.5;
-          
-          ball.damage = Math.min(SKILL_CONSTANTS.MAX_BALL_DAMAGE, ball.damage + SKILL_CONSTANTS.CHAR_DMG_INCREMENT);
-          ball.lastHitTargetId = enemy.id;
-          ball.hitCooldown = 0.5; // 0.5s hit immunity for same target
-
-          ctx.addFloatingText(enemy.x, enemy.y - 45, `🎳 +${SKILL_CONSTANTS.CHAR_DMG_INCREMENT} 대미지 (명중)`, '#ff5722', 1.2);
-          ctx.createExplosion(ball.x, ball.y, '#ff5722', 12);
-          ctx.logMessage?.(`🎳 [스트라이크] 명석 ➡️ ${enemy.name} | ${ball.damage - SKILL_CONSTANTS.CHAR_DMG_INCREMENT} 피해 (스탯 증가 후: ${ball.damage})`, 'skill');
-        }
-      });
-    });
-
-    // Filter out expired balls
-    ms.bowlingBalls = ms.bowlingBalls.filter((b) => b.timeLeft > 0);
+  // #region SKILL_TRIGGER
+  canStartSkill(char: Myeongseok, ctx) { return !!findEnemy(char, ctx, C.range); },
+  onSkillTrigger(char: Myeongseok, ctx) {
+    const enemy = findEnemy(char, ctx, C.range);
+    if (!enemy) return;
+    char.ball = { ...shoot(char, direction(char, enemy), C.speed, C.lifetime * C.speed, C.radius, C.damage),
+      bounces: 0, targets: [], budget: C.budget, rewarded: false };
+    char.skillDurationLeft = C.lifetime;
   },
-  // #endregion UPDATE
+  // #endregion
+
+  // #region UPDATE
+  onUpdate(char: Myeongseok, dt, ctx) {
+    char.throws = char.throws?.filter((shot) => {
+      const { target, ended } = advanceShot(char, shot, dt, ctx);
+      if (target) ctx.dealHpDamage(char, target, shot.damage, { kind: 'projectile', text: '기본 볼링공' });
+      return !ended;
+    });
+    const ball = char.ball;
+    if (!ball) return;
+    char.skillDurationLeft -= dt;
+    if (char.skillDurationLeft > 0) moveBank(char, ball, dt, ctx);
+    if (char.skillDurationLeft <= 0 || ball.bounces > C.maxBounces || ball.targets.length >= C.targetCap || ball.budget <= 0) {
+      char.ball = undefined;
+      char.skillActive = false;
+      char.skillGauge = Math.min(100, char.skillGauge + (char.bonus ?? 0));
+      char.bonus = 0;
+    }
+  },
+  // #endregion
 
   // #region BASIC_ATTACK
-  replaceBasicAttack(char: MyeongseokState, target) {
-    const angle = Math.atan2(target.y - char.y, target.x - char.x);
-    const { damage, critical } = rollBasicAttack(getBasicAttackStats(char));
-    char.basicBalls ??= [];
-    char.basicBalls.push({
-      x: char.x,
-      y: char.y,
-      directionX: Math.cos(angle),
-      directionY: Math.sin(angle),
-      remainingDistance: char.baseAttackRange,
-      radius: SKILL_CONSTANTS.BASIC_BALL_RADIUS,
-      damage,
-      critical,
-    });
+  replaceBasicAttack(char: Myeongseok, target, ctx) {
+    const { damage } = rollBasicAttack(getBasicAttackStats(char), ctx.random);
+    (char.throws ??= []).push(shoot(char, direction(char, target), C.basicSpeed, C.basicReach, C.basicRadius, damage));
   },
-  // #endregion BASIC_ATTACK
+  // #endregion
 
   // #region DEATH
-  onDeath(char: MyeongseokState) {
-    char.basicBalls = undefined;
+  onDeath(char: Myeongseok) { char.ball = char.throws = undefined; char.bonus = 0; },
+  // #endregion
+
+  // #region RENDER
+
+  onRenderExtra(char: Myeongseok, canvas) {
+    for (const shot of char.throws ?? []) renderShot(canvas, shot, '#e9c6fa');
+    if (!char.ball) return;
+    renderShot(canvas, char.ball, char.color);
+    label(canvas, char.ball, String(char.ball.bounces), '#ffffff');
   },
-  // #endregion DEATH
-
-  // ═══════════════════════════════════════════
-  // #region RENDER — draw bowling balls and holes, damage indicators
-  // ═══════════════════════════════════════════
-  onRenderExtra(char: CharacterState, canvasCtx: CanvasRenderingContext2D, _currentRadius: number) {
-    const ms = char as MyeongseokState;
-    const bowlingBalls = [...(ms.bowlingBalls ?? []), ...(ms.basicBalls ?? [])];
-
-    // Render bowling balls
-    bowlingBalls.forEach((ball) => {
-      canvasCtx.save();
-      canvasCtx.fillStyle = '#1c0d24'; // Dark purple/black
-      canvasCtx.shadowBlur = 8;
-      canvasCtx.shadowColor = '#4a154b';
-      
-      // Main body
-      canvasCtx.beginPath();
-      canvasCtx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
-      canvasCtx.fill();
-
-      // 3 finger holes (with rotation effects)
-      const rot = (Date.now() / 100) % (Math.PI * 2);
-      canvasCtx.fillStyle = '#ffffff';
-      
-      const offsets = [
-        { r: 5, a: 0 },
-        { r: 5, a: Math.PI * 0.7 },
-        { r: 5, a: Math.PI * 1.3 }
-      ];
-
-      offsets.forEach((off) => {
-        const hx = ball.x + Math.cos(rot + off.a) * off.r;
-        const hy = ball.y + Math.sin(rot + off.a) * off.r;
-        canvasCtx.beginPath();
-        canvasCtx.arc(hx, hy, 2.2, 0, Math.PI * 2);
-        canvasCtx.fill();
-      });
-
-      // Damage indicator text
-      canvasCtx.fillStyle = '#ffc107';
-      canvasCtx.font = 'bold 9px Outfit, sans-serif';
-      canvasCtx.textAlign = 'center';
-      canvasCtx.fillText(ball.damage.toString(), ball.x, ball.y - ball.radius - 4);
-
-      canvasCtx.restore();
-    });
-  }
-  // #endregion RENDER
+  // #endregion
 };

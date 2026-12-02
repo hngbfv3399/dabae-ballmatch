@@ -1,323 +1,165 @@
-import { isEnemy } from '../targeting';
-import type { DamageSource } from '../damageMatchups';
-import type { PlayableCharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
+import type { CharacterBehaviorContext, CharacterState, PlayableCharacterConfig } from '../character.interface';
 
-// ═══════════════════════════════════════════
+import { absorb, clock, CRUISE_SPEED, isInterrupted, isOrdinary, label, meter, setHeading, status } from '../combatActions';
+import type { MatchupDamageKind } from '../damageMatchups';
 // #region TYPES
-interface JihoState extends CharacterState { bugTimers?: Map<string, number>; }
-// #endregion TYPES
+type Program = 'Firewall' | 'Optimizer' | 'Debugger' | 'Safe Mode';
+type Jiho = CharacterState & {
+  analysis?: number; sources?: Record<string, number>; attacks?: number;
+  hits?: { kind: MatchupDamageKind; damage: number; expires: number }[];
+  ccExposure?: number; phase?: 'compile' | 'running' | 'debug'; program?: Program;
+  firewallKind?: MatchupDamageKind; budget?: number; ccGuard?: boolean;
+};
+// #endregion
 
 // #region CONSTANTS
-// ═══════════════════════════════════════════
-const DAMAGE_SOURCES = {
-  crash: { label: '런타임 에러 · 본타', kind: 'disruption' },
-  crashSplash: { label: '런타임 에러 · 주변 피해', kind: 'area' },
-  compile: { label: '컴파일 성공 · 폭발', kind: 'area' },
-  failure: { label: '컴파일 실패', kind: 'self' },
-} as const satisfies Record<string, DamageSource>;
-
 const SKILL_CONSTANTS = {
-  MAX_HP: 153,
-  BASE_SPEED: 1.37,
-  BASE_ATTACK_POWER: 13,
-  BASE_ATTACK_RANGE: 47,
-  PHYSICS: { mass: 1.04, rebound: 0.95, recovery: 0.85, maxSpeedRatio: 3.13 },
-  BODY_RADIUS: 35,
-  DAMAGE_TAKEN_PERCENT: { melee: 110, projectile: 100, precision: 105, impact: 105, area: 100, disruption: 90, attrition: 95 },
-  COOLDOWN: 5,
-  BUG_DURATION: 4.0,
-  BUG_SPEED_DEBUFF: 18, // 30% speed reduction
-  CRASH_DMG: 10,
-  CRASH_STUN_DURATION: 1.0,
-  CRASH_SPLASH_RADIUS: 120,
-  CRASH_SPLASH_DMG: 9,
-  TYPING_DURATION: 2.0,
-  COMPILE_SUCCESS_CHANCE: 0.65,
-  COMPILE_SUCCESS_SPLASH_RADIUS: 150,
-  COMPILE_SUCCESS_SPLASH_DMG: 25,
-  COMPILE_BUFF_DURATION: 5.0,
-  COMPILE_HEAL_PCT: 24, // 30% heal
-  COMPILE_SPEED_MULTIPLIER: 2.0,
-  COMPILE_ATK_MULTIPLIER: 2.2,
-  COMPILE_FAIL_STUN_DURATION: 1.7,
-  COMPILE_FAIL_SELF_DMG_MULTIPLIER: 1.5,
-};
-// #endregion CONSTANTS
+  stats: { maxHp: 147, attackPower: 13, defense: 0, criticalChance: 0, baseAttackRange: 49, radius: 34, speed: 1.36 },
+  chargeSeconds: 6.5,
+  physics: { mass: 0.98, rebound: 0.97, recovery: 1.00, maxSpeedRatio: 3.20 },
+  damageTakenPercent: { melee: 100, projectile: 100, precision: 100, impact: 100, area: 102, disruption: 96, attrition: 102 },
+  cap: 100, hit: 10, attack: 8, sourceInterval: 0.5, minimum: 40, history: 6,
+  compile: 0.6, compileSpeed: 0.5, duration: 4, debug: 1, firewallThreshold: 25,
+  firewallReduction: 0.22, firewallBudget: 15, optimizer: 0.16, ccThreshold: 0.5, debuggerReduction: 0.4, shield: 6,
+} as const;
+const C = SKILL_CONSTANTS;
+// #endregion
 
-// ═══════════════════════════════════════════
-// #region CONFIG — character stats & metadata
-// ═══════════════════════════════════════════
+// #region HELPERS
+function analyze(char: Jiho, source: string, amount: number, ctx: CharacterBehaviorContext) {
+  char.sources ??= {};
+  const now = clock(ctx);
+  if ((char.sources[source] ?? 0) > now) return false;
+  char.sources[source] = now + C.sourceInterval;
+  char.analysis = Math.min(C.cap, (char.analysis ?? 0) + amount);
+  return true;
+}
+// #endregion
+
 export const jihoConfig: PlayableCharacterConfig = {
+  // #region CONFIG
   id: 'jiho',
-  profile: {
-    archetype: '상태 전환', secondary: '제어', trigger: 'gauge',
-    movement: '벽 반사 · 컴파일 중 정지',
-    strength: '같은 적에게 두 번 적중하면 확정 런타임 에러',
-    weakness: '버그가 만료되기 전 접전을 끊는 적',
-  },
-  physics: SKILL_CONSTANTS.PHYSICS,
-  radius: SKILL_CONSTANTS.BODY_RADIUS,
-  damageSources: Object.values(DAMAGE_SOURCES),
-  damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '지호',
-  maxHp: SKILL_CONSTANTS.MAX_HP,
-  speed: SKILL_CONSTANTS.BASE_SPEED,
-  attackPower: SKILL_CONSTANTS.BASE_ATTACK_POWER,
-  baseAttackRange: SKILL_CONSTANTS.BASE_ATTACK_RANGE,
-  skillName: '버그 체인 · 런타임 에러',
-  skillDescription: `평타가 적중하면 적에게 ${SKILL_CONSTANTS.BUG_DURATION}초간 버그를 남겨 이동을 ${SKILL_CONSTANTS.BUG_SPEED_DEBUFF}% 늦춥니다. 만료 전 같은 적을 다시 맞히면 버그를 지우면서 ${SKILL_CONSTANTS.CRASH_DMG} 피해와 ${SKILL_CONSTANTS.CRASH_STUN_DURATION}초 기절을 일으킵니다. 충전 후에는 멈춰 코딩하고 컴파일 결과에 따라 강화 또는 자해와 기절이 발생합니다.`,
-  color: '#00ffcc',       // Terminal green
-  skillChargeRate: 100 / SKILL_CONSTANTS.COOLDOWN,
-  tier: 'A',
+  color: '#00ffcc',
   role: 'Specialist',
-  detailedDescription: '지호는 첫 유효 평타로 버그를 심고 두 번째 타격으로 실행합니다. 먼저 공격한 상대를 곧바로 따라잡을수록 연계가 살아납니다.',
-// #endregion CONFIG
+  ...SKILL_CONSTANTS.stats,
+  physics: SKILL_CONSTANTS.physics,
+  skillChargeRate: 100 / SKILL_CONSTANTS.chargeSeconds,
+  damageSources: [{ label: '어댑티브 컴파일러', kind: 'melee' }],
+  damageTakenPercent: SKILL_CONSTANTS.damageTakenPercent,
+  skillName: '어댑티브 컴파일러',
+  detailedDescription: '실제 피격과 평타 기록이 다음 프로그램을 결정한다.',
+  passiveDescription: `적 HP 피격으로 분석 ${C.hit}, 유효 평타로 ${C.attack}. 같은 출처는 ${C.sourceInterval}초 간격, 최대 ${C.cap}.`,
+  skillDescription: `분석 ${C.minimum}을 넘으면 전량 소모해 ${C.compile}초 컴파일한다. 최근 제어 ${C.ccThreshold}초는 Debugger, 일반 피해 ${C.firewallThreshold}는 Firewall, 평타 성공 우세는 Optimizer, 그 외 Safe Mode. ${C.duration}초 실행 뒤 ${C.debug}초간 자연 충전이 멈춘다. Debugger는 현재 제어를 하나 해제하고 다음 지속시간을 ${Math.round(C.debuggerReduction * 100)}% 줄인다. Firewall은 가장 많이 받은 유형을 ${Math.round(C.firewallReduction * 100)}%, 최대 ${C.firewallBudget}HP 감면한다. Optimizer는 이동과 평타 피해 +${Math.round(C.optimizer * 100)}%, Safe Mode는 ${C.shield}HP 보호막을 제공한다.`,
+  profile: {
+    archetype: '상태 전환', secondary: '방어', trigger: 'gauge',
+    movement: '실제 피격과 평타 기록이 다음 프로그램을 결정한다.', strength: '한 가지 피해나 제어가 반복되는 교전에 적응', weakness: '여러 유형의 피해와 컴파일 중 집중 공격',
+  },
+  // #endregion
 
-  // ═══════════════════════════════════════════
-  // #region BASIC_ATTACK — basic attack hooks & effects
-  // ═══════════════════════════════════════════
-  onBasicAttack(char: JihoState, opponent: CharacterState, ctx, didDamage) {
-    if (!didDamage || !isEnemy(char, opponent)) return;
+  // #region SKILL_TRIGGER
+  canStartSkill(char: Jiho) { return (char.analysis ?? 0) >= C.minimum; },
+  onSkillTrigger(char: Jiho) {
+    char.analysis = 0;
+    char.phase = 'compile';
+    char.skillDurationLeft = C.compile;
+  },
+  // #endregion
 
-    char.bugTimers ??= new Map();
-    if (!char.bugTimers.delete(opponent.id)) {
-      char.bugTimers.set(opponent.id, SKILL_CONSTANTS.BUG_DURATION);
-      ctx.addFloatingText(opponent.x, opponent.y - opponent.radius, '버그 1/2', char.color);
-      return;
-    }
-
-    const hit = ctx.dealDamage(char, opponent, SKILL_CONSTANTS.CRASH_DMG, { kind: DAMAGE_SOURCES.crash.kind, text: '런타임 에러' });
-    if (hit) ctx.applyStun(char, opponent, SKILL_CONSTANTS.CRASH_STUN_DURATION);
-    ctx.createExplosion(opponent.x, opponent.y, char.color, 12);
-
-    for (const enemy of ctx.characters) {
-      if (!isEnemy(char, enemy) || enemy === opponent || enemy.airborneHeight) continue;
-      if (Math.hypot(enemy.x - opponent.x, enemy.y - opponent.y) <= SKILL_CONSTANTS.CRASH_SPLASH_RADIUS) {
-        ctx.dealDamage(char, enemy, SKILL_CONSTANTS.CRASH_SPLASH_DMG, { kind: DAMAGE_SOURCES.crashSplash.kind, text: '연쇄 오류' });
+  // #region UPDATE
+  onUpdate(char: Jiho, dt, ctx) {
+    char.hits = char.hits?.filter((hit) => hit.expires > clock(ctx));
+    char.ccExposure = Math.max(0, (char.ccExposure ?? 0) +
+      (isInterrupted(char) || char.isCharmed ? dt : -dt / C.history));
+    if (!char.phase) return;
+    char.skillDurationLeft -= dt;
+    if (char.skillDurationLeft > 0) return;
+    if (char.phase === 'compile') {
+      const totals = new Map<MatchupDamageKind, number>();
+      let total = 0;
+      for (const hit of char.hits ?? []) {
+        totals.set(hit.kind, (totals.get(hit.kind) ?? 0) + hit.damage);
+        total += hit.damage;
       }
+      char.program = (char.ccExposure ?? 0) >= C.ccThreshold ? 'Debugger'
+        : total >= C.firewallThreshold ? 'Firewall' : (char.attacks ?? 0) > (char.hits?.length ?? 0) ? 'Optimizer' : 'Safe Mode';
+      char.firewallKind = [...totals].sort((a, b) => b[1] - a[1])[0]?.[0];
+      char.budget = char.program === 'Firewall' ? C.firewallBudget : C.shield;
+      if (char.program === 'Debugger') {
+        if (char.isStunned) { char.isStunned = false; char.stunTimeLeft = 0; }
+        else if (char.isConfused) { char.isConfused = false; char.confusedTimeLeft = 0; }
+        else if (char.isCharmed) { char.isCharmed = false; char.charmTimeLeft = 0; char.charmedById = undefined; }
+        char.ccGuard = true;
+        if (!char.vx && !char.vy) setHeading(char, (ctx.random?.() ?? 0) * 2 * Math.PI, CRUISE_SPEED * char.speed);
+      }
+      char.ccExposure = char.attacks = 0;
+      char.hits = [];
+      char.phase = 'running';
+      char.skillDurationLeft = C.duration;
+    } else if (char.phase === 'running') {
+      char.program = undefined;
+      char.ccGuard = false;
+      char.phase = 'debug';
+      char.skillDurationLeft = C.debug;
+    } else {
+      char.phase = undefined;
+      char.skillActive = false;
     }
   },
-  // #endregion BASIC_ATTACK
-
-  // ═══════════════════════════════════════════
-  // #region SKILL_TRIGGER — start coding phase
-  // ═══════════════════════════════════════════
-  onSkillTrigger(char: CharacterState) {
-    char.skillActive = false; // Waiting/coding stage, buff not active yet
-    char.isTyping = true;
-    char.typingTimeLeft = SKILL_CONSTANTS.TYPING_DURATION;
-    char.vx = 0;
-    char.vy = 0;
+  getMovementMultiplier(source: Jiho, target) {
+    if (source !== target) return 1;
+    if (source.phase === 'compile') return C.compileSpeed;
+    return source.program === 'Optimizer' ? 1 + C.optimizer : 1;
   },
-  // #endregion SKILL_TRIGGER
+  // #endregion
 
-  // ═══════════════════════════════════════════
-  // #region UPDATE — coding timer, compile logic, debuff updates
-  // ═══════════════════════════════════════════
-  getMovementMultiplier(source: JihoState, target) {
-    return source.bugTimers?.has(target.id) ? 1 - SKILL_CONSTANTS.BUG_SPEED_DEBUFF / 100 : 1;
+  // #region BASIC_ATTACK
+  onBasicAttack(char: Jiho, target, ctx, hit) {
+    if (hit && analyze(char, 'out:' + target.id, C.attack, ctx)) char.attacks = (char.attacks ?? 0) + 1;
   },
-  onUpdate(char: JihoState, dt: number, ctx) {
-    const timers = char.bugTimers;
-    if (timers?.size) {
-      for (const enemy of ctx.characters) {
-        const remaining = timers.get(enemy.id);
-        if (remaining === undefined) continue;
-        if (enemy.isDead || remaining <= dt) {
-          timers.delete(enemy.id);
-          if (!enemy.isDead) ctx.addFloatingText(enemy.x, enemy.y - 25, '🐛 BUG FIXED', '#39ff14', 1.2);
-        } else {
-          timers.set(enemy.id, remaining - dt);
-          if (Math.random() < 0.1) ctx.createParticle(enemy.x, enemy.y, '#00ffcc', 2, 5);
-        }
-      }
-    }
+  // #endregion
 
-    // Coding phase logic
-    if (char.isTyping) {
-      char.typingTimeLeft -= dt;
-      char.vx = 0;
-      char.vy = 0;
-
-      // Typing particles
-      if (Math.random() < 0.4) {
-        ctx.createParticle(char.x + (Math.random() - 0.5) * 20, char.y + 10, '#00ffcc', 3, 10);
-      }
-
-      // Compile check when coding ends
-      if (char.typingTimeLeft <= 0) {
-        char.isTyping = false;
-
-        // Resume movement with base speed
-        const randomAngle = Math.random() * Math.PI * 2;
-        const baseSpeed = 3.5 * char.speed;
-        char.vx = Math.cos(randomAngle) * baseSpeed;
-        char.vy = Math.sin(randomAngle) * baseSpeed;
-
-        const isSuccess = Math.random() < SKILL_CONSTANTS.COMPILE_SUCCESS_CHANCE;
-
-        if (isSuccess) {
-          console.log(`💻 [컴파일 성공] 지호 컴파일 성공! 주변 ${SKILL_CONSTANTS.COMPILE_SUCCESS_SPLASH_RADIUS}px 광역 시스템 폭발 피해 가동 및 ${SKILL_CONSTANTS.COMPILE_BUFF_DURATION}초 버프`);
-          ctx.logMessage?.(`💻 [컴파일 성공] 지호 ➡️ 성공! (주변 광역 ${SKILL_CONSTANTS.COMPILE_SUCCESS_SPLASH_DMG} 피해, HP ${SKILL_CONSTANTS.COMPILE_HEAL_PCT}% 회복, ${SKILL_CONSTANTS.COMPILE_BUFF_DURATION}초간 이속 ${SKILL_CONSTANTS.COMPILE_SPEED_MULTIPLIER}배 & 공격력 ${SKILL_CONSTANTS.COMPILE_ATK_MULTIPLIER}배)`, 'skill');
-          
-          // Splash damage and knockback
-          ctx.characters.forEach((enemy) => {
-            if (enemy.isDead || enemy.id === char.id) return;
-            const dist = Math.hypot(enemy.x - char.x, enemy.y - char.y);
-            if (dist <= SKILL_CONSTANTS.COMPILE_SUCCESS_SPLASH_RADIUS) {
-              ctx.dealDamage(char, enemy, SKILL_CONSTANTS.COMPILE_SUCCESS_SPLASH_DMG, { kind: DAMAGE_SOURCES.compile.kind, fromSkill: true, text: '💻 SYSTEM BLAST!' });
-              ctx.createExplosion(enemy.x, enemy.y, '#00ffcc', 8);
-              
-              // Knockback
-              const kAngle = Math.atan2(enemy.y - char.y, enemy.x - char.x);
-              enemy.vx += Math.cos(kAngle) * 5;
-              enemy.vy += Math.sin(kAngle) * 5;
-            }
-          });
-
-          // Gain buff & heal
-          const wasActive = char.skillActive;
-          char.skillActive = true;
-          char.skillDurationLeft = SKILL_CONSTANTS.COMPILE_BUFF_DURATION;
-
-          ctx.addFloatingText(char.x, char.y - 45, '💻 [SUCCESS] 컴파일 완료!', '#00ffcc', 1.8);
-          ctx.createExplosion(char.x, char.y, '#00ffcc', 20);
-
-          // Healing
-          const healAmount = Math.round(char.maxHp * (SKILL_CONSTANTS.COMPILE_HEAL_PCT / 100));
-          char.hp = Math.min(char.maxHp, char.hp + healAmount);
-          ctx.addFloatingText(char.x, char.y - 25, `+${healAmount} HEAL`, '#39ff14', 1.5);
-
-          // Green healing particles
-          for (let i = 0; i < 12; i++) {
-            ctx.createParticle(
-              char.x + (Math.random() - 0.5) * 30,
-              char.y + (Math.random() - 0.5) * 30,
-              '#39ff14',
-              3 + Math.random() * 3,
-              15 + Math.random() * 12
-            );
-          }
-
-          // Multiply velocity by speed buff factor
-          if (!wasActive) {
-            char.vx *= SKILL_CONSTANTS.COMPILE_SPEED_MULTIPLIER;
-            char.vy *= SKILL_CONSTANTS.COMPILE_SPEED_MULTIPLIER;
-          }
-        } else {
-          console.log(`⚠️ [컴파일 실패] 지호 컴파일 실패! ${SKILL_CONSTANTS.COMPILE_FAIL_STUN_DURATION}초 기절 및 자해 피해 발생`);
-          ctx.logMessage?.(`⚠️ [컴파일 실패] 지호 ➡️ 실패! 자해 및 ${SKILL_CONSTANTS.COMPILE_FAIL_STUN_DURATION}초간 기절`, 'skill');
-          ctx.addFloatingText(char.x, char.y - 45, '⚠️ [ERROR] 컴파일 실패! (역디버프)', '#ff3366', 1.8);
-          ctx.createExplosion(char.x, char.y, '#ff3366', 25);
-
-          char.isStunned = true;
-          char.stunTimeLeft = SKILL_CONSTANTS.COMPILE_FAIL_STUN_DURATION;
-          char.vx = 0;
-          char.vy = 0;
-
-          const selfDamage = Math.round(char.attackPower * SKILL_CONSTANTS.COMPILE_FAIL_SELF_DMG_MULTIPLIER);
-          ctx.dealDamage(char, char, selfDamage, { kind: DAMAGE_SOURCES.failure.kind, fromSkill: true, text: 'RUNTIME ERROR!' });
-        }
-      }
-      return;
-    }
-
-    // Stun logic
-    if (char.isStunned) {
-      char.stunTimeLeft -= dt;
-      char.vx = 0;
-      char.vy = 0;
-      if (char.stunTimeLeft <= 0) {
-        char.isStunned = false;
-        const randomAngle = Math.random() * Math.PI * 2;
-        const baseSpeed = 3.5 * char.speed;
-        char.vx = Math.cos(randomAngle) * baseSpeed;
-        char.vy = Math.sin(randomAngle) * baseSpeed;
-      }
-      return;
-    }
-
-    // Buff duration tick & rollback
-    if (char.skillActive) {
-      char.skillDurationLeft -= dt;
-      if (char.skillDurationLeft <= 0) {
-        char.skillActive = false;
-        // Rollback speed
-        char.vx /= SKILL_CONSTANTS.COMPILE_SPEED_MULTIPLIER;
-        char.vy /= SKILL_CONSTANTS.COMPILE_SPEED_MULTIPLIER;
-      }
-    }
+  // #region DAMAGE
+  onHealthDamage(char: Jiho, ctx, source, damage, event) {
+    if (source === char || !isOrdinary(event.kind)) return;
+    analyze(char, 'in:' + source.id, C.hit, ctx);
+    (char.hits ??= []).push({ kind: event.kind, damage, expires: clock(ctx) + C.history });
   },
-  // #endregion UPDATE
-
-  // ═══════════════════════════════════════════
-  // #region DAMAGE — compile success damage multiplier
-  // ═══════════════════════════════════════════
-  onDealDamage(char: CharacterState, _target: CharacterState, damage: number, _ctx: CharacterBehaviorContext) {
-    if (char.skillActive) {
-      // 2.2x damage multiplier during compile success buff
-      return Math.round(damage * SKILL_CONSTANTS.COMPILE_ATK_MULTIPLIER);
-    }
-    return damage;
+  onDealDamage(char: Jiho, _target, damage, _ctx, event) {
+    return char.program === 'Optimizer' && !event.fromSkill && event.kind === 'melee' ? damage * (1 + C.optimizer) : damage;
   },
-  // #endregion DAMAGE
-
-  // ═══════════════════════════════════════════
-  // #region RENDER — glow effect, coding progress bar, stun stars
-  // ═══════════════════════════════════════════
-  onPreRender(char: CharacterState, canvasCtx: CanvasRenderingContext2D) {
-    // Green glow effect around Jiho during skill active
-    if (char.skillActive) {
-      canvasCtx.save();
-      canvasCtx.strokeStyle = 'rgba(0, 255, 196, 0.4)';
-      canvasCtx.lineWidth = 6;
-      canvasCtx.shadowBlur = 15;
-      canvasCtx.shadowColor = '#00ffcc';
-      canvasCtx.beginPath();
-      // Current radius includes scaling, but jiho doesn't scale normally. Use radius * scaleMultiplier
-      const r = char.radius * char.scaleMultiplier;
-      canvasCtx.arc(char.x, char.y, r + 12 + Math.sin(Date.now() / 80) * 3, 0, Math.PI * 2);
-      canvasCtx.stroke();
-      canvasCtx.restore();
+  onTakeDamage(char: Jiho, source, damage, _ctx, event) {
+    if (source === char || !isOrdinary(event.kind) ||
+        !(char.program === 'Safe Mode' || char.program === 'Firewall' && event.kind === char.firewallKind)) {
+      return { finalDamage: damage, blocked: false };
     }
+    const result = absorb(damage, char.budget ?? 0, char.program === 'Firewall' ? C.firewallReduction : 1);
+    char.budget = (char.budget ?? 0) - result.absorbed;
+    return result;
   },
+  modifyCrowdControlDuration(char: Jiho, duration) {
+    if (!char.ccGuard) return duration;
+    char.ccGuard = false;
+    return duration * (1 - C.debuggerReduction);
+  },
+  // #endregion
 
-  onRenderExtra(char: CharacterState, canvasCtx: CanvasRenderingContext2D, currentRadius: number) {
-    // Coding progress bar
-    if (char.isTyping) {
-      canvasCtx.save();
-      canvasCtx.fillStyle = 'rgba(0, 255, 196, 0.9)';
-      canvasCtx.font = '16px "Orbit", Arial';
-      canvasCtx.textAlign = 'center';
-      canvasCtx.fillText('⌨️ 코딩 중...', char.x, char.y - currentRadius - 28);
-      
-      const barW = 40;
-      const barH = 5;
-      const progress = (SKILL_CONSTANTS.TYPING_DURATION - char.typingTimeLeft) / SKILL_CONSTANTS.TYPING_DURATION;
-      canvasCtx.fillStyle = 'rgba(255,255,255,0.1)';
-      canvasCtx.fillRect(char.x - barW / 2, char.y - currentRadius - 18, barW, barH);
-      canvasCtx.fillStyle = '#00ffcc';
-      canvasCtx.fillRect(char.x - barW / 2, char.y - currentRadius - 18, barW * progress, barH);
-      canvasCtx.restore();
-    }
+  // #region DEATH
+  onDeath(char: Jiho) {
+    char.analysis = char.ccExposure = char.attacks = 0;
+    char.sources = char.phase = char.program = char.hits = undefined;
+    char.ccGuard = false;
+  },
+  // #endregion
 
-    // Stun stars
-    if (char.isStunned) {
-      canvasCtx.save();
-      const numStars = 3;
-      const timeFactor = Date.now() / 150;
-      canvasCtx.fillStyle = '#ffd700';
-      canvasCtx.font = '12px Arial';
-      canvasCtx.textAlign = 'center';
-      canvasCtx.textBaseline = 'middle';
-      for (let idx = 0; idx < numStars; idx++) {
-        const starAngle = timeFactor + (idx * Math.PI * 2) / numStars;
-        const starX = char.x + Math.cos(starAngle) * (currentRadius + 6);
-        const starY = char.y - currentRadius - 10 + Math.sin(starAngle) * 4;
-        canvasCtx.fillText('💫', starX, starY);
-      }
-      canvasCtx.restore();
-    }
-  }
-  // #endregion RENDER
+  // #region RENDER
+
+  onRenderExtra(char: Jiho, canvas) {
+    meter(canvas, char, char.analysis ?? 0, C.cap, '분석');
+    if (char.phase) label(canvas, { x: char.x, y: char.y - char.radius - 12 }, char.program ?? (char.phase === 'compile' ? '컴파일' : '디버깅'), char.color);
+  },
+  getStatusEffects(char: Jiho) {
+    return char.phase ? [status(char, char.program ?? (char.phase === 'compile' ? '컴파일' : '디버깅'), char.skillDurationLeft)] : [];
+  },
+  // #endregion
 };

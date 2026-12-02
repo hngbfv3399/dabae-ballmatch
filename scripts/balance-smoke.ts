@@ -3,14 +3,14 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { availableCharacters } from "../src/characterManager";
 import { getBaseCharacterPhysics, getBaseCharacterStats } from "../src/characters/characterStats";
-import { BALANCE_ARENAS, runBalanceSimulation } from "../src/balance/simulator";
+import { BALANCE_ARENAS, runBalanceSimulation, type Scenario } from "../src/balance/simulator";
 
 const { values } = parseArgs({
   options: {
     rounds: { type: "string" }, seed: { type: "string" }, output: { type: "string" },
     scenario: { type: "string" }, arena: { type: "string" }, "no-gear": { type: "boolean" }, "legacy-gear": { type: "boolean" }, smoke: { type: "boolean" },
     fighters: { type: "string" }, unconstrained: { type: "boolean" }, roster: { type: "boolean" }, hz: { type: "string" },
-    "only-pairs-with": { type: "string" },
+    "only-pairs-with": { type: "string" }, players: { type: "string" },
     compare: { type: "string" }, matrix: { type: "string" },
   },
 });
@@ -25,8 +25,10 @@ if (values.roster) {
   else process.stdout.write(json);
   process.exit(0);
 }
-const scenario = values.scenario ?? "duel";
-assert.ok(scenario === "duel" || scenario === "mirror" || scenario === "teams");
+const scenarios: readonly Scenario[] = ["duel", "mirror", "teams", "team-3v3", "control", "relic", "ffa"];
+const scenario = scenarios.find((entry) => entry === (values.scenario ?? "duel"));
+assert.ok(scenario, "Unknown scenario");
+assert.ok(!values.players || scenario === "ffa", "--players requires --scenario ffa");
 const arena = values.arena ? BALANCE_ARENAS[values.arena as keyof typeof BALANCE_ARENAS] : undefined;
 assert.ok(!values.arena || arena, "Use --arena standard, large, or team");
 assert.ok([values["no-gear"], values["legacy-gear"], values.unconstrained].filter(Boolean).length <= 1, "Choose one alternative equipment rule");
@@ -35,6 +37,7 @@ const options = {
   seed: Number(values.seed ?? "20261201"),
   scenario, arena, stepHz: Number(values.hz ?? "60"), startingEquipment: !values["no-gear"], equipmentRule: values["legacy-gear"] ? "legacy-three" : values.unconstrained ? "unconstrained" : "constrained",
   onlyPairsWith: values["only-pairs-with"],
+  playerCount: values.players === undefined ? undefined : Number(values.players),
 } as const;
 assert.ok(!options.onlyPairsWith || (!values.smoke && !values.matrix), "Focused pairs cannot produce the full matrix or smoke report");
 const requestedIds = values.fighters?.split(",");

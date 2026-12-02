@@ -1,179 +1,144 @@
-import { steerVelocity } from '../kinetics';
-import { formatCombatNumber } from '../../formatCombatNumber';
-import { getAttackPower } from '../../maingame/battleItems';
-import type { DamageSource } from '../damageMatchups';
-import type { PlayableCharacterConfig, CharacterState } from '../character.interface';
-import { isEnemy, nearestEnemy } from '../targeting';
+import type { CharacterState, PlayableCharacterConfig } from '../character.interface';
+import { isEnemy } from '../targeting';
+import { distanceToSegment } from '../kinetics';
+
+import { aim, clock, CRUISE_SPEED, degrees, findEnemy, isInterrupted, line, meter, point, setHeading, skillHit, type Point } from '../combatActions';
 
 // #region TYPES
-interface CutMark {
-  target: CharacterState;
-  stacks: number;
-  damage: number;
-  lastContactAt: number;
-}
-
-interface YunjiState extends CharacterState {
-  cutMarks?: Map<string, CutMark>;
-  frenzyStacks?: number;
-}
-// #endregion TYPES
+type BladeTrail = { start: Point; end: Point };
+type Yunji = CharacterState & { moonlight?: number; wallAt?: number; bumpAt?: number;
+  phase?: 'slash' | 'recover'; spent?: number; trails?: BladeTrail[];
+  startAt?: number; dir?: number; hits?: number; targets?: Record<string, { count: number; ready: number }>;
+};
+// #endregion
 
 // #region CONSTANTS
-const DAMAGE_SOURCES = {
-  marks: { label: '초승달 참수 · 검흔 폭발', kind: 'melee' },
-} as const satisfies Record<string, DamageSource>;
-
 const SKILL_CONSTANTS = {
-  GUIDANCE_WALL: 3,
-  GUIDANCE_MAX_TURN: Math.PI / 4,
-  ACTIVE_DAMAGE_FACTOR: 0.65,
-  PHYSICS: { mass: 0.89, rebound: 1.04, recovery: 1.1, maxSpeedRatio: 3.48 },
-  BODY_RADIUS: 33,
-  DAMAGE_TAKEN_PERCENT: { melee: 90, projectile: 105, precision: 105, impact: 95, area: 100, disruption: 110, attrition: 105 },
-  MAX_HP: 147,
-  SPEED: 1.48,
-  ATTACK_POWER: 14,
-  ATTACK_RANGE: 44,
-  CHARGE_SECONDS: 7.5,
-  SLASH_SECONDS: 5,
-  SPEED_PER_STACK: 0.05,
-  MAX_WALL_CHARGE: 20,
-  CONTACT_INTERVAL: 0.3,
-};
-// #endregion CONSTANTS
+  stats: { maxHp: 141, attackPower: 12, defense: 0, criticalChance: 0, baseAttackRange: 47, radius: 32, speed: 1.55 },
+  chargeSeconds: 7.0,
+  physics: { mass: 0.82, rebound: 1.06, recovery: 1.20, maxSpeedRatio: 3.60 },
+  damageTakenPercent: { melee: 100, projectile: 98, precision: 100, impact: 96, area: 100, disruption: 106, attrition: 100 },
+  cap: 6, wallDelay: 0.35, contactDelay: 0.5, minimum: 2, aimRange: 295, turn: degrees(78),
+  speed: 1.65, duration: 1.8, paths: 3, width: 30, flat: 7, perMoonlight: 1.5,
+  hitInterval: 0.7, maxPerTarget: 2, allHits: 5, recovery: 0.65,
+} as const;
+const C = SKILL_CONSTANTS;
+// #endregion
+
+// #region HELPERS
+function gain(char: Yunji) { char.moonlight = Math.min(C.cap, (char.moonlight ?? 0) + 1); }
+function turnTrail(char: Yunji) {
+  char.dir = Math.atan2(char.vy, char.vx);
+  const trail = char.trails!.at(-1)!;
+  trail.end = point(char);
+  if (char.trails!.length < C.paths) char.trails!.push({ start: point(char), end: point(char) });
+  else {
+    char.phase = 'recover';
+    char.trails = undefined;
+    char.skillDurationLeft = C.recovery;
+  }
+}
+// #endregion
 
 export const yunjiConfig: PlayableCharacterConfig = {
   // #region CONFIG
   id: 'yunji',
-  profile: {
-    archetype: '반발', secondary: '성장', trigger: 'gauge',
-    movement: '세 번째 벽 반사에서 적 방향으로 한 번 조향',
-    strength: '벽 강화×공격력을 접촉마다 적별 저장',
-    weakness: '반동 방향을 피하거나 벽 강화 전에 압박',
-  },
-  physics: SKILL_CONSTANTS.PHYSICS,
-  radius: SKILL_CONSTANTS.BODY_RADIUS,
-  damageSources: Object.values(DAMAGE_SOURCES),
-  damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '윤지',
   color: '#f58f9c',
-  role: 'Nuker',
-  maxHp: SKILL_CONSTANTS.MAX_HP,
-  speed: SKILL_CONSTANTS.SPEED,
-  attackPower: SKILL_CONSTANTS.ATTACK_POWER,
-  baseAttackRange: SKILL_CONSTANTS.ATTACK_RANGE,
-  skillChargeRate: 100 / SKILL_CONSTANTS.CHARGE_SECONDS,
-  skillName: '초승달 참수 · 삼각 반동',
-  skillDescription: `참수 중 받는 피해가 35% 감소합니다. 벽은 강화 1과 이동속도를 올리고, 세 번째 반사에서는 가까운 적을 향해 한 번 궤도를 틉니다. 적에게 닿을 때마다 당시 강화 × 공격력을 적별로 기록해 ${SKILL_CONSTANTS.SLASH_SECONDS}초 뒤 합산합니다.`,
-  detailedDescription: `벽 강화는 최대 ${SKILL_CONSTANTS.MAX_WALL_CHARGE}중첩이며, 같은 적에게 검흔을 새기는 간격은 최소 ${SKILL_CONSTANTS.CONTACT_INTERVAL}초입니다. 기록 시점의 장비 공격력도 반영됩니다.`,
-  // #endregion CONFIG
+  role: 'Speedster',
+  ...SKILL_CONSTANTS.stats,
+  physics: SKILL_CONSTANTS.physics,
+  skillChargeRate: 100 / SKILL_CONSTANTS.chargeSeconds,
+  damageSources: [{ label: '월영참', kind: 'impact' }],
+  damageTakenPercent: SKILL_CONSTANTS.damageTakenPercent,
+  skillName: '월영참',
+  detailedDescription: '벽과 적의 반동으로 월광을 모아 현재 이동 방향을 검격으로 남긴다.',
+  passiveDescription: `벽 반사와 적 충돌마다 월광 1, 최대 ${C.cap}. 획득 간격은 각각 ${C.wallDelay}초와 ${C.contactDelay}초다.`,
+  skillDescription: `월광 ${C.minimum}부터 ${C.aimRange}px 안으로 제한 조향해 순항 속도 ${C.speed}배로 ${C.duration}초 이동한다. 폭 ${C.width}px 검격 최대 ${C.paths}개, 피해 ${C.flat} + 월광 × ${C.perMoonlight}. 대상당 ${C.maxPerTarget}회, 전체 ${C.allHits}회, 재정비 ${C.recovery}초.`,
+  profile: {
+    archetype: '반발', secondary: '돌진', trigger: 'gauge-in-range',
+    movement: '벽과 적의 반동으로 월광을 모아 현재 이동 방향을 검격으로 남긴다.', strength: '고정 위치를 선호하는 원거리 상대', weakness: '이동 방향을 흔들거나 검격 자리를 비우는 제어',
+  },
+  // #endregion
 
   // #region SKILL_TRIGGER
-  onSkillTrigger(char: YunjiState) {
-    char.skillDurationLeft = SKILL_CONSTANTS.SLASH_SECONDS;
-    char.cutMarks = new Map();
-    char.frenzyStacks = 0;
+  canStartSkill(char: Yunji, ctx) {
+    return (char.moonlight ?? 0) >= C.minimum && !!findEnemy(char, ctx, C.aimRange);
   },
-  // #endregion SKILL_TRIGGER
+  onSkillTrigger(char: Yunji, ctx) {
+    const target = findEnemy(char, ctx, C.aimRange);
+    if (target) aim(char, target, C.turn);
+    char.dir = Math.atan2(char.vy, char.vx);
+    char.spent = char.moonlight;
+    char.moonlight = 0;
+    char.phase = 'slash';
+    char.startAt = clock(ctx);
+    char.skillDurationLeft = C.duration;
+    char.trails = [{ start: point(char), end: point(char) }];
+    char.hits = 0;
+    char.targets = {};
+  },
+  // #endregion
 
   // #region UPDATE
-  onUpdate(char: YunjiState, dt, ctx) {
-    if (!char.skillActive) return;
-
-    char.skillDurationLeft = Math.max(0, char.skillDurationLeft - dt);
-    if (char.skillDurationLeft > 0) return;
-
-    char.skillActive = false;
-    char.frenzyStacks = 0;
-    const marks = char.cutMarks;
-    char.cutMarks = undefined;
-    for (const mark of marks?.values() ?? []) {
-      if (!isEnemy(char, mark.target)) continue;
-      ctx.createExplosion(mark.target.x, mark.target.y, char.color, 18);
-      ctx.dealDamage(char, mark.target, mark.damage, { kind: DAMAGE_SOURCES.marks.kind, fromSkill: true, text: '🌙 검흔 폭발' });
+  onUpdate(char: Yunji, dt) {
+    if (!char.phase) return;
+    char.skillDurationLeft -= dt;
+    if (char.phase === 'slash') {
+      if (char.skillDurationLeft <= 0 || isInterrupted(char)) {
+        char.phase = 'recover';
+        char.trails = undefined;
+        char.skillDurationLeft = C.recovery;
+        if (!isInterrupted(char)) setHeading(char, Math.atan2(char.vy, char.vx), CRUISE_SPEED * char.speed);
+      } else {
+        setHeading(char, char.dir!, CRUISE_SPEED * char.speed * C.speed);
+      }
+    } else if (char.skillDurationLeft <= 0) {
+      char.phase = undefined;
+      char.skillActive = false;
     }
   },
-  getMovementMultiplier(source: YunjiState, target) {
-    return source === target && source.skillActive
-      ? 1 + (source.frenzyStacks ?? 0) * SKILL_CONSTANTS.SPEED_PER_STACK : 1;
+  onAfterPhysics(char: Yunji, ctx) {
+    const trail = char.trails?.at(-1);
+    if (!trail) return;
+    trail.end = point(char);
+    for (const target of ctx.characters) {
+      if ((char.hits ?? 0) >= C.allHits) break;
+      if (!isEnemy(char, target) || target.airborneHeight) continue;
+      const hit = char.targets![target.id];
+      if (hit && (hit.count >= C.maxPerTarget || hit.ready > clock(ctx))) continue;
+      if (!char.trails!.some((path) => distanceToSegment(target, path.start, path.end) <= C.width / 2 + target.radius)) continue;
+      char.targets![target.id] = { count: (hit?.count ?? 0) + 1, ready: clock(ctx) + C.hitInterval };
+      char.hits = (char.hits ?? 0) + 1;
+      skillHit(ctx, char, target, C.flat + (char.spent ?? 0) * C.perMoonlight, 'impact');
+    }
   },
-  // #endregion UPDATE
+  // #endregion
 
   // #region COLLISION
-  onCollisionWithTarget(char: YunjiState, target, ctx) {
-    if (ctx.isGameOver || char.isDead || !char.skillActive || !char.cutMarks || !isEnemy(char, target) || target.isTargetable?.(target) === false) return;
-    const chargedDamage = (char.frenzyStacks ?? 0) * getAttackPower(char);
-    if (chargedDamage <= 0) return;
-    const elapsed = SKILL_CONSTANTS.SLASH_SECONDS - char.skillDurationLeft;
-    const previous = char.cutMarks.get(target.id);
-    if (previous && elapsed - previous.lastContactAt < SKILL_CONSTANTS.CONTACT_INTERVAL) return;
-
-    const stacks = (previous?.stacks ?? 0) + 1;
-    const damage = (previous?.damage ?? 0) + chargedDamage;
-    char.cutMarks.set(target.id, { target, stacks, damage, lastContactAt: elapsed });
-    ctx.addFloatingText(target.x, target.y - target.radius - 14, `🌙 검흔 +${formatCombatNumber(chargedDamage)}`, char.color);
+  onWallCollision(char: Yunji, ctx) {
+    if (char.phase === 'slash') { turnTrail(char); return; }
+    if (clock(ctx) < (char.wallAt ?? 0)) return;
+    char.wallAt = clock(ctx) + C.wallDelay;
+    gain(char);
   },
-  onWallCollision(char: YunjiState, ctx) {
-    if (!char.skillActive) return;
-    char.frenzyStacks = Math.min(SKILL_CONSTANTS.MAX_WALL_CHARGE, (char.frenzyStacks ?? 0) + 1);
-    if (char.frenzyStacks === SKILL_CONSTANTS.GUIDANCE_WALL) {
-      const target = nearestEnemy(char, ctx.characters);
-      if (target) steerVelocity(char, target, SKILL_CONSTANTS.GUIDANCE_MAX_TURN);
-      ctx.addFloatingText(char.x, char.y - char.radius, '삼각 반동', char.color);
-    }
+  onBodyImpact(char: Yunji, _target, _impact, ctx) {
+    if (char.phase === 'slash') { turnTrail(char); return; }
+    if (clock(ctx) < (char.bumpAt ?? 0)) return;
+    char.bumpAt = clock(ctx) + C.contactDelay;
+    gain(char);
   },
-  // #endregion COLLISION
-
-  // #region DAMAGE
-  onTakeDamage(char, _attacker, damage) {
-    return { finalDamage: char.skillActive ? damage * SKILL_CONSTANTS.ACTIVE_DAMAGE_FACTOR : damage, blocked: false };
-  },
-  // #endregion DAMAGE
+  // #endregion
 
   // #region DEATH
-  onDeath(char: YunjiState) {
-    char.skillActive = false;
-    char.cutMarks = undefined;
-    char.frenzyStacks = 0;
-  },
-  // #endregion DEATH
+  onDeath(char: Yunji) { char.moonlight = char.wallAt = char.bumpAt = 0; char.phase = char.trails = undefined; },
+  // #endregion
 
   // #region RENDER
-  onRenderExtra(char, ctx, radius) {
-    if (!char.skillActive) return;
-    ctx.save();
-    ctx.strokeStyle = '#ffbacd';
-    ctx.lineWidth = 4;
-    const angle = char.skillDurationLeft * 2;
-    ctx.beginPath();
-    ctx.arc(char.x, char.y, radius + 10, angle, angle + Math.PI * 1.45);
-    ctx.stroke();
-    ctx.restore();
+
+  onRenderExtra(char: Yunji, canvas) {
+    meter(canvas, char, char.moonlight ?? 0, C.cap, '월광');
+    for (const trail of char.trails ?? []) line(canvas, trail.start, trail.end, char.color, C.width);
   },
-  onRenderOverlay(char: YunjiState, ctx) {
-    if (!char.skillActive || char.isDead) return;
-    ctx.save();
-    ctx.fillStyle = '#ffd3e1';
-    ctx.strokeStyle = '#432238';
-    ctx.lineWidth = 3;
-    ctx.font = 'bold 14px sans-serif';
-    ctx.textAlign = 'center';
-    for (const { target, stacks, damage } of char.cutMarks?.values() ?? []) {
-      if (target.isDead) continue;
-      // Older duel recordings contain the mark count alone.
-      const label = typeof damage === 'number' ? `☾ ×${stacks} · ${formatCombatNumber(damage)}` : `☾ ×${stacks}`;
-      const y = target.y + target.radius + 18;
-      ctx.strokeText(label, target.x, y);
-      ctx.fillText(label, target.x, y);
-    }
-    ctx.restore();
-  },
-  getStatusEffects(char: YunjiState) {
-    return char.skillActive ? [{
-      icon: '🌙', label: `참수 · 무적 · 강화 ×${char.frenzyStacks ?? 0}`, color: char.color,
-      timeLeft: char.skillDurationLeft, duration: SKILL_CONSTANTS.SLASH_SECONDS,
-    }] : [];
-  },
-  // #endregion RENDER
+  // #endregion
 };

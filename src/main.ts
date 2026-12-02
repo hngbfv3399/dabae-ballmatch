@@ -1,3 +1,4 @@
+import { LARGE_SOLO_RADIUS_MULTIPLIER } from "./maps/soloLargeArena";
 import "./style.css";
 import "./characters/hyeonkun/smoke.css";
 import "./predictions.css";
@@ -189,7 +190,7 @@ type GameMode = "solo" | "team";
 
 let currentMode: GameMode = "solo";
 let teamGameType: TeamGameType = "deathmatch";
-const LARGE_SOLO_RADIUS_MULTIPLIER = 53 / 35;
+
 const registeredCharacters = new Map(
   availableCharacters.map((character) => [character.id, character]),
 );
@@ -391,20 +392,22 @@ async function recordGameStart(participantIds: string[], mode: string) {
 }
 
 async function recordGameEnd(
-  winnerId: string,
+  winner: CharacterState | null,
   allChars: CharacterState[],
   mode: string,
 ) {
   if (isPracticeMode) return;
-  const finalWinnerId = winnerId.includes("clone") ? "eunsu" : winnerId;
-  const realChars = allChars.filter((char) => !char.id.includes("clone"));
+  const realChars = allChars.filter((char) => !summonOwnerId(char));
+  const winningTeam = winner?.teamId === 1 || winner?.teamId === 2 ? winner.teamId : undefined;
 
   try {
     await convexClient.mutation(api.stats.recordGameEnd, {
-      winnerId: finalWinnerId,
+      winnerId: winner ? rosterId(winner) : "draw",
+      winningTeam,
       mode,
       allChars: realChars.map((char) => ({
-        characterId: char.id,
+        characterId: rosterId(char),
+        teamId: char.teamId === 1 ? 1 as const : char.teamId === 2 ? 2 as const : undefined,
         damageDealt: char.totalDamageDealt || 0,
         damageTaken: char.totalDamageTaken || 0,
         rank: char.rank || 1,
@@ -767,7 +770,23 @@ function initLobby(preserveSelections = false) {
   });
 }
 
+const selectAllButton = document.getElementById("select-all-btn") as HTMLButtonElement | null;
+selectAllButton?.addEventListener("click", () => {
+  if (currentMode !== "solo") return;
+  const clearSelection = selectedIds.size === availableCharacters.length;
+  selectedIds.clear();
+  if (!clearSelection) {
+    for (const character of availableCharacters) selectedIds.add(character.id);
+  }
+  initLobby(true);
+});
+
 function updateStartButtonState() {
+  if (selectAllButton) {
+    const allSelected = selectedIds.size === availableCharacters.length;
+    selectAllButton.classList.toggle("hidden", currentMode !== "solo");
+    selectAllButton.textContent = allSelected ? "전체 해제" : "전체 선택";
+  }
   let canStart = false;
 
   if (currentMode === "team") {
@@ -997,17 +1016,17 @@ function getBattleBaseStatCard(fighter: CharacterState) {
 function updateHUD(characters: CharacterState[]) {
   // 분신(eunsu_clone)은 플레이어가 아니므로 생존자 수 카운트에서 제외
   const aliveCount = characters.filter(
-    (c) => !c.isDead && !c.id.includes("eunsu_clone"),
+    (c) => !c.isDead && !summonOwnerId(c),
   ).length;
   aliveCountEl.textContent = aliveCount.toString();
 
   // === 모드별 헤더 UI 실시간 업데이트 ===
   if (currentMode === "team") {
     const redTeam = characters.filter(
-      (c) => c.teamId === 1 && !c.id.includes("eunsu_clone"),
+      (c) => c.teamId === 1 && !summonOwnerId(c),
     );
     const blueTeam = characters.filter(
-      (c) => c.teamId === 2 && !c.id.includes("eunsu_clone"),
+      (c) => c.teamId === 2 && !summonOwnerId(c),
     );
 
     const redAlive = redTeam.filter((c) => !c.isDead).length;
@@ -1193,11 +1212,11 @@ function showWinner(winner: CharacterState | null, allChars: CharacterState[], e
   const winnerTitle = winnerModal.querySelector(".winner-title") as HTMLElement | null;
 
   // 승리 정보 기록 (승리 판수 증가 및 티어 갱신)
-  const gameModeStr = currentMode === "solo" ? allChars.length.toString() : getCurrentStatsMode();
-  recordGameEnd(winner ? winner.id : "draw", allChars, gameModeStr);
+  const gameModeStr = currentMode === "solo" ? allChars.filter((char) => !summonOwnerId(char)).length.toString() : getCurrentStatsMode();
+  recordGameEnd(winner, allChars, gameModeStr);
   if (isPracticeMode) {
     const player = allChars.find(
-      (c) => c.id !== "dummy" && !c.id.includes("clone"),
+      (c) => c.id !== "dummy" && !summonOwnerId(c),
     );
     if (player) {
       winnerInfo.innerHTML = `
@@ -1220,7 +1239,7 @@ function showWinner(winner: CharacterState | null, allChars: CharacterState[], e
   }
 
   const realChars = allChars.filter(
-    (char) => !char.id.includes("clone") && char.id !== "dummy",
+    (char) => !summonOwnerId(char) && char.id !== "dummy",
   );
   const mvp = realChars.find((c) => c.isMvp) || winner || realChars[0];
   const sorted = [...realChars].sort(
@@ -1776,6 +1795,7 @@ function openCharacterDetail(charId: string) {
       ["스킬 발동", SKILL_TRIGGER_LABELS[trigger]],
       ["강점", strength],
       ["약점", weakness],
+      ["패시브 · 고유 자원", char.passiveDescription ?? "—"],
     ]) {
       const term = document.createElement("dt");
       term.textContent = label;
@@ -1931,6 +1951,17 @@ function initModeSelection() {
 }
 
 function initCombatSettings() {
+  const effectsButton = document.getElementById("reduce-effects");
+  if (effectsButton) {
+    effectsButton.setAttribute("aria-pressed", String(GameLounge.prefersReducedEffects()));
+    effectsButton.addEventListener("click", () => {
+      const reduced = effectsButton.getAttribute("aria-pressed") !== "true";
+      GameLounge.saveReducedEffects(reduced);
+      effectsButton.setAttribute("aria-pressed", String(reduced));
+      gameLounge?.setReducedEffects(reduced);
+    });
+  }
+
   const speedButtons = document.querySelectorAll<HTMLButtonElement>("[data-game-speed]");
   speedButtons.forEach((button) => {
     button.addEventListener("click", () => {

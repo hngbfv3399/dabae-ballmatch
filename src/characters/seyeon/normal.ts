@@ -1,185 +1,102 @@
+import type { CharacterState, PlayableCharacterConfig } from '../character.interface';
 import { isEnemy } from '../targeting';
-import type { DamageSource } from '../damageMatchups';
-import type { PlayableCharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
 
-// ═══════════════════════════════════════════
+import { clock, distance, findEnemy, label, markTarget, percent, ring, skillHit, updateMarks, type TimedMark } from '../combatActions';
+
 // #region TYPES
-// ═══════════════════════════════════════════
-interface SeyeonState extends CharacterState {
-  charmAuraRadius?: number;
-  charmDamageTimer?: number;
-}
-// #endregion TYPES
-
-// ═══════════════════════════════════════════
-// #region CONSTANTS
-const DAMAGE_SOURCES = {
-  dance: { label: '유혹의 댄스 · 지속 피해', kind: 'attrition' },
-} as const satisfies Record<string, DamageSource>;
-
-const SKILL_CONSTANTS = {
-  MAX_HP: 154,
-  BASE_SPEED: 1.35,
-  BASE_ATTACK_POWER: 16,
-  BASE_ATTACK_RANGE: 47,
-  CHARGE_PER_SECOND: 14.3,
-  PHYSICS: { mass: 0.98, rebound: 1.015, recovery: 0.87, maxSpeedRatio: 3.1 },
-  BODY_RADIUS: 34,
-  DAMAGE_TAKEN_PERCENT: { melee: 100, projectile: 110, precision: 110, impact: 105, area: 105, disruption: 90, attrition: 90 },
-  DANCE_DAMAGE_PER_TICK: 10,
-  AURA_RADIUS: 204,
-  DANCE_DURATION: 3.0,
-  FIRST_BEAT: 0.24,
-  BEAT_INTERVAL: 0.76,
-  CHARM_TIME: 0.38,
-  PULL_SPEED: 3.2,
-  DANCE_SPEED: 1.12,
+type Seyeon = CharacterState & {
+  marks?: Record<string, TimedMark>; charmed?: string[]; slows?: Record<string, number>;
+  beats?: number; beatTimer?: number; beatFlash?: number; now?: number;
 };
-// #endregion CONSTANTS
+// #endregion
 
-// #region CONFIG — character stats & metadata
-// ═══════════════════════════════════════════
+// #region CONSTANTS
+const SKILL_CONSTANTS = {
+  stats: { maxHp: 142, attackPower: 13, defense: 0, criticalChance: 0, baseAttackRange: 46, radius: 33, speed: 1.40 },
+  chargeSeconds: 7.0,
+  physics: { mass: 0.90, rebound: 1.02, recovery: 1.10, maxSpeedRatio: 3.20 },
+  damageTakenPercent: { melee: 100, projectile: 105, precision: 105, impact: 100, area: 100, disruption: 94, attrition: 98 },
+  marks: 3, markLife: 4, beats: 4, spacing: 0.8, firstBeat: 0.18, duration: 3.2, range: 125, damage: 5,
+  speed: 0.12, slow: 0.18, slowTime: 0.45, charm: 0.65, finisher: 5, flash: 0.22,
+} as const;
+const C = SKILL_CONSTANTS;
+// #endregion
+
+// #region HELPERS
+
+// #endregion
+
 export const seyeonConfig: PlayableCharacterConfig = {
+  // #region CONFIG
   id: 'seyeon',
-  profile: {
-    archetype: '제어', secondary: '영역', trigger: 'gauge',
-    movement: '주변에 간격을 두고 유혹 파동',
-    strength: '맥동에 맞은 적은 주의를 빼앗기고 조금 당겨짐',
-    weakness: '박자 사이에 이탈하는 상대와 원거리',
-  },
-  physics: SKILL_CONSTANTS.PHYSICS,
-  radius: SKILL_CONSTANTS.BODY_RADIUS,
-  damageSources: Object.values(DAMAGE_SOURCES),
-  damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '세연',
-  maxHp: SKILL_CONSTANTS.MAX_HP,
-  speed: SKILL_CONSTANTS.BASE_SPEED,
-  attackPower: SKILL_CONSTANTS.BASE_ATTACK_POWER,
-  baseAttackRange: SKILL_CONSTANTS.BASE_ATTACK_RANGE,
-  skillName: '유혹의 맥동',
-  skillDescription: `충전 후 ${SKILL_CONSTANTS.DANCE_DURATION}초간 반경 ${SKILL_CONSTANTS.AURA_RADIUS}px에 ${SKILL_CONSTANTS.BEAT_INTERVAL}초 간격으로 맥동을 일으킵니다. 맥동에 맞은 적은 ${SKILL_CONSTANTS.DANCE_DAMAGE_PER_TICK} 지속 피해와 ${SKILL_CONSTANTS.CHARM_TIME}초 매혹을 받고 세연 쪽으로 살짝 끌려갑니다. 세연은 자신이 매혹한 적에게서 받는 피해를 막습니다.`,
-  color: '#ff66b2', // 하트 핑크
-  skillChargeRate: SKILL_CONSTANTS.CHARGE_PER_SECOND,
-  tier: 'S',
+  color: '#ff66b2',
   role: 'Disabler',
-  detailedDescription: '세연은 박자마다 짧게 상대를 유혹합니다. 파동과 파동 사이에는 자유롭게 움직일 수 있어 서로의 궤도가 교전의 길이를 결정합니다.',
-// #endregion CONFIG
-
-  // ═══════════════════════════════════════════
-  // #region SKILL_TRIGGER — start dancing & grant immunity
-  // ═══════════════════════════════════════════
-  onSkillTrigger(char: SeyeonState, ctx) {
-    char.skillDurationLeft = SKILL_CONSTANTS.DANCE_DURATION;
-    char.charmAuraRadius = SKILL_CONSTANTS.AURA_RADIUS;
-    char.charmDamageTimer = SKILL_CONSTANTS.FIRST_BEAT;
-    ctx.addFloatingText(char.x, char.y - char.radius, '유혹의 맥동', char.color);
+  ...SKILL_CONSTANTS.stats,
+  physics: SKILL_CONSTANTS.physics,
+  skillChargeRate: 100 / SKILL_CONSTANTS.chargeSeconds,
+  damageSources: [{ label: '리듬 오브 템테이션', kind: 'disruption' }],
+  damageTakenPercent: SKILL_CONSTANTS.damageTakenPercent,
+  skillName: '리듬 오브 템테이션',
+  detailedDescription: '같은 적을 연속 박자로 맞혀 짧은 매혹과 추가 타격을 만든다.',
+  passiveDescription: `파동에 맞은 적에게 최대 ${C.marks}단계 리듬 표식을 남긴다. 표식은 ${C.markLife}초 유지된다.`,
+  skillDescription: `${C.spacing}초 간격으로 반경 ${C.range}px 파동 ${C.beats}회, 회당 피해 ${C.damage}. 홀수 박자는 자신의 속도 +${percent(C.speed)}%, 짝수 박자는 적을 ${C.slowTime}초간 ${percent(C.slow)}% 감속한다. 표식 ${C.marks}개를 소모해 ${C.charm}초 매혹과 추가 피해 ${C.finisher}.`,
+  profile: {
+    archetype: '제어', secondary: '지속', trigger: 'gauge-in-range',
+    movement: '같은 적을 연속 박자로 맞혀 짧은 매혹과 추가 타격을 만든다.', strength: '파동 안에서 오래 교전하는 상대', weakness: '파동 범위 밖에서 쏘는 원거리 상대',
   },
-  // #endregion SKILL_TRIGGER
+  // #endregion
+
+  // #region SKILL_TRIGGER
+  canStartSkill(char: Seyeon, ctx) { return !!findEnemy(char, ctx, C.range); },
+  onSkillTrigger(char: Seyeon) {
+    char.beats = 0;
+    char.beatTimer = C.firstBeat;
+    char.charmed = [];
+    char.slows = {};
+  },
+  // #endregion
 
   // #region UPDATE
-  onUpdate(char: SeyeonState, dt: number, ctx) {
+  onUpdate(char: Seyeon, dt, ctx) {
+    char.now = clock(ctx);
+    if (char.marks) updateMarks(char.marks, ctx);
+    char.beatFlash = Math.max(0, (char.beatFlash ?? 0) - dt);
     if (!char.skillActive) return;
-    const step = Math.min(dt, char.skillDurationLeft);
-    char.skillDurationLeft -= step;
-    char.charmDamageTimer = (char.charmDamageTimer ?? SKILL_CONSTANTS.FIRST_BEAT) - step;
-    while (char.charmDamageTimer <= 0) {
-      char.charmDamageTimer += SKILL_CONSTANTS.BEAT_INTERVAL;
-      ctx.createExplosion(char.x, char.y, char.color, 8);
-      for (const enemy of ctx.characters) {
-        if (!isEnemy(char, enemy) || enemy.airborneHeight) continue;
-        const dx = char.x - enemy.x;
-        const dy = char.y - enemy.y;
-        const distance = Math.hypot(dx, dy);
-        if (distance > SKILL_CONSTANTS.AURA_RADIUS) continue;
-        if (ctx.applyCharm(char, enemy, SKILL_CONSTANTS.CHARM_TIME) && distance > 0) {
-          enemy.vx += dx / distance * SKILL_CONSTANTS.PULL_SPEED;
-          enemy.vy += dy / distance * SKILL_CONSTANTS.PULL_SPEED;
-        }
-        ctx.dealDamage(char, enemy, SKILL_CONSTANTS.DANCE_DAMAGE_PER_TICK, { kind: DAMAGE_SOURCES.dance.kind, fromSkill: true, text: '유혹의 맥동' });
-      }
+    char.beatTimer = (char.beatTimer ?? 0) - dt;
+    if (char.beatTimer > 1e-9) return;
+    if ((char.beats ?? 0) === C.beats) { char.skillActive = false; return; }
+    char.beats = (char.beats ?? 0) + 1;
+    char.beatTimer += C.spacing;
+    char.beatFlash = C.flash;
+    char.marks ??= {};
+    for (const target of ctx.characters) {
+      if (!isEnemy(char, target) || distance(char, target) > C.range) continue;
+      if (skillHit(ctx, char, target, C.damage, 'disruption') <= 0 || target.isDead) continue;
+      if (char.beats % 2 === 0) char.slows![target.id] = clock(ctx) + C.slowTime;
+      if (markTarget(char.marks, target, ctx, C.marks, C.markLife) < C.marks || char.charmed!.includes(target.id)) continue;
+      delete char.marks[target.id];
+      char.charmed!.push(target.id);
+      ctx.applyCharm(char, target, C.charm);
+      skillHit(ctx, char, target, C.finisher, 'disruption');
     }
-    if (char.skillDurationLeft > 0) return;
-    char.skillActive = false;
-    for (const enemy of ctx.characters) {
-      if (enemy.charmedById !== char.id) continue;
-      enemy.isCharmed = false;
-      enemy.charmedById = undefined;
-      enemy.charmTimeLeft = 0;
-    }
+    if (char.beats === C.beats) char.beatTimer = C.duration - C.firstBeat - (C.beats - 1) * C.spacing;
   },
-  getMovementMultiplier(char, target) {
-    return char === target && char.skillActive ? SKILL_CONSTANTS.DANCE_SPEED : 1;
+  getMovementMultiplier(source: Seyeon, target) {
+    if (source === target && source.skillActive && (source.beats ?? 0) % 2 === 1) return 1 + C.speed;
+    return (source.slows?.[target.id] ?? 0) > (source.now ?? 0) ? 1 - C.slow : 1;
   },
-  // #endregion UPDATE
+  // #endregion
 
-  // ═══════════════════════════════════════════
-  // #region DAMAGE — charm immunity & damage amplification
-  // ═══════════════════════════════════════════
-  onTakeDamage(target: CharacterState, attacker: CharacterState, damage: number, _ctx: CharacterBehaviorContext) {
-    // 1. Charmed targets deal 0 damage to Seyeon
-    if (attacker.isCharmed && attacker.charmedById === target.id) {
-      console.log(`🛡️ [매혹 면역] ${attacker.name} ➡️ 세연 | 매혹 상태의 적이 세연에게 입히는 피해는 무효화됩니다.`);
-      return { finalDamage: 0, blocked: true };
-    }
+  // #region DEATH
+  onDeath(char: Seyeon) { char.marks = char.charmed = char.slows = undefined; char.beatFlash = 0; },
+  // #endregion
 
-    // 2. Charmed targets take 50% amplified damage
-    if (target.isCharmed) {
-      const finalDamage = Math.round(damage * 1.5);
-      return { finalDamage, blocked: false };
-    }
+  // #region RENDER
 
-    return { finalDamage: damage, blocked: false };
+  onRenderExtra(char: Seyeon, canvas) {
+    if (char.beatFlash) ring(canvas, char, C.range, char.color, true);
+    for (const mark of Object.values(char.marks ?? {})) label(canvas, mark.point, '♪'.repeat(mark.count), char.color);
   },
-  // #endregion DAMAGE
-
-  // ═══════════════════════════════════════════
-  // #region RENDER — dance aura circle, head hearts
-  // ═══════════════════════════════════════════
-  onRenderExtra(char: CharacterState, canvasCtx: CanvasRenderingContext2D, currentRadius: number) {
-    const sy = char as SeyeonState;
-
-    // Render dance aura range
-    if (char.skillActive) {
-      const radius = sy.charmAuraRadius || 220;
-      canvasCtx.save();
-      
-      const grad = canvasCtx.createRadialGradient(char.x, char.y, currentRadius, char.x, char.y, radius);
-      grad.addColorStop(0, 'rgba(255, 102, 178, 0.25)');
-      grad.addColorStop(0.5, 'rgba(255, 102, 178, 0.1)');
-      grad.addColorStop(1, 'rgba(255, 102, 178, 0)');
-      
-      canvasCtx.fillStyle = grad;
-      canvasCtx.beginPath();
-      canvasCtx.arc(char.x, char.y, radius, 0, Math.PI * 2);
-      canvasCtx.fill();
-
-      // Outer dashed boundary
-      canvasCtx.strokeStyle = 'rgba(255, 102, 178, 0.45)';
-      canvasCtx.lineWidth = 1.5;
-      canvasCtx.setLineDash([4, 4]);
-      canvasCtx.beginPath();
-      canvasCtx.arc(char.x, char.y, radius, 0, Math.PI * 2);
-      canvasCtx.stroke();
-
-      canvasCtx.restore();
-    }
-
-    // Head floating decoration hearts
-    canvasCtx.save();
-    canvasCtx.fillStyle = '#ff66b2';
-    canvasCtx.shadowBlur = 8;
-    canvasCtx.shadowColor = '#ff66b2';
-    
-    if (char.skillActive) {
-      canvasCtx.font = '16px sans-serif';
-      const bounce = Math.sin(Date.now() / 80) * 4;
-      canvasCtx.fillText('💃💝', char.x - 12, char.y - currentRadius - 12 + bounce);
-    } else {
-      canvasCtx.font = '10px Outfit, sans-serif';
-      canvasCtx.textAlign = 'center';
-      canvasCtx.fillText('💝', char.x, char.y - currentRadius - 6);
-    }
-    canvasCtx.restore();
-  }
-  // #endregion RENDER
+  // #endregion
 };

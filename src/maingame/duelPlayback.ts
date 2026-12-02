@@ -36,7 +36,9 @@ export function encodeDuelFrame(frame: DuelFrame): string {
   // Shallow copies keep the root fighter states intact and encode nested fighter references by index.
   const characters = frame.characters.map(({
     damageTakenPercent: _damageTakenPercent, damageSources: _damageSources,
-    hasProjectileOrPrecisionDamage: _hasProjectileOrPrecisionDamage, ...fighter
+    hasProjectileOrPrecisionDamage: _hasProjectileOrPrecisionDamage,
+    passiveDescription: _passiveDescription, stepTravel: _stepTravel,
+    previousX: _previousX, previousY: _previousY, ...fighter
   }) => fighter);
   return JSON.stringify({ ...frame, characters }, (_, value: unknown) => {
     if (value && typeof value === "object") {

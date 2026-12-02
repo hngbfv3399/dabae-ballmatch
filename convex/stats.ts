@@ -3,12 +3,12 @@ import { internal } from "./_generated/api";
 import type { MutationCtx } from "./_generated/server";
 import { v } from "convex/values";
 
-const CHARACTER_IDS = new Set([
-  "doyun", "jiho", "su", "chanik", "chanhwi", "dongjun", "seyeon",
-  "eunsu", "myeongseok", "juju", "mongshil", "jiwoo", "junseok", "gaeun", "yunji", "seunghwan", "hyeonkun",
-]);
-const MODES = new Set(["all", "solo", "2", "3", "4", "5", "6", "team", "team:deathmatch", "team:control", "team:relic"]);
-const MAX_PARTICIPANTS = 6;
+import { availableCharacters } from "../src/characterManager";
+
+const CHARACTER_IDS: ReadonlySet<string> = new Set(availableCharacters.map(({ id }) => id));
+const MAX_PARTICIPANTS = CHARACTER_IDS.size;
+const SOLO_MODES = Array.from({ length: MAX_PARTICIPANTS - 1 }, (_, index) => String(index + 2));
+const MODES = new Set(["all", "solo", ...SOLO_MODES, "team", "team:deathmatch", "team:control", "team:relic"]);
 
 function assertCharacterId(characterId: string): void {
   if (!CHARACTER_IDS.has(characterId)) throw new Error("Unknown character ID");
@@ -20,7 +20,7 @@ function assertMode(mode: string): void {
 
 function aggregateModes(mode: string): string[] {
   if (mode.startsWith("team:")) return ["all", "team", mode];
-  if (/^[2-6]$/.test(mode)) return ["all", "solo", mode];
+  if (SOLO_MODES.includes(mode)) return ["all", "solo", mode];
   return ["all", mode];
 }
 
@@ -98,10 +98,12 @@ export const recordGameStart = mutation({
 export const recordGameEnd = mutation({
   args: {
     winnerId: v.string(),
+    winningTeam: v.optional(v.union(v.literal(1), v.literal(2))),
     mode: v.string(),
     allChars: v.array(
       v.object({
         characterId: v.string(),
+        teamId: v.optional(v.union(v.literal(1), v.literal(2))),
         damageDealt: v.number(),
         damageTaken: v.number(),
         rank: v.number(),
@@ -119,36 +121,15 @@ export const recordGameEnd = mutation({
     if (args.winnerId !== "draw") assertCharacterId(args.winnerId);
     assertMode(args.mode);
     args.allChars.forEach((char) => assertCharacterId(char.characterId));
+    const winner = args.allChars.find(({ characterId }) => characterId === args.winnerId);
+    if (args.winnerId !== "draw" && !winner) throw new Error("Winner must be a participant");
+    const winningTeam = args.winningTeam;
+    if (winningTeam !== undefined && (!args.mode.startsWith("team:") || winner?.teamId !== winningTeam ||
+        args.allChars.some(({ teamId }) => teamId === undefined))) {
+      throw new Error("Invalid winning team");
+    }
     const modes = aggregateModes(args.mode);
     for (const mode of modes) {
-      // Increment win for winner (if valid character)
-      const hasWinner = args.winnerId && args.winnerId !== "draw";
-      if (hasWinner) {
-        const winnerStats = await ctx.db
-          .query("globalStats")
-          .withIndex("by_mode_and_char", (q) =>
-            q.eq("mode", mode).eq("characterId", args.winnerId)
-          )
-          .unique();
-
-        if (winnerStats) {
-          await ctx.db.patch(winnerStats._id, {
-            wins: winnerStats.wins + 1,
-          });
-        } else {
-          await ctx.db.insert("globalStats", {
-            characterId: args.winnerId,
-            mode,
-            wins: 1,
-            games: 1,
-            damageDealt: 0,
-            damageTaken: 0,
-            rankSum: 0,
-            mvpCount: 0,
-          });
-        }
-      }
-
       // Add damages, rank, and MVP count for all participants
       for (const char of args.allChars) {
         const charStats = await ctx.db
@@ -158,11 +139,13 @@ export const recordGameEnd = mutation({
           )
           .unique();
 
+        const won = winningTeam !== undefined ? char.teamId === winningTeam : char.characterId === args.winnerId;
         const addedRankSum = char.rank;
         const addedMvpCount = char.isMvp ? 1 : 0;
 
         if (charStats) {
           await ctx.db.patch(charStats._id, {
+            wins: charStats.wins + Number(won),
             damageDealt: charStats.damageDealt + char.damageDealt,
             damageTaken: charStats.damageTaken + char.damageTaken,
             rankSum: (charStats.rankSum ?? 0) + addedRankSum,
@@ -172,7 +155,7 @@ export const recordGameEnd = mutation({
           await ctx.db.insert("globalStats", {
             characterId: char.characterId,
             mode,
-            wins: 0,
+            wins: Number(won),
             games: 1,
             damageDealt: char.damageDealt,
             damageTaken: char.damageTaken,

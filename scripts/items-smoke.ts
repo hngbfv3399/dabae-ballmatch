@@ -5,7 +5,6 @@ import { doyunConfig } from '../src/characters/doyun/normal';
 import { hyeonkunConfig } from '../src/characters/hyeonkun/normal';
 import { mongshilConfig } from '../src/characters/mongshil/normal';
 import { suConfig } from '../src/characters/su/normal';
-import { yunjiConfig } from '../src/characters/yunji/normal';
 import { createSeededRandom } from '../src/balance/simulator';
 import {
   advanceBattleItems, drawStartingEquipment, EQUIPMENT_SLOT_COUNT, HEROIC_SLOT_COUNT, getBasicAttackStats, getEquipmentAllocationOdds, getDefense, getItemAttackInterval, isLegalLoadout,
@@ -24,7 +23,6 @@ const config: CharacterConfig = {
   skillName: '', skillDescription: '', color: '#fff', skillChargeRate: 0, role: 'Guardian', detailedDescription: '',
 };
 const noFeedback = () => {};
-const savedRandom = Math.random;
 const item = (id: string) => {
   const found = EQUIPMENT_ITEMS.find((equipment) => equipment.id === id);
   assert.ok(found, id);
@@ -115,7 +113,7 @@ equip(sharpshooter, 'precision-sight');
 const shot = precisionArena['getBehaviorContext']();
 shot.dealDamage(sharpshooter, precisionTarget, 20, { kind: 'precision' });
 shot.dealDamage(sharpshooter, precisionTarget, 4, { kind: 'fixedHp' });
-close(precisionTarget.hp, 74.4);
+close(precisionTarget.hp, 74.8);
 
 const eliminated = Object.assign(fighter('eliminated', 1), { hp: 0, isDead: true });
 const timedArena = makeArena(true, [fighter('first', 0), fighter('second', 1), fighter('eunsu_clone_1', 0), eliminated]);
@@ -277,26 +275,32 @@ const statsArena = makeArena();
 const [statAttacker, armored] = statsArena['characters'];
 equip(statAttacker, 'iron-knuckle', 'duel-hilt');
 equip(armored, 'emergency-lining');
-armored.hp = 50;
+armored.hp = 60;
+armored.defense = 1;
 armored.damageTakenPercent = { melee: 110 };
-assert.deepEqual(getBasicAttackStats(statAttacker), { attackPower: 11, criticalChance: 0.07, criticalMultiplier: 1.5 });
+assert.deepEqual(getBasicAttackStats(statAttacker), { attackPower: 11, criticalChance: 0.06, criticalMultiplier: 1.5 });
 assert.equal(getDefense(armored), 1);
-assert.equal(getItemAttackInterval(statAttacker), 1.14);
-try {
-  Math.random = () => 0.05;
-  statsArena['performBasicAttack'](statAttacker, armored);
-} finally {
-  Math.random = savedRandom;
-}
-close(armored.hp, 32.3);
+close(getItemAttackInterval(statAttacker), 1.152);
+statsArena['combatRandom'] = () => 0.05;
+statsArena['performBasicAttack'](statAttacker, armored);
+close(armored.hp, 42.3);
+const lining = armored.battleItems!.effects['emergency-lining'];
+assert.equal(lining.activations, 1);
+assert.equal(lining.remaining, 2);
 const statContext = statsArena['getBehaviorContext']();
-statContext.dealDamage(statAttacker, armored, 1.2, { kind: 'melee' });
-close(armored.hp, 31.3);
+statContext.dealDamage(statAttacker, armored, 20, { kind: 'melee' });
+close(armored.hp, 23.5);
+close(lining.mitigated, 2.2);
 statContext.dealDamage(statAttacker, armored, 0.5, { kind: 'melee' });
-close(armored.hp, 30.75);
+close(armored.hp, 23);
 statContext.dealDamage(statAttacker, armored, 4, { kind: 'fixedHp', fromSkill: true });
-close(armored.hp, 26.75);
-close(armored.battleItems!.effects['emergency-lining'].mitigated, 1.32);
+close(armored.hp, 19);
+advanceBattleItems(armored, 10, noFeedback);
+statContext.dealDamage(statAttacker, armored, 2, { kind: 'melee' });
+assert.equal(lining.activations, 1, 'Remaining below the threshold cannot retrigger lining');
+armored.hp = 60;
+statContext.dealDamage(statAttacker, armored, 12, { kind: 'melee' });
+assert.equal(lining.activations, 2, 'Re-entry after the cooldown triggers lining once more');
 assert.equal(statAttacker.attackPower, 10);
 
 const sniper = createCharacterState(suConfig, 0, 2, size.width, size.height);
@@ -311,47 +315,36 @@ Object.assign(thrower, { x: 320, y: 300 });
 Object.assign(projectileTarget, { x: 400, y: 300 });
 equip(thrower, 'duel-hilt', 'iron-knuckle');
 const launch = getBasicAttackStats(thrower);
+projectileArena['combatRandom'] = () => (thrower.criticalChance! + launch.criticalChance) / 2;
 projectileArena['performBasicAttack'](thrower, projectileTarget);
 equip(thrower, 'emergency-lining');
-try {
-  Math.random = () => (thrower.criticalChance! + launch.criticalChance) / 2;
-  thrower.onUpdate?.(thrower, 0.2, projectileArena['getBehaviorContext']());
-} finally {
-  Math.random = savedRandom;
-}
+thrower.onUpdate?.(thrower, 0.2, projectileArena['getBehaviorContext']());
 assert.equal(projectileTarget.hp, 100 - Math.round(launch.attackPower * launch.criticalMultiplier));
 
 const dunkArena = makeArena(false, [createCharacterState(doyunConfig, 0, 2, size.width, size.height), fighter('foe', 1)]);
 const [dunker, dunkTarget] = dunkArena['characters'];
-Object.assign(dunker, { x: 320, y: 300 });
+Object.assign(dunker, { x: 320, y: 300, stepTravel: 400 });
 Object.assign(dunkTarget, { x: 400, y: 300 });
 equip(dunker, 'iron-knuckle');
+const dunk = dunkArena['getBehaviorContext']();
+dunker.onAfterPhysics?.(dunker, dunk);
+assert.equal(dunker.canStartSkill?.(dunker, dunk), true);
 dunkArena['triggerSkill'](dunker);
-dunker.onCollisionWithTarget?.(dunker, dunkTarget, dunkArena['getBehaviorContext']());
-assert.equal(dunkTarget.hp, 79, 'Attack-scaled skills use the equipment bonus on an in-range collision');
-
-const crescentArena = makeArena(false, [createCharacterState(yunjiConfig, 0, 2, size.width, size.height), fighter('foe', 1)]);
-const [yunji, marked] = crescentArena['characters'];
-equip(yunji, 'iron-knuckle');
-const crescent = crescentArena['getBehaviorContext']();
-crescentArena['triggerSkill'](yunji);
-for (let bounce = 0; bounce < 3; bounce++) yunji.onWallCollision?.(yunji, crescent);
-yunji.onCollisionWithTarget?.(yunji, marked, crescent);
-equip(yunji, 'arc-amplifier');
-yunji.onUpdate?.(yunji, yunji.skillDurationLeft, crescent);
-close(marked.hp, 100 - 45 * 1.08);
+dunker.onUpdate?.(dunker, 0.36, dunk);
+dunker.onBodyImpact?.(dunker, dunkTarget, { closingSpeed: 6, impulse: 6, normalX: 1, normalY: 0 }, dunk);
+close(dunkTarget.hp, 100 - (8 + getBasicAttackStats(dunker).attackPower * 0.7 + 3));
 
 const cappedArena = makeArena();
 const [cappedAttacker, cappedTarget] = cappedArena['characters'];
 const cappedCombat = cappedArena['getBehaviorContext']();
-Object.assign(cappedAttacker, { x: 320, y: 300, hp: 50 });
+Object.assign(cappedAttacker, { x: 320, y: 300, hp: 40 });
 Object.assign(cappedTarget, { x: 365, y: 300 });
 equip(cappedAttacker, 'comeback-ember', 'arc-amplifier', 'close-ring');
 cappedCombat.dealDamage(cappedAttacker, cappedTarget, 20, { kind: 'melee', fromSkill: true });
 close(cappedTarget.hp, 76);
 equip(cappedTarget, 'impact-pad', 'spell-coat', 'twin-bracer');
 cappedCombat.dealDamage(cappedAttacker, cappedTarget, 20, { kind: 'melee', fromSkill: true });
-close(cappedTarget.hp, 58);
+close(cappedTarget.hp, 57.52);
 
 const guardedArena = makeArena();
 const [striker, guarded] = guardedArena['characters'];
@@ -360,12 +353,12 @@ equip(guarded, 'barrier-crest', 'reactor-heart');
 guarded.skillChargeRate = 8;
 guarded.skillGauge = 95;
 combat.dealDamage(striker, guarded, 12, { kind: 'melee' });
-assert.equal(guarded.hp, 93);
+assert.equal(guarded.hp, 94);
 assert.equal(guarded.skillGauge, 100);
-assert.equal(guarded.battleItems!.effects['barrier-crest'].absorbed, 5);
+assert.equal(guarded.battleItems!.effects['barrier-crest'].absorbed, 6);
 assert.equal(guarded.battleItems!.effects['reactor-heart'].gauge, 5);
 combat.dealDamage(striker, guarded, 12, { kind: 'melee' });
-assert.equal(guarded.hp, 81);
+assert.equal(guarded.hp, 82);
 advanceBattleItems(guarded, 10, noFeedback);
 guarded.skillGauge = 0;
 combat.dealDamage(striker, guarded, 12, { kind: 'fixedHp', fromSkill: true });
@@ -406,9 +399,9 @@ assert.equal(striker.battleItems!.effects['pressure-seal'].activations, 1);
 
 equip(guarded, 'breathing-loop');
 guarded.hp = 50;
-advanceBattleItems(guarded, 6.5, noFeedback);
+advanceBattleItems(guarded, 5.5, noFeedback);
 combat.dealDamage(striker, guarded, 1, { kind: 'fixedHp' });
-advanceBattleItems(guarded, 6.5, noFeedback);
+advanceBattleItems(guarded, 5.5, noFeedback);
 assert.equal(guarded.hp, 49, 'Any actual HP damage resets the quiet window');
 advanceBattleItems(guarded, 0.5, noFeedback);
 assert.equal(guarded.hp, 53);
@@ -427,10 +420,10 @@ assert.equal(itemMovementMultiplier(runner), 1.18, 'Even an experimental excess 
 assert.equal(runner.battleItems!.effects['wall-generator'].gauge, 3);
 onEquipmentWall(runner, noFeedback);
 assert.equal(runner.battleItems!.effects['wall-generator'].activations, 1);
-advanceBattleItems(runner, 2.2, noFeedback);
-assert.equal(itemMovementMultiplier(runner), 1.08);
+advanceBattleItems(runner, 1.8, noFeedback);
+assert.equal(itemMovementMultiplier(runner), 1.07);
 equip(runner, 'anchor-boots');
-assert.equal(itemKnockbackMultiplier(runner), 0.78);
+assert.equal(itemKnockbackMultiplier(runner), 0.80);
 assert.equal(itemMovementMultiplier(runner), 0.97);
 
 const ally = Object.assign(fighter('ally', 0), { teamId: 1, x: 330, y: 300 });

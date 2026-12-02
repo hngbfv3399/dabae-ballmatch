@@ -56,3 +56,12 @@ Convex agent skills for common tasks can be installed by running
 - 내부 재사용 시간·발동 한도·신체 접촉/아군/피격 무효·반사·사망/부활·종료 경계를 검증한다. 무한 발동, 재귀 피해 및 무한 중첩을 금지한다.
 - [장비 검증 절차](docs/game-design/ITEM_BALANCE_TESTING.md)에 따라 동일 시드에서 무장 해제·단독·위험 조합·실제 추첨을 비교하고 독립 시드로 재검증한다. 장비 데이터 및 UI를 같이 갱신하고, 실행한 조건과 미실행 범위를 기록한다.
 - [캐릭터 장비 매트릭스](docs/game-design/CHARACTER_ITEM_MATRIX.md), [조합 표](docs/game-design/ITEM_SYNERGY_MATRIX.md), [장비 변경 이력](docs/game-design/ITEM_CHANGELOG.md)을 영향을 받는 범위에서 갱신한다.
+
+## 전체 전투 리워크
+
+- 전면 리워크를 시작할 때 [현행 메커니즘](docs/game-design/CHARACTER_MECHANICS.md), [전투 시스템](docs/game-design/CHARACTER_SYSTEM.md), [목표 상성](docs/game-design/TARGET_MATCHUP_MATRIX.md), [검증 기준](docs/game-design/BALANCE_GUIDELINES.md)을 읽는다.
+- 전면 리워크는 사용자 명세에 따라 이전 역할과 실행 경로를 교체할 수 있다. 각 캐릭터에 준비, 기회 형성, 발동, 성과, 재정비의 흐름과 상대가 개입할 수 있는 조건을 정의한다. 수치만 바뀐 경우에는 밸런스 패치로 기록한다.
+- 공용 엔진은 캐릭터 ID 분기 없이 상태·이동·피해·수명 훅을 제공한다. 자연 충전, 고유 자원 및 장비 발동을 별도 예산으로 계산한다. 지속 피해와 반격은 재귀, 아군, 동일 소유자, 사망과 부활 경계를 검증한다.
+- 전투는 60Hz 고정 스텝에서 진행한다. 동일 시드의 전투·장비 난수와 시각효과 난수를 분리하고 브라우저·헤드리스·승부예측에서 공용 엔진을 사용한다.
+- 기본 및 대형 전장, 장비 유무, 1대1과 실제 다인전·3대3을 각각 검증한다. 테스트 실행 수와 시드, 미실행 범위, 목표와 실측을 기록한다. 스킬 설명과 상세 화면은 같은 런타임 수치와 조건에서 파생한다.
+- 운영 서버, 운영 DB, Git 원격 반영은 사용자 승인을 확인한다. 로컬 검증과 전면 리워크 결과는 [리워크 보고서](docs/game-design/CHARACTER_REWORK_REPORT.md)와 패치노트에 남긴다.

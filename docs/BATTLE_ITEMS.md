@@ -10,3 +10,5 @@
 - [캐릭터별 장비 궁합](game-design/CHARACTER_ITEM_MATRIX.md)
 - [실측 결과와 테스트 명령](game-design/ITEM_BALANCE_TESTING.md)
 - [이전 장착형 57종과 소모품 8종 결정 기록](game-design/ITEM_CHANGELOG.md)
+
+카탈로그 버전 4는 24종 장비의 ID와 슬롯을 유지합니다. 긴급 안감은 HP 50% 이하로 들어가는 실제 적 피격에서 제한적으로 작동하고, 충전 장비는 공용 스킬 게이지만 채웁니다. 고유 자원의 획득은 각 캐릭터의 전투 조건을 따릅니다.

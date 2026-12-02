@@ -26,6 +26,8 @@ export function getCharacterStatusEffects(char: CharacterState, showEquipment = 
   }) : undefined;
   return [
     ...(char.isStunned ? [timed('💫', '기절', char.stunTimeLeft, '#facc15')] : []),
+    ...(char.isCharmed ? [timed('♡', '매혹', char.charmTimeLeft, '#f9a8d4')] : []),
+    ...(char.restrainedBy ? [timed('⊗', '구속', undefined, '#fdba74')] : []),
     ...(char.isConfused ? [timed('🌀', '혼란', char.confusedTimeLeft, '#fb7185')] : []),
     ...(char.isImmune ? [timed('🛡', '무적', char.immuneTimeLeft, '#67e8f9')] : []),
     ...(char.isSuInvisible ? [timed('◌', '은신', char.skillDurationLeft, '#67e8f9')] : []),

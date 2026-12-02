@@ -1,5 +1,7 @@
 import type { ArenaConfig } from './arena.interface';
 
+export const LARGE_SOLO_RADIUS_MULTIPLIER = 53 / 35;
+
 export const soloLargeArena: ArenaConfig = {
   id: 'solo-large-arena',
   name: '확장 훈련장',

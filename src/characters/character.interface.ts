@@ -37,6 +37,8 @@ export interface CharacterDesignProfile {
 
 export interface CharacterBehaviorContext {
   characters: CharacterState[];
+  random?: () => number;
+  time?: number;
   recordSkillActivation?: (fighter: CharacterState) => void;
   createParticle: (x: number, y: number, color: string, size?: number, life?: number) => void;
   createExplosion: (x: number, y: number, color: string, count?: number) => void;
@@ -46,7 +48,7 @@ export interface CharacterBehaviorContext {
   applyStun: (source: CharacterState, target: CharacterState, duration: number, isReflected?: boolean) => boolean;
   applyConfusion: (source: CharacterState, target: CharacterState, duration: number, rerollInterval: number, isReflected?: boolean) => boolean;
   applyCharm: (source: CharacterState, target: CharacterState, duration: number, isReflected?: boolean) => boolean;
-  applyRestraint: (source: CharacterState, target: CharacterState) => void;
+  applyRestraint: (source: CharacterState, target: CharacterState) => boolean | void;
   addFloatingText: (x: number, y: number, text: string, color: string, life?: number) => void;
   arenaWidth: number;
   arenaHeight: number;
@@ -72,6 +74,7 @@ export interface CharacterConfig {
   damageTakenPercent?: DamageTakenPercent;
   baseAttackRange: number;// 기본 공격 사거리 (px)
   skillName: string;
+  passiveDescription?: string;
   skillDescription: string;
   color: string;          // 렌더링 시 캐릭터 대표 색상
   skillChargeRate: number;// 초당 오르는 스킬 게이지 (기본 증가량)
@@ -85,7 +88,7 @@ export interface CharacterConfig {
   onSkillTrigger?: (char: CharacterState, ctx: CharacterBehaviorContext) => void;
   canStartSkill?: (char: CharacterState, ctx: CharacterBehaviorContext) => boolean;
   onUpdate?: (char: CharacterState, dt: number, ctx: CharacterBehaviorContext) => void;
-  onAfterPhysics?: (char: CharacterState) => void;
+  onAfterPhysics?: (char: CharacterState, ctx: CharacterBehaviorContext) => void;
   onCollisionWithTarget?: (char: CharacterState, opponent: CharacterState, ctx: CharacterBehaviorContext) => void;
   onBodyImpact?: (char: CharacterState, opponent: CharacterState, impact: BodyImpact, ctx: CharacterBehaviorContext) => void;
   onWallCollision?: (char: CharacterState, ctx: CharacterBehaviorContext) => void;
@@ -101,14 +104,16 @@ export interface CharacterConfig {
   // Return modified damage. If blocked=true, damage is fully negated.
   onTakeDamage?: (target: CharacterState, attacker: CharacterState, damage: number, ctx: CharacterBehaviorContext, event: DamageEvent) => { finalDamage: number; blocked: boolean };
   // Called when an applied hit leaves the target alive after all damage protection.
-  onHealthDamage?: (target: CharacterState, ctx: CharacterBehaviorContext) => void;
+  onHealthDamage?: (target: CharacterState, ctx: CharacterBehaviorContext, attacker: CharacterState, damage: number, event: DamageEvent) => void;
   // Return modified outgoing damage amount.
-  onDealDamage?: (attacker: CharacterState, target: CharacterState, damage: number, ctx: CharacterBehaviorContext) => number;
+  onDealDamage?: (attacker: CharacterState, target: CharacterState, damage: number, ctx: CharacterBehaviorContext, event: DamageEvent) => number;
   // Return true to cancel the original CC application.
   onReceiveCrowdControl?: (target: CharacterState, source: CharacterState, type: CrowdControlType, duration: number, ctx: CharacterBehaviorContext) => boolean;
-  onCrowdControlApplied?: (target: CharacterState) => void;
+  onCrowdControlApplied?: (target: CharacterState, type?: CrowdControlType | "restraint") => void;
+  modifyCrowdControlDuration?: (target: CharacterState, duration: number) => number;
 
   // === Death Hook (cleanup when this character dies) ===
+  onRevive?: (char: CharacterState) => void;
   onDeath?: (char: CharacterState, killer: CharacterState, ctx: CharacterBehaviorContext) => void;
 
   // === Render Hooks ===
@@ -133,6 +138,9 @@ export interface PlayableCharacterConfig extends CharacterConfig {
 }
 
 export interface CharacterState extends CharacterConfig {
+  stepTravel?: number;
+  previousX?: number;
+  previousY?: number;
   characterId?: string; // Stable roster identity when a match uses a distinct instance ID.
   ownerId?: string; // Match instance that owns this summon.
   hasProjectileOrPrecisionDamage?: boolean; // Derived once from the configured damage sources for equipment selection.

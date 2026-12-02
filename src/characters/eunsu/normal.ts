@@ -1,206 +1,173 @@
-import type { DamageSource } from '../damageMatchups';
-import type { PlayableCharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
-import { isEnemy, nearestEnemy, rosterId, summonOwnerId } from '../targeting';
+import type { CharacterBehaviorContext, CharacterState, PlayableCharacterConfig } from '../character.interface';
+import { isEnemy } from '../targeting';
+import { distanceToSegment } from '../kinetics';
+
+import { aim, clock, degrees, distance, findEnemy, isInterrupted, line, percent, point, ring, safePosition, skillHit } from '../combatActions';
 
 // #region TYPES
-interface EunsuState extends CharacterState {
-  cloneSequence?: number;
-  relayCooldown?: number;
-}
-// #endregion TYPES
-
-// ═══════════════════════════════════════════
-// #region CONSTANTS
-const DAMAGE_SOURCES = {
-  doubleHit: { label: '접촉 2연타', kind: 'melee' },
-  cloneBasic: { label: '도플갱어 · 분신 평타', kind: 'melee' },
-} as const satisfies Record<string, DamageSource>;
-
-const SKILL_CONSTANTS = {
-  MAX_HP: 141,
-  BASE_SPEED: 1.39,
-  BASE_ATTACK_POWER: 15,
-  BASE_ATTACK_RANGE: 45,
-  CHARGE_PER_SECOND: 11.5,
-  PHYSICS: { mass: 0.97, rebound: 0.98, recovery: 1.0, maxSpeedRatio: 3.2 },
-  BODY_RADIUS: 34,
-  CLONE_HP: 46,
-  CLONE_ATTACK: 10,
-  CLONE_RADIUS: 24,
-  CLONE_SPEED: 1,
-  CLONE_ATTACK_RANGE: 45,
-  FLANK_DISTANCE: 126,
-  CLONE_LAUNCH_SPEED: 3.9,
-  RELAY_RADIUS: 140,
-  RELAY_DELAY: 1.5,
-  RELAY_HIT_DAMAGE: 7,
-  RELAY_STUN: 0.4,
-  DAMAGE_TAKEN_PERCENT: { melee: 90, projectile: 110, precision: 95, impact: 105, area: 110, disruption: 100, attrition: 105 },
+type Eunsu = CharacterState & {
+  history?: { time: number; vx: number; vy: number }[];
+  clone?: CharacterState; expires?: number; swapsAt?: number; swapped?: boolean;
+  hits?: number; ready?: Record<string, number>;
 };
-// #endregion CONSTANTS
+// #endregion
 
-// #region CONFIG — character stats & metadata
-// ═══════════════════════════════════════════
+// #region CONSTANTS
+const SKILL_CONSTANTS = {
+  stats: { maxHp: 136, attackPower: 12, defense: 0, criticalChance: 0, baseAttackRange: 48, radius: 32, speed: 1.43 },
+  chargeSeconds: 7.5,
+  physics: { mass: 0.88, rebound: 0.99, recovery: 1.15, maxSpeedRatio: 3.30 },
+  damageTakenPercent: { melee: 98, projectile: 98, precision: 100, impact: 100, area: 106, disruption: 100, attrition: 105 },
+  hpRatio: 0.30, attackRatio: 0.45, radiusRatio: 0.85, lifetime: 7, delay: 0.45, turn: degrees(8),
+  approachRange: 270, approachTurn: degrees(25), approachGauge: 65,
+  connectRange: 220, crossRadius: 34, crossDamage: 8, crossInterval: 1.5, crossCap: 4,
+  swapHp: 0.35, swapWarning: 0.3, spawnMargin: 3,
+} as const;
+const C = SKILL_CONSTANTS;
+// #endregion
+
+// #region HELPERS
+function spawnPosition(char: Eunsu, radius: number, ctx: CharacterBehaviorContext) {
+  const spread = char.radius + radius + C.spawnMargin;
+  const heading = Math.atan2(char.vy, char.vx);
+  for (const offset of [Math.PI, Math.PI / 2, -Math.PI / 2, 0]) {
+    const angle = heading + offset;
+    const position = { x: char.x + Math.cos(angle) * spread, y: char.y + Math.sin(angle) * spread };
+    if (safePosition({ ...char, radius }, position, ctx)) return position;
+  }
+}
+function retire(char: Eunsu) {
+  if (char.clone && !char.clone.isDead) {
+    char.clone.isDead = true;
+    char.clone.hp = 0;
+  }
+  char.clone = undefined;
+  char.swapsAt = undefined;
+  char.skillActive = false;
+}
+// #endregion
+
 export const eunsuConfig: PlayableCharacterConfig = {
+  // #region CONFIG
   id: 'eunsu',
-  profile: {
-    archetype: '소환', secondary: '돌진', trigger: 'gauge',
-    movement: '표적의 반대쪽으로 분신을 보내 협공',
-    strength: '분신 근처에서 본체가 충돌하면 확정 협공',
-    weakness: '분신과의 사각이 생기거나 광역 피해에 노출',
-  },
-  physics: SKILL_CONSTANTS.PHYSICS,
-  radius: SKILL_CONSTANTS.BODY_RADIUS,
-  damageSources: Object.values(DAMAGE_SOURCES),
-  damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '은수',
-  maxHp: SKILL_CONSTANTS.MAX_HP,
-  speed: SKILL_CONSTANTS.BASE_SPEED,
-  attackPower: SKILL_CONSTANTS.BASE_ATTACK_POWER,
-  baseAttackRange: SKILL_CONSTANTS.BASE_ATTACK_RANGE,
-  skillName: '도플갱어 협공',
-  skillDescription: `적의 반대편에 체력 ${SKILL_CONSTANTS.CLONE_HP}의 분신 하나를 소환합니다. 분신이 살아 있으면 새 소환은 대기합니다. 본체가 분신 ${SKILL_CONSTANTS.RELAY_RADIUS}px 안에 있는 적과 튕기면 ${SKILL_CONSTANTS.RELAY_DELAY}초 간격으로 ${SKILL_CONSTANTS.RELAY_HIT_DAMAGE}씩 두 번 타격하고 짧게 기절시킵니다.`,
-  color: '#ff007f', // 딥 마젠타
-  skillChargeRate: SKILL_CONSTANTS.CHARGE_PER_SECOND,
-  tier: 'A',
+  color: '#ff007f',
   role: 'Summoner',
-  detailedDescription: '은수는 표적의 반대편에 분신을 보내 이동 경로를 교차시킵니다. 분신이 적과 가까워야 본체의 몸통 충돌이 협공으로 이어집니다.',
-// #endregion CONFIG
-
-  // ═══════════════════════════════════════════
-  // #region SKILL_TRIGGER — spawn clone
-  // ═══════════════════════════════════════════
-  canStartSkill(char, ctx) {
-    return !ctx.characters.some((other) => !other.isDead && summonOwnerId(other) === char.id);
+  ...SKILL_CONSTANTS.stats,
+  physics: SKILL_CONSTANTS.physics,
+  skillChargeRate: 100 / SKILL_CONSTANTS.chargeSeconds,
+  damageSources: [{ label: '미러 더블', kind: 'disruption' }, { label: '미러 더블', kind: 'melee' }],
+  damageTakenPercent: SKILL_CONSTANTS.damageTakenPercent,
+  skillName: '미러 더블',
+  detailedDescription: '이전 이동을 따라오는 분신과 연결선을 만들어 양쪽에서 협공한다.',
+  passiveDescription: `분신과 거리가 ${C.connectRange}px 이내이고 적이 연결선 ${C.crossRadius}px 안에 있으면 피해 ${C.crossDamage}. 분신당 ${C.crossCap}회. HP ${percent(C.swapHp)}% 이하에서 1회 위치 교환을 예고한다.`,
+  skillDescription: `본체 기본 HP의 ${percent(C.hpRatio)}%, 공격력 ${percent(C.attackRatio)}%인 분신 하나를 ${C.lifetime}초간 소환한다. 분신은 ${C.delay}초 지연된 이동 방향을 따라오며 기본 크기는 본체의 ${percent(C.radiusRatio)}%다. 분신은 장비와 스킬을 사용하지 않는다. 협공은 같은 대상을 ${C.crossInterval}초 간격으로 공격하고, 위치 교환은 ${C.swapWarning}초 예고한다.`,
+  profile: {
+    archetype: '소환', secondary: '제어', trigger: 'gauge',
+    movement: '이전 이동을 따라오는 분신과 연결선을 만들어 양쪽에서 협공한다.', strength: '단일 대상을 노리는 투사체와 근접 압박', weakness: '두 개체를 함께 맞히는 광역이나 지속 피해',
   },
-  onSkillTrigger(char: EunsuState, ctx) {
-    // Restart cooldown immediately
-    char.skillActive = false;
-    char.skillDurationLeft = 0;
+  // #endregion
 
-    if (ctx.characters.some((other) => !other.isDead && summonOwnerId(other) === char.id)) return;
-    const target = nearestEnemy(char, ctx.characters);
-    if (!target) return;
-    char.cloneSequence = (char.cloneSequence ?? 0) + 1;
-    const cloneId = `${char.id}_clone_${char.cloneSequence}`;
-    const angle = Math.atan2(target.y - char.y, target.x - char.x);
-    const radius = SKILL_CONSTANTS.CLONE_RADIUS;
-    const x = Math.max(radius, Math.min(ctx.arenaWidth - radius, target.x + Math.cos(angle) * SKILL_CONSTANTS.FLANK_DISTANCE));
-    const y = Math.max(radius, Math.min(ctx.arenaHeight - radius, target.y + Math.sin(angle) * SKILL_CONSTANTS.FLANK_DISTANCE));
-    const heading = Math.atan2(target.y - y, target.x - x);
-
-    const cloneState: CharacterState = {
-      id: cloneId,
-      characterId: rosterId(char),
-      ownerId: char.id,
-      teamId: char.teamId,
-      damageTakenPercent: char.damageTakenPercent,
-      name: '은수 분신',
-      maxHp: SKILL_CONSTANTS.CLONE_HP,
-      hp: SKILL_CONSTANTS.CLONE_HP,
-      speed: SKILL_CONSTANTS.CLONE_SPEED,
-      attackPower: SKILL_CONSTANTS.CLONE_ATTACK,
-      baseAttackRange: SKILL_CONSTANTS.CLONE_ATTACK_RANGE,
-      skillName: '분신 일격',
-      skillDescription: '소환된 은수의 복제품입니다.',
-      color: '#ff007f',
-      skillChargeRate: 0,
-      role: 'Summoner',
-      detailedDescription: '은수가 소환한 복제 분신체입니다.',
-      
-      x, y,
-      vx: Math.cos(heading) * SKILL_CONSTANTS.CLONE_LAUNCH_SPEED,
-      vy: Math.sin(heading) * SKILL_CONSTANTS.CLONE_LAUNCH_SPEED,
-      radius,
-      opacity: 0.6, // translucent clone opacity
-      isDead: false,
-      skillGauge: 0,
-      baseAttackCooldown: 0,
-      skillCooldown: 0,
-      skillActive: false,
-      skillDurationLeft: 0,
-      damageTakenQueue: [],
-      isTyping: false,
-      typingTimeLeft: 0,
-      isStunned: false,
-      stunTimeLeft: 0,
-      scaleMultiplier: 1,
-      totalDamageDealt: 0,
-      totalDamageTaken: 0,
-      kills: 0,
-      rank: 0,
-      isMvp: false,
-      mvpScore: 0,
-      deathAnimationTime: 0,
-
-      // Simple clone basic attack hook
-      onBasicAttack(c, opp, cx) {
-        cx.createExplosion((c.x + opp.x) / 2, (c.y + opp.y) / 2, '#ff007f', 4);
-      }
+  // #region SKILL_TRIGGER
+  onSkillTrigger(char: Eunsu, ctx) {
+    const radius = C.stats.radius * C.radiusRatio;
+    const position = spawnPosition(char, radius, ctx);
+    if (!position) { char.expires = clock(ctx) + C.swapWarning; return; }
+    const maxHp = C.stats.maxHp * C.hpRatio;
+    const clone: CharacterState = {
+      id: char.id + ':mirror', ownerId: char.id, name: char.name + ' 분신', color: char.color, role: char.role,
+      teamId: char.teamId, radius, maxHp, hp: maxHp, speed: char.speed, physics: char.physics,
+      attackPower: C.stats.attackPower * C.attackRatio, baseAttackRange: char.baseAttackRange,
+      skillName: '', skillDescription: '', detailedDescription: '', skillChargeRate: 0, skillChargeFromCombat: false,
+      ...position, vx: char.vx, vy: char.vy, skillGauge: 0, isDead: false, baseAttackCooldown: 0, skillCooldown: 0,
+      skillActive: false, skillDurationLeft: 0, opacity: 0.55, damageTakenQueue: [], isTyping: false,
+      typingTimeLeft: 0, isStunned: false, stunTimeLeft: 0, scaleMultiplier: 1, kills: 0, rank: 0,
+      isMvp: false, mvpScore: 0, deathAnimationTime: 0,
     };
-
-    // Dynamically push to characters array
-    ctx.characters.push(cloneState);
-
-    ctx.addFloatingText(char.x, char.y - 65, '👥 분신 소환 완료!', '#ff007f', 1.8);
-    ctx.createExplosion(char.x, char.y, '#ff007f', 20);
-    ctx.logMessage?.(`👥 [분신 성공] 은수 ➡️ 체력 ${SKILL_CONSTANTS.CLONE_HP}, 공격력 ${SKILL_CONSTANTS.CLONE_ATTACK} 분신 소환`, 'skill');
+    char.clone = clone;
+    char.expires = clock(ctx) + C.lifetime;
+    char.hits = 0;
+    char.ready = {};
+    char.swapped = false;
+    char.swapsAt = undefined;
+    ctx.characters.push(clone);
   },
-  // #endregion SKILL_TRIGGER
-
-  // ═══════════════════════════════════════════
-  // #region COLLISION — passive stun & double strike
-  // ═══════════════════════════════════════════
-  onCollisionWithTarget(char: EunsuState, opponent: CharacterState, ctx) {
-    if (!isEnemy(char, opponent) || (char.relayCooldown ?? 0) > 0) return;
-    const clone = ctx.characters.find((other) => !other.isDead && summonOwnerId(other) === char.id);
-    if (!clone || Math.hypot(opponent.x - clone.x, opponent.y - clone.y) > SKILL_CONSTANTS.RELAY_RADIUS) return;
-    char.relayCooldown = SKILL_CONSTANTS.RELAY_DELAY;
-    const event = { kind: DAMAGE_SOURCES.doubleHit.kind, fromSkill: true, text: '도플갱어 협공' } as const;
-    if (ctx.dealDamage(char, opponent, SKILL_CONSTANTS.RELAY_HIT_DAMAGE, event)) {
-      ctx.dealDamage(char, opponent, SKILL_CONSTANTS.RELAY_HIT_DAMAGE, event);
-      ctx.applyStun(char, opponent, SKILL_CONSTANTS.RELAY_STUN);
-    }
-    ctx.createExplosion(opponent.x, opponent.y, char.color, 12);
-  },
-  // #endregion COLLISION
+  // #endregion
 
   // #region UPDATE
-  onUpdate(char: EunsuState, dt: number, ctx) {
-    if (char.relayCooldown) char.relayCooldown = Math.max(0, char.relayCooldown - dt);
-    if (Math.random() < 0.08) ctx.createParticle(char.x, char.y, '#ff007f', 2.5, 12);
+  onUpdate(char: Eunsu, _dt, ctx) {
+    const now = clock(ctx);
+    char.history ??= [];
+    char.history.push({ time: now, vx: char.vx, vy: char.vy });
+    while (char.history.length > 1 && char.history[1].time <= now - C.delay) char.history.shift();
+    if (!char.skillActive) return;
+    const clone = char.clone;
+    if ((!clone && now >= (char.expires ?? 0)) || clone?.isDead || now >= (char.expires ?? 0)) {
+      retire(char);
+      return;
+    }
+    if (!clone) return;
+    const earlier = char.history[0];
+    if (!isInterrupted(clone) && (earlier.vx || earlier.vy)) {
+      aim(clone, { x: clone.x + earlier.vx, y: clone.y + earlier.vy }, C.turn);
+    }
+    if (!char.swapped && !char.restrainedBy && char.hp <= C.swapHp * char.maxHp) {
+      char.swapped = true;
+      char.swapsAt = now + C.swapWarning;
+    }
+    if (char.swapsAt !== undefined && now >= char.swapsAt) {
+      char.swapsAt = undefined;
+      if (!isInterrupted(char) && !isInterrupted(clone) &&
+          safePosition(char, clone, ctx, clone) && safePosition(clone, char, ctx, char)) {
+        const original = point(char);
+        Object.assign(char, point(clone));
+        Object.assign(clone, original);
+        char.previousX = char.x; char.previousY = char.y;
+        clone.previousX = clone.x; clone.previousY = clone.y;
+      }
+    }
   },
-  // #endregion UPDATE
-
-  // ═══════════════════════════════════════════
-  // #region DEATH — destroy all clones on main death
-  // ═══════════════════════════════════════════
-  onDeath(char: CharacterState, _killer: CharacterState, ctx: CharacterBehaviorContext) {
-    ctx.characters.forEach((clone) => {
-      if (clone.isDead || summonOwnerId(clone) !== char.id) return;
-      clone.hp = 0;
-      clone.isDead = true;
-      clone.opacity = 0.8;
-      clone.deathAnimationTime = 1.5;
-      ctx.createExplosion(clone.x, clone.y, '#ff007f', 20);
-      ctx.addFloatingText(clone.x, clone.y - 10, '분신 소멸', '#ff007f', 1.5);
-    });
+  onAfterPhysics(char: Eunsu, ctx) {
+    const clone = char.clone;
+    if (!clone || clone.isDead || distance(char, clone) > C.connectRange) return;
+    for (const enemy of ctx.characters) {
+      if ((char.hits ?? 0) >= C.crossCap) break;
+      if (!isEnemy(char, enemy) || clock(ctx) < (char.ready![enemy.id] ?? 0) ||
+          distanceToSegment(enemy, char, clone) > C.crossRadius) continue;
+      char.hits = (char.hits ?? 0) + 1;
+      char.ready![enemy.id] = clock(ctx) + C.crossInterval;
+      skillHit(ctx, char, enemy, C.crossDamage, 'disruption');
+    }
   },
-  // #endregion DEATH
+  // #endregion
 
-  // ═══════════════════════════════════════════
-  // #region RENDER — pink glow ring
-  // ═══════════════════════════════════════════
-  onRenderExtra(char: CharacterState, canvasCtx: CanvasRenderingContext2D, currentRadius: number) {
-    canvasCtx.save();
-    canvasCtx.strokeStyle = '#ff007f';
-    canvasCtx.lineWidth = 1.5;
-    canvasCtx.shadowBlur = 8;
-    canvasCtx.shadowColor = '#ff007f';
-    canvasCtx.beginPath();
-    canvasCtx.arc(char.x, char.y, currentRadius + 3, 0, Math.PI * 2);
-    canvasCtx.stroke();
-    canvasCtx.restore();
-  }
-  // #endregion RENDER
+  // #region COLLISION
+  onWallCollision(char: Eunsu, ctx) {
+    if (char.skillActive || char.skillGauge < C.approachGauge || isInterrupted(char)) return;
+    const target = findEnemy(char, ctx, C.approachRange);
+    if (target) aim(char, target, C.approachTurn);
+  },
+  // #endregion
+
+  // #region DEATH
+  onDeath(char: Eunsu) { retire(char); char.history = undefined; },
+  // #endregion
+
+  // #region RENDER
+
+  onRenderExtra(char: Eunsu, canvas) {
+    if (char.clone && !char.clone.isDead) {
+      const canCrossAttack = distance(char, char.clone) <= C.connectRange;
+      if (canCrossAttack && (char.hits ?? 0) < C.crossCap) {
+        canvas.save();
+        canvas.globalAlpha *= 0.16;
+        canvas.lineCap = 'round';
+        line(canvas, char, char.clone, char.color, C.crossRadius * 2);
+        canvas.restore();
+      }
+      line(canvas, char, char.clone, char.color, canCrossAttack ? 4 : 1, char.swapsAt !== undefined);
+      if (char.swapsAt !== undefined) ring(canvas, char.clone, char.radius, char.color, true);
+    }
+  },
+  // #endregion
 };

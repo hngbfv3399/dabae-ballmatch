@@ -33,6 +33,7 @@ export function checkWallCollision(
   height: number,
   restitution: number = 1.0,
   debug = PHYSICS_DEBUG_LOGGING,
+  random = Math.random,
 ): boolean {
   let collided = false;
   const rebound = restitution * getBaseCharacterPhysics(char).rebound;
@@ -70,7 +71,7 @@ export function checkWallCollision(
 
   // 완전 축 반사만 반복되면 궤적이 지나치게 직선적이므로, 벽 충돌마다 미세한 편향을 준다.
   if (collided) {
-    const deflection = (Math.random() - 0.5) * 2 * PHYSICS_TUNING.WALL_DEFLECTION_RADIANS;
+    const deflection = (random() - 0.5) * 2 * PHYSICS_TUNING.WALL_DEFLECTION_RADIANS;
     rotateVelocity(char, deflection);
     if (beforeCollision) {
       const afterCollision = getVelocityDebug(char);
@@ -90,6 +91,7 @@ export function resolveCollision(
   c2: CharacterState,
   restitution: number = 1.0,
   debug = PHYSICS_DEBUG_LOGGING,
+  random = Math.random,
 ): BodyImpact | false {
   if (c1.isDead || c2.isDead) return false;
 
@@ -148,7 +150,7 @@ export function resolveCollision(
     const tangentX = -ny;
     const tangentY = nx;
     const tangentImpulse = (2 * vn / inverseMassSum) * PHYSICS_TUNING.CHARACTER_TANGENT_DEFLECTION_RATIO *
-      (Math.random() < 0.5 ? -1 : 1);
+      (random() < 0.5 ? -1 : 1);
     c1.vx += tangentX * tangentImpulse * inverseMass1;
     c1.vy += tangentY * tangentImpulse * inverseMass1;
     c2.vx -= tangentX * tangentImpulse * inverseMass2;

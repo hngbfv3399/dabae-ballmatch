@@ -3,9 +3,11 @@ import type {
   CharacterState,
   CharacterBehaviorContext,
 } from "../characters/character.interface";
+import { createSeededRandom, deriveBattleSeed } from "./battleRandom";
 import { DEFAULT_BASIC_DAMAGE_KIND, getDamageTakenPercent } from "../characters/damageMatchups";
 import type { DamageEvent } from "../characters/damageMatchups";
 import { getBaseCharacterPhysics } from "../characters/characterStats";
+import { aim, degrees, distance, findEnemy, isInterrupted } from "../characters/combatActions";
 import { isEnemy, rosterId, summonOwnerId } from "../characters/targeting";
 import { formatCombatNumber } from "../formatCombatNumber";
 import { DUEL_FRAME_RATE, encodeDuelFrame } from "./duelPlayback";
@@ -22,8 +24,17 @@ import {
 import type { EquipmentItem } from "./equipmentCatalog";
 import type { TeamGameType } from "../maps";
 
+export const BATTLE_STEP = 1 / 60;
+const CLOCK_EPSILON = 1e-9;
+const MAX_BROWSER_FRAME = 0.1;
+const EFFECTS_PREFERENCE = "ball-battle:reduced-effects";
 const ROUND_DURATION_SECONDS = 90;
 const ROUND_WARNING_SECONDS = 10;
+const DUEL_APPROACH = {
+  wideArenaWidth: 1200, wideArenaHeight: 800, maxMeleeRange: 100,
+  afterInactivity: 1.5, interval: 2.4, minDistance: 118,
+  standardReach: 320, wideReach: 620, turn: degrees(52), bounceTurn: degrees(92),
+};
 
 export type BattleObservation =
   | { type: "attack" | "skill" | "wall" | "knockback"; fighter: CharacterState }
@@ -77,6 +88,7 @@ export class GameLounge {
   private particles: Particle[] = [];
   private floatingTexts: FloatingText[] = [];
   private recordingDuel = false;
+  private reducedEffects = false;
   private playbackEffects = new Map<string, HTMLElement>();
 
   private isRunning: boolean = false;
@@ -85,6 +97,14 @@ export class GameLounge {
   private animationFrameId: number | null = null;
   private lastTime: number = 0;
   private simulationSpeed: number = 1.0;
+  private accumulatedTime = 0;
+  private combatTime = 0;
+  private groundDuel = false;
+  private wideDuel = false;
+  private lastBodyContact = 0;
+  private lastApproach = new Map<string, number>();
+  private combatRandom = Math.random;
+  private visualRandom = Math.random;
   private roundTimer = ROUND_DURATION_SECONDS;
 
   // 게임 오버 애니메이션 지연을 위한 변수들
@@ -136,6 +156,7 @@ export class GameLounge {
   ) => void;
   private onLogMessage?: (msg: string, type: string) => void;
   private readonly observe?: (event: BattleObservation) => void;
+  private behaviorContext?: CharacterBehaviorContext;
 
   constructor(
     canvas: Pick<HTMLCanvasElement, "width" | "height"> | HTMLCanvasElement,
@@ -157,6 +178,7 @@ export class GameLounge {
     this.canvas = canvas;
     this.headless = !("getContext" in canvas);
     if ("getContext" in canvas) {
+      this.reducedEffects = GameLounge.prefersReducedEffects();
       const context = canvas.getContext("2d");
       if (!context) throw new Error("Could not get Canvas 2D context");
       this.ctx = context;
@@ -175,12 +197,30 @@ export class GameLounge {
     this.observe = observe;
   }
 
+  static prefersReducedEffects() {
+    try {
+      const preference = localStorage.getItem(EFFECTS_PREFERENCE);
+      if (preference !== null) return preference === "true";
+    } catch { /* Storage can be disabled in private browser contexts. */ }
+    return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  static saveReducedEffects(reduced: boolean) {
+    try { localStorage.setItem(EFFECTS_PREFERENCE, String(reduced)); }
+    catch { /* The current session can still use the chosen display option. */ }
+  }
+
+  setReducedEffects(reduced: boolean) {
+    this.reducedEffects = reduced;
+    if (reduced) this.particles.length = 0;
+  }
+
   private log(...fields: unknown[]) {
     if (!this.headless) console.log(...fields);
   }
 
   private onEquipmentActivated: EquipmentFeedback = (fighter, item) => {
-    if (this.headless && !this.recordingDuel) return;
+    if ((this.headless || this.reducedEffects) && !this.recordingDuel) return;
     this.floatingTexts.push({
       x: fighter.x, y: fighter.y - fighter.radius - 50,
       text: `${item.name} 발동`, color: "#a6f5d4", life: 1.6,
@@ -192,8 +232,19 @@ export class GameLounge {
    * 캐릭터 행동 제어 컨텍스트 헬퍼
    */
   private getBehaviorContext(): CharacterBehaviorContext {
-    return {
+    if (this.behaviorContext) {
+      this.behaviorContext.characters = this.characters;
+      this.behaviorContext.time = this.combatTime;
+      this.behaviorContext.random = this.combatRandom;
+      this.behaviorContext.arenaWidth = this.canvas.width;
+      this.behaviorContext.arenaHeight = this.canvas.height;
+      this.behaviorContext.isGameOver = this.isGameOver;
+      return this.behaviorContext;
+    }
+    return this.behaviorContext = {
       characters: this.characters,
+      time: this.combatTime,
+      random: this.combatRandom,
       recordSkillActivation: (fighter) => this.observe?.({ type: "skill", fighter }),
       createParticle: (
         x: number,
@@ -225,15 +276,17 @@ export class GameLounge {
         if (!this.isGameOver && !fighter.isDead) this.finishDefeat(fighter, fighter, this.getBehaviorContext());
       },
       applyStun: (source, target, duration, isReflected = false) => {
+        if (this.isGameOver || source.isDead || !isEnemy(source, target) || !Number.isFinite(duration) || duration <= 0) return false;
         if (!isReflected && target.onReceiveCrowdControl?.(target, source, 'stun', duration, this.getBehaviorContext())) return false;
         if (target.isCcImmune) return false;
+        duration = target.modifyCrowdControlDuration?.(target, duration) ?? duration;
         const previous = target.isStunned ? target.stunTimeLeft : 0;
         target.isStunned = true;
         target.stunTimeLeft = Math.max(target.stunTimeLeft ?? 0, duration);
         source.totalCcDuration = (source.totalCcDuration ?? 0) + Math.max(0, duration - previous);
         target.vx = 0;
         target.vy = 0;
-        target.onCrowdControlApplied?.(target);
+        target.onCrowdControlApplied?.(target, "stun");
         return true;
       },
       applyConfusion: (
@@ -243,31 +296,38 @@ export class GameLounge {
         rerollInterval: number,
         isReflected = false,
       ) => {
+        if (this.isGameOver || source.isDead || !isEnemy(source, target) || !Number.isFinite(duration) || duration <= 0) return false;
         if (!isReflected && target.onReceiveCrowdControl?.(target, source, 'confusion', duration, this.getBehaviorContext())) return false;
         if (target.isCcImmune) return false;
+        duration = target.modifyCrowdControlDuration?.(target, duration) ?? duration;
         const previous = target.isConfused ? target.confusedTimeLeft ?? 0 : 0;
         target.isConfused = true;
-        target.confusedTimeLeft = duration;
+        target.confusedTimeLeft = Math.max(previous, duration);
         target.confusionRerollTimer = 0;
         target.confusionRerollInterval = rerollInterval;
         source.totalCcDuration = (source.totalCcDuration ?? 0) + Math.max(0, duration - previous);
-        target.onCrowdControlApplied?.(target);
+        target.onCrowdControlApplied?.(target, "confusion");
         return true;
       },
       applyCharm: (source, target, duration, isReflected = false) => {
+        if (this.isGameOver || source.isDead || !isEnemy(source, target) || !Number.isFinite(duration) || duration <= 0) return false;
         if (!isReflected && target.onReceiveCrowdControl?.(target, source, 'charm', duration, this.getBehaviorContext())) return false;
         if (target.isCcImmune) return false;
+        duration = target.modifyCrowdControlDuration?.(target, duration) ?? duration;
         const previous = target.isCharmed ? target.charmTimeLeft ?? 0 : 0;
         target.isCharmed = true;
         target.charmedById = source.id;
         target.charmTimeLeft = Math.max(target.charmTimeLeft ?? 0, duration);
         source.totalCcDuration = (source.totalCcDuration ?? 0) + Math.max(0, duration - previous);
-        target.onCrowdControlApplied?.(target);
+        target.onCrowdControlApplied?.(target, "charm");
         return true;
       },
       applyRestraint: (source, target) => {
+        if (this.isGameOver || source.isDead || !isEnemy(source, target) || target.airborneHeight ||
+          target.isCcImmune || target.restrainedBy) return false;
         target.restrainedBy = source;
-        target.onCrowdControlApplied?.(target);
+        target.onCrowdControlApplied?.(target, "restraint");
+        return true;
       },
       addFloatingText: (
         x: number,
@@ -276,6 +336,7 @@ export class GameLounge {
         color: string,
         life?: number,
       ) => {
+        if (this.headless && !this.recordingDuel) return;
         this.floatingTexts.push({
           x,
           y,
@@ -336,8 +397,8 @@ export class GameLounge {
     const minY = this.canvas.height * 0.2;
     const maxY = this.canvas.height * 0.8;
     this.controlPoint = {
-      x: minX + Math.random() * (maxX - minX),
-      y: minY + Math.random() * (maxY - minY),
+      x: minX + this.combatRandom() * (maxX - minX),
+      y: minY + this.combatRandom() * (maxY - minY),
     };
   }
 
@@ -351,8 +412,8 @@ export class GameLounge {
     const count = char.relicGems ?? 0;
     if (count <= 0) return;
     for (let index = 0; index < count; index += 1) {
-      const angle = (Math.PI * 2 * index) / count + Math.random() * 0.45;
-      const distance = char.radius + 18 + Math.random() * 26;
+      const angle = (Math.PI * 2 * index) / count + this.combatRandom() * 0.45;
+      const distance = char.radius + 18 + this.combatRandom() * 26;
       this.relicGems.push({ x: char.x + Math.cos(angle) * distance, y: char.y + Math.sin(angle) * distance });
     }
     char.relicGems = 0;
@@ -382,6 +443,7 @@ export class GameLounge {
       char.isDead = false;
       char.opacity = 1;
       char.hp = char.maxHp;
+      char.onRevive?.(char);
       char.skillGauge = 0;
       const spawnX =
         char.teamId === 1
@@ -390,7 +452,7 @@ export class GameLounge {
       char.x = spawnX;
       char.y =
         char.radius * 2 +
-        Math.random() * (this.canvas.height - char.radius * 4);
+        this.combatRandom() * (this.canvas.height - char.radius * 4);
       const travelAngle = char.teamId === 1 ? 0 : Math.PI;
       const travelSpeed = 3.5 * char.speed;
       char.vx = Math.cos(travelAngle) * travelSpeed;
@@ -454,7 +516,7 @@ export class GameLounge {
         { x: this.canvas.width * 0.5, y: this.canvas.height * 0.68 },
         { x: this.canvas.width * 0.75, y: this.canvas.height * 0.3 },
       ];
-      const portal = portals[Math.floor(Math.random() * portals.length)];
+      const portal = portals[Math.floor(this.combatRandom() * portals.length)];
       this.relicGems.push({ x: portal.x, y: portal.y });
       this.relicGeneratedCount += 1;
       this.relicSpawnTimer = this.relicSpawnInterval;
@@ -506,10 +568,24 @@ export class GameLounge {
     selectedCharacters: CharacterState[],
     simulationSpeed: number = 1.0,
     teamGameType: TeamGameType = "deathmatch",
-    options: { startingEquipment?: boolean; equipmentFor?: (fighter: CharacterState) => readonly EquipmentItem[] } = {},
+    options: { seed?: number; startingEquipment?: boolean; equipmentFor?: (fighter: CharacterState) => readonly EquipmentItem[] } = {},
   ) {
     this.arenaEffects?.replaceChildren();
-    this.characters = JSON.parse(JSON.stringify(selectedCharacters)); // 딥카피로 초기 상태 보존
+    const seed = options.seed ?? Math.floor(Math.random() * 0x100000000);
+    this.combatRandom = createSeededRandom(seed);
+    this.visualRandom = createSeededRandom(seed ^ 0x9e3779b9);
+    this.accumulatedTime = 0;
+    this.combatTime = 0;
+    this.lastBodyContact = 0;
+    this.lastApproach.clear();
+    this.groundDuel = selectedCharacters.length === 2 &&
+      selectedCharacters.every((fighter) => fighter.teamId === undefined && isLivingPlayer(fighter));
+    this.wideDuel = this.canvas.width >= DUEL_APPROACH.wideArenaWidth && this.canvas.height >= DUEL_APPROACH.wideArenaHeight;
+    // Copy mutable input data without dropping lifecycle hooks.
+    this.characters = selectedCharacters.map((character) => ({
+      ...character,
+      ...JSON.parse(JSON.stringify(character)),
+    }));
     this.simulationSpeed = simulationSpeed;
     this.particles = [];
     this.floatingTexts = [];
@@ -533,13 +609,11 @@ export class GameLounge {
     this.relicWinningTeam = null;
     this.relicWinCountdown = 0;
 
-    // 캐릭터 내부의 함수 객체(훅)들은 JSON.parse(JSON.stringify()) 과정에서 손실되므로,
-    // 원본 selectedCharacters 리스트에서 함수들을 다시 찾아와 연결 복원
     this.characters.forEach((char) => {
       delete char.battleItems;
       if (options.startingEquipment !== false && isLivingPlayer(char)) {
         if (options.equipmentFor) setEquipment(char, options.equipmentFor(char));
-        else equipStartingItems(char);
+        else equipStartingItems(char, createSeededRandom(deriveBattleSeed(seed, char.id)));
       }
       char.kills = 0;
       char.rank = 0;
@@ -547,44 +621,13 @@ export class GameLounge {
       char.mvpScore = 0;
       char.deathAnimationTime = 0;
 
-      const orig = selectedCharacters.find((c) => c.id === char.id);
-      if (orig) {
-        char.onSkillTrigger = orig.onSkillTrigger;
-        char.canStartSkill = orig.canStartSkill;
-        char.onUpdate = orig.onUpdate;
-        char.onAfterPhysics = orig.onAfterPhysics;
-        char.onCollisionWithTarget = orig.onCollisionWithTarget;
-        char.onWallCollision = orig.onWallCollision;
-        char.onBodyImpact = orig.onBodyImpact;
-        char.canBasicAttack = orig.canBasicAttack;
-        char.getBasicAttackRange = orig.getBasicAttackRange;
-        char.replaceBasicAttack = orig.replaceBasicAttack;
-        char.onBasicAttack = orig.onBasicAttack;
-        char.getMovementMultiplier = orig.getMovementMultiplier;
-        char.onRenderExtra = orig.onRenderExtra;
-
-        // Restore new lifecycle hooks
-        char.onTakeDamage = orig.onTakeDamage;
-        char.onHealthDamage = orig.onHealthDamage;
-        char.onDealDamage = orig.onDealDamage;
-        char.onReceiveCrowdControl = orig.onReceiveCrowdControl;
-        char.onCrowdControlApplied = orig.onCrowdControlApplied;
-        char.onDeath = orig.onDeath;
-        char.onPreRender = orig.onPreRender;
-        char.onRenderBackground = orig.onRenderBackground;
-        char.onRenderOverlay = orig.onRenderOverlay;
-        char.getStatusEffects = orig.getStatusEffects;
-        char.isTargetable = orig.isTargetable;
-      }
-
-      // 이미지 프리로딩 개시
       this.preloadImage(char.image);
     });
 
     // 캐릭터마다 랜덤 초기 방향 결정 (3초 대기 후 이 각도로 날아감)
     this.initialAngles.clear();
     this.characters.forEach((char) => {
-      this.initialAngles.set(char.id, Math.random() * Math.PI * 2);
+      this.initialAngles.set(char.id, this.combatRandom() * Math.PI * 2);
     });
 
     this.onCountdown(3);
@@ -603,11 +646,11 @@ export class GameLounge {
     this.preloadedImages.set(src, image);
   }
 
-  public recordDuel(characters: [CharacterState, CharacterState]) {
+  public recordDuel(characters: [CharacterState, CharacterState], seed?: number) {
     if (!this.headless) throw new Error("Recording a duel uses a headless arena");
     this.recordingDuel = true;
     try {
-      this.init(characters);
+      this.init(characters, 1, "deathmatch", { seed });
       const simulationRate = 2 * DUEL_FRAME_RATE;
       const maxSteps = (this.roundTimer + this.prepTimer + 10) * simulationRate;
       const frames: string[] = [];
@@ -627,7 +670,7 @@ export class GameLounge {
         if (!this.isRunning) {
           return { frames, winnerId: this.winnerCharacter?.id ?? null, characters: this.characters };
         }
-        this.update(this.simulationSpeed / simulationRate);
+        this.advance(this.simulationSpeed * BATTLE_STEP, false);
       }
       throw new Error("Duel did not finish before the simulation limit");
     } finally {
@@ -638,7 +681,8 @@ export class GameLounge {
 
   public stepHeadless(dt: number) {
     if (!this.headless || !Number.isFinite(dt) || dt <= 0) throw new Error("Headless steps require a positive finite duration");
-    if (this.isRunning && !this.isGameOver) this.update(dt);
+    this.advance(dt, true);
+    if (this.isRunning && this.isPrepared) this.onUpdateHUD(this.characters);
     return { ended: this.isGameOver, remaining: this.roundTimer, winnerId: this.winnerCharacter?.id ?? null };
   }
 
@@ -687,16 +731,21 @@ export class GameLounge {
   private loop(timestamp: number) {
     if (!this.isRunning) return;
 
-    let dt = (timestamp - this.lastTime) / 1000;
-    if (dt > 0.1) dt = 0.1;
+    const elapsed = Math.max(0, Math.min(MAX_BROWSER_FRAME, (timestamp - this.lastTime) / 1000));
     this.lastTime = timestamp;
-
-    const adjustedDt = dt * this.simulationSpeed;
-
-    this.update(adjustedDt);
+    this.advance(elapsed * this.simulationSpeed, false);
+    if (this.isRunning && this.isPrepared) this.onUpdateHUD(this.characters);
     this.render();
 
-    this.animationFrameId = requestAnimationFrame(this.loop.bind(this));
+    if (this.isRunning) this.animationFrameId = requestAnimationFrame(this.loop.bind(this));
+  }
+
+  private advance(elapsed: number, stopAtResult: boolean) {
+    this.accumulatedTime += elapsed;
+    while (this.accumulatedTime + CLOCK_EPSILON >= BATTLE_STEP && this.isRunning && !(stopAtResult && this.isGameOver)) {
+      this.accumulatedTime = Math.max(0, this.accumulatedTime - BATTLE_STEP);
+      this.update(BATTLE_STEP);
+    }
   }
 
   /**
@@ -705,11 +754,11 @@ export class GameLounge {
   private update(dt: number) {
     if (!this.isPrepared) {
       // 1. 준비 단계 (3초 카운트다운)
-      this.prepTimer -= dt;
+      this.prepTimer = Math.max(0, this.prepTimer - dt);
       const displaySeconds = Math.ceil(this.prepTimer);
       this.onCountdown(displaySeconds);
 
-      if (this.prepTimer <= 0) {
+      if (this.prepTimer <= CLOCK_EPSILON) {
         this.isPrepared = true;
         this.onCountdown(0);
         // 준비 완료 시 속도 벡터 설정하고 발사!
@@ -730,6 +779,7 @@ export class GameLounge {
         this.roundTimer -= dt;
         if (this.roundTimer <= 1e-9) this.roundTimer = 0;
       }
+      this.combatTime += dt;
       this.respawnObjectivePlayers(dt);
     }
 
@@ -741,10 +791,10 @@ export class GameLounge {
           char.deathAnimationTime = 0;
         }
         // 사망 궤적 이펙트 파티클
-        if (Math.random() < 0.15) {
+        if (this.visualRandom() < 0.15) {
           this.createParticle(
-            char.x + (Math.random() - 0.5) * char.radius,
-            char.y + (Math.random() - 0.5) * char.radius,
+            char.x + (this.visualRandom() - 0.5) * char.radius,
+            char.y + (this.visualRandom() - 0.5) * char.radius,
             char.color,
             2,
             10,
@@ -754,7 +804,16 @@ export class GameLounge {
     });
 
     // 2. 캐릭터 상태 및 위치 업데이트
+    for (let index = this.characters.length - 1; index >= 0; index--) {
+      const fighter = this.characters[index];
+      if (fighter.isDead && summonOwnerId(fighter) && fighter.deathAnimationTime <= 0) this.characters.splice(index, 1);
+    }
     const aliveCharacters = this.characters.filter((c) => !c.isDead);
+    for (const fighter of aliveCharacters) {
+      fighter.previousX = fighter.x;
+      fighter.previousY = fighter.y;
+      fighter.stepTravel = 0;
+    }
     // 분신(eunsu_clone)은 플레이어가 아니므로 승리 조건 판정에서 제외
     const aliveRealPlayers = aliveCharacters.filter(
       (c) => !summonOwnerId(c),
@@ -824,13 +883,17 @@ export class GameLounge {
     const context = this.getBehaviorContext();
     const movementSources = aliveCharacters.filter((char) => char.getMovementMultiplier);
 
+    const movement = new Map<CharacterState, number>();
+    const reverse = Math.round(this.combatTime / BATTLE_STEP) % 2 === 0;
+    if (reverse) aliveCharacters.reverse();
     aliveCharacters.forEach((char) => {
       if (char.isDead) return;
       if (!this.isGameOver) advanceBattleItems(char, dt, this.onEquipmentActivated);
       // 2-A. 캐릭터 고유 업데이트 로직 실행 (지호의 코딩 틱, 도윤의 덩크 틱 등)
-      char.onUpdate?.(char, dt, context);
+      if (!this.isGameOver) char.onUpdate?.(char, dt, context);
       if (char.isDead) return;
       this.updateKnockbackInertia(char, dt);
+      if (this.groundDuel && !this.isGameOver) this.approachAfterQuietFlight(char, context);
 
       if (char.isConfused) {
         char.confusedTimeLeft = (char.confusedTimeLeft ?? 0) - dt;
@@ -839,7 +902,7 @@ export class GameLounge {
           char.isConfused = false;
           char.confusedTimeLeft = 0;
         } else if (char.confusionRerollTimer <= 0) {
-          const angle = Math.random() * Math.PI * 2;
+          const angle = this.combatRandom() * Math.PI * 2;
           const speed = 3.5 * char.speed;
           char.vx = Math.cos(angle) * speed;
           char.vy = Math.sin(angle) * speed;
@@ -871,7 +934,7 @@ export class GameLounge {
           char.stunTimeLeft = 0;
 
           // 기절 해제 즉시 속도 복구 및 비행 시작
-          const randomAngle = Math.random() * Math.PI * 2;
+          const randomAngle = this.combatRandom() * Math.PI * 2;
           const baseSpeed = 3.5 * char.speed;
           char.vx = Math.cos(randomAngle) * baseSpeed;
           char.vy = Math.sin(randomAngle) * baseSpeed;
@@ -901,24 +964,13 @@ export class GameLounge {
 
       // 위치 업데이트
       recoverFlightSpeed(char, dt);
-      const moveMultiplier = movementSources.reduce(
+      movement.set(char, movementSources.reduce(
         (multiplier, source) => multiplier * (source.isDead ? 1 : source.getMovementMultiplier?.(source, char) ?? 1),
         (char.relicSpeedMultiplier ?? 1) * itemMovementMultiplier(char),
-      );
-      char.x += char.vx * dt * 60 * moveMultiplier; // 60fps 기준 속도 조절
-      char.y += char.vy * dt * 60 * moveMultiplier;
-
-      // 벽 충돌 체크
-      const hitWall = checkWallCollision(char, this.canvas.width, this.canvas.height, 1, !this.headless);
+      ));
 
       // 게임 종료 연출 중에는 공격 및 게이지 획득 중단
       if (this.isGameOver) return;
-      if (hitWall) {
-        this.observe?.({ type: "wall", fighter: char });
-        char.onWallCollision?.(char, context);
-        onEquipmentWall(char, this.onEquipmentActivated);
-      }
-
       // Cooldowns
       if (char.baseAttackCooldown > 0) {
         char.baseAttackCooldown -= dt;
@@ -946,11 +998,11 @@ export class GameLounge {
         let minDist = Infinity;
 
         aliveCharacters.forEach((enemy) => {
-          if (!isEnemy(char, enemy) || enemy.airborneHeight || enemy.isTargetable?.(enemy) === false) return;
+          if (!isEnemy(char, enemy) || (enemy.airborneHeight && !char.replaceBasicAttack) || enemy.isTargetable?.(enemy) === false) return;
           if (char.isCharmed && char.charmedById === enemy.id) return;
 
           const dist = Math.hypot(enemy.x - char.x, enemy.y - char.y);
-          if (dist < minDist) {
+          if (dist < minDist || (dist === minDist && closestEnemy && enemy.id < closestEnemy.id)) {
             minDist = dist;
             closestEnemy = enemy;
           }
@@ -966,61 +1018,89 @@ export class GameLounge {
       }
     });
 
-    // 3. 캐릭터 간 물리 충돌 계산
-    for (let i = 0; i < aliveCharacters.length; i++) {
-      for (let j = i + 1; j < aliveCharacters.length; j++) {
-        const c1 = aliveCharacters[i];
-        const c2 = aliveCharacters[j];
-
-        if (c1.airborneHeight || c2.airborneHeight) continue;
-        const collided = resolveCollision(c1, c2, 1, !this.headless);
-        if (collided) {
-          this.observe?.({ type: "contact", first: c1, second: c2 });
-          const midX = (c1.x + c2.x) / 2;
-          const midY = (c1.y + c2.y) / 2;
-          this.createExplosion(midX, midY, "#ffffff", 5);
-
-          // 충돌 시 양측 스킬 게이지 충전 보너스 (+5)
-          if (
-            !c1.skillActive && c1.skillChargeFromCombat !== false &&
-            (!c1.isStunned || c1.canUseSkillWhileCc) &&
-            !c1.isTyping && !c1.restrainedBy
-          ) {
-            const mult =
-              c1.cooldownMultiplier !== undefined
-                ? 1.0 / c1.cooldownMultiplier
-                : 1.0;
-            c1.skillGauge = Math.min(100, c1.skillGauge + 5 * mult);
-          }
-          if (
-            !c2.skillActive && c2.skillChargeFromCombat !== false &&
-            (!c2.isStunned || c2.canUseSkillWhileCc) &&
-            !c2.isTyping && !c2.restrainedBy
-          ) {
-            const mult =
-              c2.cooldownMultiplier !== undefined
-                ? 1.0 / c2.cooldownMultiplier
-                : 1.0;
-            c2.skillGauge = Math.min(100, c2.skillGauge + 5 * mult);
-          }
-
-          if (!this.isGameOver && isEnemy(c1, c2) && isEnemy(c2, c1)) {
-            onEquipmentContact(c1, this.onEquipmentActivated);
-            onEquipmentContact(c2, this.onEquipmentActivated);
-            c1.onBodyImpact?.(c1, c2, collided, context);
-            if (!c1.isDead && !c2.isDead && c2.onBodyImpact) {
-              c2.onBodyImpact(c2, c1, { ...collided, normalX: -collided.normalX, normalY: -collided.normalY }, context);
-            }
-          }
-          // 캐릭터 고유 충돌 효과 위임
-          c1.onCollisionWithTarget?.(c1, c2, context);
-          c2.onCollisionWithTarget?.(c2, c1, context);
+    let subdivisions = 1;
+    for (const [fighter, multiplier] of movement) {
+      const travel = Math.hypot(fighter.vx, fighter.vy) * dt * 60 * multiplier;
+      subdivisions = Math.max(subdivisions, Math.ceil(travel / Math.max(1, fighter.radius * 0.5)));
+    }
+    subdivisions = Math.min(32, subdivisions);
+    const stepScale = dt * 60 / subdivisions;
+    const bounced = new Set<CharacterState>();
+    for (let step = 0; step < subdivisions; step++) {
+      for (const [char, multiplier] of movement) {
+        if (char.isDead || char.restrainedBy || char.isTyping || char.isStunned) continue;
+        const dx = char.vx * stepScale * multiplier;
+        const dy = char.vy * stepScale * multiplier;
+        char.x += dx;
+        char.y += dy;
+        char.stepTravel = (char.stepTravel ?? 0) + Math.hypot(dx, dy);
+        if (checkWallCollision(char, this.canvas.width, this.canvas.height, 1, false, this.combatRandom) &&
+            !this.isGameOver && !bounced.has(char)) {
+          bounced.add(char);
+          this.observe?.({ type: "wall", fighter: char });
+          char.onWallCollision?.(char, context);
+          if (this.groundDuel && this.wideDuel) this.approachAfterQuietFlight(char, context, true);
+          onEquipmentWall(char, this.onEquipmentActivated);
         }
       }
+      // 3. 캐릭터 간 물리 충돌 계산
+      for (let i = 0; i < aliveCharacters.length; i++) {
+        for (let j = i + 1; j < aliveCharacters.length; j++) {
+          const c1 = aliveCharacters[i];
+          const c2 = aliveCharacters[j];
+
+          if (c1.airborneHeight || c2.airborneHeight) continue;
+          const collided = resolveCollision(c1, c2, 1, false, this.combatRandom);
+          if (collided) {
+            this.observe?.({ type: "contact", first: c1, second: c2 });
+            const midX = (c1.x + c2.x) / 2;
+            const midY = (c1.y + c2.y) / 2;
+            this.createExplosion(midX, midY, "#ffffff", 5);
+
+            // 충돌 시 양측 스킬 게이지 충전 보너스 (+5)
+            if (
+              !this.isGameOver && isEnemy(c1, c2) && !c1.skillActive && c1.skillChargeFromCombat !== false &&
+              (!c1.isStunned || c1.canUseSkillWhileCc) &&
+              !c1.isTyping && !c1.restrainedBy
+            ) {
+              const mult =
+                c1.cooldownMultiplier !== undefined
+                  ? 1.0 / c1.cooldownMultiplier
+                  : 1.0;
+              c1.skillGauge = Math.min(100, c1.skillGauge + 5 * mult);
+            }
+            if (
+              !this.isGameOver && isEnemy(c2, c1) && !c2.skillActive && c2.skillChargeFromCombat !== false &&
+              (!c2.isStunned || c2.canUseSkillWhileCc) &&
+              !c2.isTyping && !c2.restrainedBy
+            ) {
+              const mult =
+                c2.cooldownMultiplier !== undefined
+                  ? 1.0 / c2.cooldownMultiplier
+                  : 1.0;
+              c2.skillGauge = Math.min(100, c2.skillGauge + 5 * mult);
+            }
+
+            if (!this.isGameOver && isEnemy(c1, c2) && isEnemy(c2, c1)) {
+              if (!summonOwnerId(c1) && !summonOwnerId(c2)) this.lastBodyContact = this.combatTime;
+              onEquipmentContact(c1, this.onEquipmentActivated);
+              onEquipmentContact(c2, this.onEquipmentActivated);
+              c1.onBodyImpact?.(c1, c2, collided, context);
+              if (!c1.isDead && !c2.isDead && c2.onBodyImpact) {
+                c2.onBodyImpact(c2, c1, { ...collided, normalX: -collided.normalX, normalY: -collided.normalY }, context);
+              }
+            }
+            // 캐릭터 고유 충돌 효과 위임
+            if (!this.isGameOver && isEnemy(c1, c2) && !c1.isDead) c1.onCollisionWithTarget?.(c1, c2, context);
+            if (!this.isGameOver && isEnemy(c2, c1) && !c2.isDead) c2.onCollisionWithTarget?.(c2, c1, context);
+          }
+        }
+      }
+
     }
 
     aliveCharacters.forEach((char) => {
-      if (!char.isDead) char.onAfterPhysics?.(char);
+      if (!char.isDead && !this.isGameOver) char.onAfterPhysics?.(char, context);
     });
 
     // 4. 파티클 업데이트
@@ -1048,7 +1128,18 @@ export class GameLounge {
       this.finishByRemainingHp(isTeamGame);
       return;
     }
-    this.onUpdateHUD(this.characters);
+  }
+
+  private approachAfterQuietFlight(fighter: CharacterState, context: CharacterBehaviorContext, onWall = false) {
+    const rule = DUEL_APPROACH;
+    if (fighter.baseAttackRange <= 0 || fighter.baseAttackRange > rule.maxMeleeRange ||
+        fighter.skillActive || fighter.airborneHeight || fighter.knockbackInertiaLeft || isInterrupted(fighter) || summonOwnerId(fighter) ||
+        this.combatTime - this.lastBodyContact < rule.afterInactivity ||
+        this.combatTime < (this.lastApproach.get(fighter.id) ?? 0)) return;
+    const target = findEnemy(fighter, context, this.wideDuel ? rule.wideReach : rule.standardReach);
+    if (!target || summonOwnerId(target) || distance(fighter, target) < rule.minDistance) return;
+    aim(fighter, target, onWall ? rule.bounceTurn : rule.turn);
+    this.lastApproach.set(fighter.id, this.combatTime + rule.interval);
   }
 
   private finishByRemainingHp(isTeamGame: boolean) {
@@ -1126,7 +1217,7 @@ export class GameLounge {
     if (attacker.replaceBasicAttack) {
       attacker.replaceBasicAttack(attacker, target, context);
     } else {
-      const { damage, critical } = rollBasicAttack(getBasicAttackStats(attacker));
+      const { damage, critical } = rollBasicAttack(getBasicAttackStats(attacker), this.combatRandom);
       const event: DamageEvent | undefined = critical ? { kind: DEFAULT_BASIC_DAMAGE_KIND, text: "✦ 기본 공격 치명타" } : undefined;
       const didDamage = this.dealHpDamage(attacker, target, damage, event) > 0;
       attacker.onBasicAttack?.(attacker, target, context, didDamage);
@@ -1139,23 +1230,23 @@ export class GameLounge {
   }
 
   private renderBasicAttackImpact(attacker: CharacterState, target: CharacterState) {
-    if (this.headless && !this.recordingDuel) return;
+    if ((this.headless || this.reducedEffects) && !this.recordingDuel) return;
     const midX = (attacker.x + target.x) / 2;
     const midY = (attacker.y + target.y) / 2;
     this.createExplosion(midX, midY, attacker.color, 6);
 
     const angle = Math.atan2(target.y - attacker.y, target.x - attacker.x);
     for (let i = 0; i < 8; i++) {
-      const speed = 1.5 + Math.random() * 2;
-      const scatterAngle = angle + (Math.random() - 0.5) * 0.8;
+      const speed = 1.5 + this.visualRandom() * 2;
+      const scatterAngle = angle + (this.visualRandom() - 0.5) * 0.8;
       this.particles.push({
         x: midX,
         y: midY,
         vx: Math.cos(scatterAngle) * speed,
         vy: Math.sin(scatterAngle) * speed,
         color: attacker.color,
-        size: 3 + Math.random() * 3,
-        life: 15 + Math.random() * 15,
+        size: 3 + this.visualRandom() * 3,
+        life: 15 + this.visualRandom() * 15,
         maxLife: 30,
       });
     }
@@ -1192,6 +1283,7 @@ export class GameLounge {
         target,
         finalDamage,
         context,
+        event,
       );
     }
 
@@ -1248,37 +1340,40 @@ export class GameLounge {
       target.totalDamageTaken += statDamage;
     }
 
+    const previousHp = target.hp;
     target.hp -= finalDamage;
-    if (target.hp > 1e-8) onEquipmentHurt(target, statDamage, itemDamage, this.onEquipmentActivated);
-    const shownDamage = formatCombatNumber(finalDamage);
-    const shownHp = formatCombatNumber(Math.max(0, target.hp));
-    const matchupText = matchupPercent === 100 ? "" : ` · 상성 ${matchupPercent}%`;
+    if (target.hp > 1e-8) onEquipmentHurt(target, statDamage, itemDamage, this.onEquipmentActivated, previousHp);
+    if (!this.headless || this.recordingDuel || this.onLogMessage) {
+      const shownDamage = formatCombatNumber(finalDamage);
+      const shownHp = formatCombatNumber(Math.max(0, target.hp));
+      const matchupText = matchupPercent === 100 ? "" : ` · 상성 ${matchupPercent}%`;
 
-    // 상세 전투 로그 콘솔 출력
-    if (customText) {
-      this.log(
-        `🔥 [스킬 피해] ${attacker.name} ➡️ ${target.name} | 피해량: ${shownDamage} (${customText}) | 대상 HP: ${shownHp}/${target.maxHp}`,
+      // 상세 전투 로그 콘솔 출력
+      if (customText) {
+        this.log(
+          `🔥 [스킬 피해] ${attacker.name} ➡️ ${target.name} | 피해량: ${shownDamage} (${customText}) | 대상 HP: ${shownHp}/${target.maxHp}`,
+        );
+      } else {
+        this.log(
+          `⚔️ [기본 공격] ${attacker.name} ➡️ ${target.name} | 피해량: ${shownDamage} | 대상 HP: ${shownHp}/${target.maxHp}`,
+        );
+      }
+      this.onLogMessage?.(
+        `⚔️ [${customText || "기본공격"}] ${attacker.name} ➡️ ${target.name} | ${shownDamage} 피해${matchupText} (HP: ${shownHp}/${target.maxHp})`,
+        "damage",
       );
-    } else {
-      this.log(
-        `⚔️ [기본 공격] ${attacker.name} ➡️ ${target.name} | 피해량: ${shownDamage} | 대상 HP: ${shownHp}/${target.maxHp}`,
-      );
+
+      const damageLabel = shownDamage === "0" ? shownDamage : `-${shownDamage}`;
+      this.floatingTexts.push({
+        x: target.x + (this.visualRandom() - 0.5) * 20,
+        y: target.y - 20,
+        text: customText ? `${customText} ${damageLabel}` : damageLabel,
+        color: customText ? "#ffcc00" : "#ff3366",
+        life: 1.0,
+      });
     }
-    this.onLogMessage?.(
-      `⚔️ [${customText || "기본공격"}] ${attacker.name} ➡️ ${target.name} | ${shownDamage} 피해${matchupText} (HP: ${shownHp}/${target.maxHp})`,
-      "damage",
-    );
 
-    const damageLabel = shownDamage === "0" ? shownDamage : `-${shownDamage}`;
-    this.floatingTexts.push({
-      x: target.x + (Math.random() - 0.5) * 20,
-      y: target.y - 20,
-      text: customText ? `${customText} ${damageLabel}` : damageLabel,
-      color: customText ? "#ffcc00" : "#ff3366",
-      life: 1.0,
-    });
-
-    if (appliesKnockback) {
+    if (appliesKnockback && statDamage > 0) {
       const angle = Math.atan2(target.y - attacker.y, target.x - attacker.x);
       const force = 1.5 * (itemDamage ? itemKnockbackMultiplier(target) : 1) / getBaseCharacterPhysics(target).mass;
       target.vx += Math.cos(angle) * force;
@@ -1287,7 +1382,7 @@ export class GameLounge {
     }
 
     if (target.hp <= 1e-8) this.finishDefeat(target, attacker, context, dmgAttacker);
-    else if (statDamage > 0) target.onHealthDamage?.(target, context);
+    else if (statDamage > 0) target.onHealthDamage?.(target, context, attacker, statDamage, event);
     return statDamage;
   }
 
@@ -1296,6 +1391,11 @@ export class GameLounge {
     target.isDead = true;
     clearEquipmentOnDeath(target);
     target.restrainedBy = undefined;
+    target.isStunned = target.isConfused = target.isCharmed = target.isTyping = target.skillActive = false;
+    target.stunTimeLeft = target.confusedTimeLeft = target.charmTimeLeft = 0;
+    target.charmedById = undefined;
+    target.airborneHeight = undefined;
+    for (const fighter of this.characters) if (fighter.restrainedBy === target) fighter.restrainedBy = undefined;
     if (this.teamGameType === "relic") this.dropRelics(target);
     target.opacity = 0.8;
     if (
@@ -1336,7 +1436,7 @@ export class GameLounge {
     );
 
     if (attacker && attacker.id !== target.id) {
-      this.onCharacterDeath?.(target.id, attacker.id, this.characters.length);
+      if (!summonOwnerId(target)) this.onCharacterDeath?.(rosterId(target), rosterId(creditedAttacker), totalRealCount);
     }
 
     // Trigger the character-specific death hook.
@@ -1392,12 +1492,12 @@ export class GameLounge {
     size: number = 4,
     life: number = 20,
   ) {
-    if (this.headless && !this.recordingDuel) return;
+    if ((this.headless || this.reducedEffects) && !this.recordingDuel) return;
     this.particles.push({
       x,
       y,
-      vx: (Math.random() - 0.5) * 2,
-      vy: (Math.random() - 0.5) * 2,
+      vx: (this.visualRandom() - 0.5) * 2,
+      vy: (this.visualRandom() - 0.5) * 2,
       color,
       size,
       life,
@@ -1411,18 +1511,18 @@ export class GameLounge {
     color: string,
     count: number = 10,
   ) {
-    if (this.headless && !this.recordingDuel) return;
+    if ((this.headless || this.reducedEffects) && !this.recordingDuel) return;
     for (let i = 0; i < count; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const speed = 1.0 + Math.random() * 4;
+      const angle = this.visualRandom() * Math.PI * 2;
+      const speed = 1.0 + this.visualRandom() * 4;
       this.particles.push({
         x,
         y,
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed,
         color,
-        size: 2 + Math.random() * 4,
-        life: 15 + Math.random() * 20,
+        size: 2 + this.visualRandom() * 4,
+        life: 15 + this.visualRandom() * 20,
         maxLife: 35,
       });
     }
@@ -1577,7 +1677,7 @@ export class GameLounge {
           this.ctx.globalAlpha = progress * 0.8;
 
           this.ctx.translate(char.x, char.y);
-          this.ctx.rotate((1.0 - progress) * Math.PI * 4); // 4바퀴 회전
+          if (!this.reducedEffects) this.ctx.rotate((1.0 - progress) * Math.PI * 4); // 4바퀴 회전
 
           const radius = char.radius * progress;
 
@@ -1848,7 +1948,7 @@ export class GameLounge {
     });
 
     // 5. 파티클 렌더링
-    this.particles.forEach((p) => {
+    if (!this.reducedEffects) this.particles.forEach((p) => {
       this.ctx.save();
       const alpha = p.life / p.maxLife;
       this.ctx.globalAlpha = alpha;

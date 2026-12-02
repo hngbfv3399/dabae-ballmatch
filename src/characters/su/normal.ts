@@ -1,262 +1,142 @@
-import { nearestEnemy } from '../targeting';
-import type { DamageSource } from '../damageMatchups';
-import type { PlayableCharacterConfig, CharacterState, CharacterBehaviorContext } from '../character.interface';
+import type { CharacterBehaviorContext, CharacterState, PlayableCharacterConfig } from '../character.interface';
+import { predictBounce } from '../kinetics';
+import { isEnemy } from '../targeting';
 
-// ═══════════════════════════════════════════
+import { advanceShot, aim, clock, CRUISE_SPEED, degrees, direction, distance, findEnemy, isInterrupted, line, renderShot, setHeading, shoot, skillHit, type Point, type Shot } from '../combatActions';
+
 // #region TYPES
-// ═══════════════════════════════════════════
-interface LaserTrail {
-  startX: number;
-  startY: number;
-  endX: number;
-  endY: number;
-  timeLeft: number;
-  maxTime: number;
-  color: string;
-}
-// #endregion TYPES
-
-// ═══════════════════════════════════════════
-// #region CONSTANTS
-// ═══════════════════════════════════════════
-const DAMAGE_SOURCES = {
-  shot: { label: '거리별 정밀 저격', kind: 'precision' },
-} as const satisfies Record<string, DamageSource>;
-
-const SKILL_CONSTANTS = {
-  MAX_HP: 122,
-  BASE_SPEED: 1.49,
-  BASE_ATTACK_POWER: 0,
-  BASE_ATTACK_RANGE: 0,
-  PHYSICS: { mass: 0.83, rebound: 1.035, recovery: 1.25, maxSpeedRatio: 3.4 },
-  BODY_RADIUS: 32,
-  DAMAGE_TAKEN_PERCENT: { melee: 110, projectile: 90, precision: 95, impact: 110, area: 110, disruption: 105, attrition: 100 },
-  COOLDOWN: 5.8,
-  INVISIBILITY_DURATION: 1.1,
-  LONG_RANGE: 220,
-  CLOSE_RANGE: 105,
-  CLOSE_DAMAGE: 17,
-  STANDARD_DAMAGE: 26,
-  LONG_DAMAGE: 31,
-  RETREAT_SPEED_FACTOR: 4.2,
-  TRAIL_DURATION: 0.3,
-  INVISIBLE_ALPHA: 0.25,   // render alpha when invisible
+type Su = CharacterState & {
+  targetId?: string; aimPoint?: Point; lockedAngle?: number; shotDamage?: number; shot?: Shot;
+  evadeAt?: number; recoveryUntil?: number; phase?: 'aim' | 'escape';
 };
-// #endregion CONSTANTS
+// #endregion
 
-// ═══════════════════════════════════════════
+// #region CONSTANTS
+const SKILL_CONSTANTS = {
+  stats: { maxHp: 125, attackPower: 0, defense: 0, criticalChance: 0, baseAttackRange: 0, radius: 30, speed: 1.43 },
+  chargeSeconds: 7.7,
+  physics: { mass: 0.75, rebound: 1.00, recovery: 1.20, maxSpeedRatio: 3.30 },
+  damageTakenPercent: { melee: 104, projectile: 100, precision: 100, impact: 108, area: 100, disruption: 100, attrition: 96 },
+  range: 425, preferredMin: 240, preferredMax: 420, closeRange: 110, evadeInterval: 1.5,
+  evadeTurn: degrees(45), windup: 0.65, lockBefore: 0.2, aimSpeed: 0.6,
+  bulletSpeed: 850, bulletRadius: 3, short: 160, medium: 320, damage: [17, 19, 20],
+  interruptSpeed: 4, refund: 35, retryDelay: 1, escape: 0.35,
+} as const;
+const C = SKILL_CONSTANTS;
+// #endregion
+
 // #region HELPERS
-// ═══════════════════════════════════════════
-function playHeadshotSound() {
-  if (typeof window === 'undefined') return;
-  try {
-    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-    if (!AudioContextClass) return;
-    const audioCtx = new AudioContextClass();
-
-    // Rising pitch oscillator
-    const osc = audioCtx.createOscillator();
-    const gainNode = audioCtx.createGain();
-    osc.connect(gainNode);
-    gainNode.connect(audioCtx.destination);
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(1200, audioCtx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(150, audioCtx.currentTime + 0.45);
-    gainNode.gain.setValueAtTime(0.25, audioCtx.currentTime);
-    gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.45);
-    osc.start();
-    osc.stop(audioCtx.currentTime + 0.45);
-
-    // White noise burst
-    const bufferSize = audioCtx.sampleRate * 0.3;
-    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) {
-      data[i] = Math.random() * 2 - 1;
-    }
-    const noise = audioCtx.createBufferSource();
-    noise.buffer = buffer;
-    const filter = audioCtx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.value = 800;
-    const noiseGain = audioCtx.createGain();
-    noiseGain.gain.setValueAtTime(0.2, audioCtx.currentTime);
-    noiseGain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
-    noise.connect(filter);
-    filter.connect(noiseGain);
-    noiseGain.connect(audioCtx.destination);
-    noise.start();
-    noise.stop(audioCtx.currentTime + 0.3);
-  } catch (e) {
-    console.warn('Web Audio API headshot sound block:', e);
-  }
+function cancel(char: Su, ctx: CharacterBehaviorContext) {
+  char.phase = undefined;
+  char.skillActive = false;
+  char.skillGauge = C.refund;
+  char.recoveryUntil = clock(ctx) + C.retryDelay;
 }
-// #endregion HELPERS
+// #endregion
 
-// ═══════════════════════════════════════════
-// #region CONFIG — character stats & metadata
-// ═══════════════════════════════════════════
 export const suConfig: PlayableCharacterConfig = {
+  // #region CONFIG
   id: 'su',
-  profile: {
-    archetype: '원거리', secondary: '회피', trigger: 'gauge',
-    movement: '저격 뒤 표적의 반대 방향으로 이탈',
-    strength: '거리를 확보했을 때 확정 정밀 피해',
-    weakness: '근거리에서는 저격 위력이 낮음',
-  },
-  physics: SKILL_CONSTANTS.PHYSICS,
-  radius: SKILL_CONSTANTS.BODY_RADIUS,
-  damageSources: Object.values(DAMAGE_SOURCES),
-  damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '수',
-  maxHp: SKILL_CONSTANTS.MAX_HP,
-  speed: SKILL_CONSTANTS.BASE_SPEED,
-  attackPower: SKILL_CONSTANTS.BASE_ATTACK_POWER,
-  baseAttackRange: SKILL_CONSTANTS.BASE_ATTACK_RANGE,
-  skillName: '이탈 저격',
-  skillDescription: `평타 대신 가장 가까운 적에게 거리별 피해를 줍니다. ${SKILL_CONSTANTS.CLOSE_RANGE}px 이내 ${SKILL_CONSTANTS.CLOSE_DAMAGE}, 이후 ${SKILL_CONSTANTS.STANDARD_DAMAGE}, ${SKILL_CONSTANTS.LONG_RANGE}px 이상 ${SKILL_CONSTANTS.LONG_DAMAGE}의 정밀 피해입니다. 발사 후 적과 반대 방향으로 이탈하며 ${SKILL_CONSTANTS.INVISIBILITY_DURATION}초간 은신합니다.`,
   color: '#ff2d55',
-  skillChargeRate: 100 / SKILL_CONSTANTS.COOLDOWN,
-  tier: 'C',
   role: 'Sniper',
-  detailedDescription: '수는 거리 확보 자체가 화력인 저격수입니다. 발사 위치의 거리를 보고 탄의 위력이 결정되며, 짧은 은신으로 다음 각도를 만듭니다.',
-// #endregion CONFIG
+  ...SKILL_CONSTANTS.stats,
+  physics: SKILL_CONSTANTS.physics,
+  skillChargeRate: 100 / SKILL_CONSTANTS.chargeSeconds,
+  damageSources: [{ label: '데드아이', kind: 'precision' }],
+  damageTakenPercent: SKILL_CONSTANTS.damageTakenPercent,
+  skillName: '데드아이',
+  detailedDescription: '장거리에서 사격선을 먼저 고정하고 탄환을 발사한다.',
+  passiveDescription: `평타 없이 저격한다. 선호 거리는 ${C.preferredMin}~${C.preferredMax}px이며 적이 ${C.closeRange}px 안으로 오면 ${C.evadeInterval}초 간격으로 회피 조향한다.`,
+  skillDescription: `${C.range}px 안에서 ${C.windup}초 예고한다. 발사 ${C.lockBefore}초 전에 방향을 고정하고 ${C.bulletSpeed}px/s로 한 대상에 탄환을 발사한다. ${C.short}px 미만 피해 ${C.damage[0]}, ${C.medium}px 이하는 ${C.damage[1]}, 그보다 멀면 ${C.damage[2]}. 조준 중 속도가 ${Math.round((1 - C.aimSpeed) * 100)}% 감소한다. 강한 충돌·기절에 취소되면 게이지 ${C.refund}%를 돌려받고 ${C.retryDelay}초 재조준 대기한다. 발사 뒤 ${C.escape}초 이탈한다.`,
+  profile: {
+    archetype: '원거리', secondary: '회피', trigger: 'gauge-in-range',
+    movement: '장거리에서 사격선을 먼저 고정하고 탄환을 발사한다.', strength: '접근이 느린 상대와 긴 직선 사격각', weakness: '조준을 끊는 충돌과 측면 기동',
+  },
+  skillChargeFromCombat: false,
+  // #endregion
 
-  // ═══════════════════════════════════════════
-  // #region SKILL_TRIGGER — sniper shot + invisibility
-  // ═══════════════════════════════════════════
-  canBasicAttack: () => false,
-  onSkillTrigger(char: CharacterState, ctx) {
-    const target = nearestEnemy(char, ctx.characters.filter((enemy) => !enemy.airborneHeight));
-    if (!target) {
-      char.skillActive = false;
+  // #region SKILL_TRIGGER
+  canStartSkill(char: Su, ctx) {
+    return clock(ctx) >= (char.recoveryUntil ?? 0) && !!findEnemy(char, ctx, C.range);
+  },
+  onSkillTrigger(char: Su, ctx) {
+    const target = findEnemy(char, ctx, C.range);
+    char.targetId = target?.id;
+    char.phase = 'aim';
+    char.skillDurationLeft = C.windup;
+    char.lockedAngle = undefined;
+  },
+  // #endregion
+
+  // #region UPDATE
+  canBasicAttack() { return false; },
+  onUpdate(char: Su, dt, ctx) {
+    if (char.shot) {
+      const { target, ended } = advanceShot(char, char.shot, dt, ctx);
+      if (target) skillHit(ctx, char, target, char.shot.damage, 'precision');
+      if (ended) char.shot = undefined;
+    }
+    if (char.phase === 'escape') {
+      char.skillDurationLeft -= dt;
+      if (char.skillDurationLeft <= 0) { char.phase = undefined; char.skillActive = false; }
       return;
     }
-    char.skillDurationLeft = SKILL_CONSTANTS.INVISIBILITY_DURATION;
-    char.isSuInvisible = true;
-    const dx = char.x - target.x;
-    const dy = char.y - target.y;
-    const distance = Math.hypot(dx, dy);
-    const long = distance >= SKILL_CONSTANTS.LONG_RANGE;
-    const damage = long ? SKILL_CONSTANTS.LONG_DAMAGE
-      : distance <= SKILL_CONSTANTS.CLOSE_RANGE ? SKILL_CONSTANTS.CLOSE_DAMAGE : SKILL_CONSTANTS.STANDARD_DAMAGE;
-    const color = long ? '#ffd700' : char.color;
-    if (long) playHeadshotSound();
-    ctx.dealDamage(char, target, damage, { kind: DAMAGE_SOURCES.shot.kind, fromSkill: true, text: long ? '장거리 명중' : '이탈 저격' });
-    const trail: LaserTrail = {
-      startX: char.x, startY: char.y, endX: target.x, endY: target.y,
-      timeLeft: SKILL_CONSTANTS.TRAIL_DURATION, maxTime: SKILL_CONSTANTS.TRAIL_DURATION, color,
-    };
-    const sniper = char as CharacterState & { activeTrails?: LaserTrail[] };
-    sniper.activeTrails = [trail];
-    ctx.createExplosion(target.x, target.y, color, 10);
-    const direction = distance > 0 ? Math.atan2(dy, dx) : Math.atan2(char.vy, char.vx);
-    const speed = char.speed * SKILL_CONSTANTS.RETREAT_SPEED_FACTOR;
-    char.vx = Math.cos(direction) * speed;
-    char.vy = Math.sin(direction) * speed;
-  },
-  // #endregion SKILL_TRIGGER
-
-  // ═══════════════════════════════════════════
-  // #region UPDATE — trail cooldown & invisibility timer
-  // ═══════════════════════════════════════════
-  onUpdate(char: CharacterState, dt: number, ctx) {
-    if (!(char as any).activeTrails) {
-      (char as any).activeTrails = [];
+    if (!char.phase) {
+      const near = findEnemy(char, ctx, C.closeRange);
+      if (near && clock(ctx) >= (char.evadeAt ?? 0) && !isInterrupted(char)) {
+        aim(char, { x: 2 * char.x - near.x, y: 2 * char.y - near.y }, C.evadeTurn);
+        char.evadeAt = clock(ctx) + C.evadeInterval;
+      }
+      return;
     }
-    const activeTrails = (char as any).activeTrails as LaserTrail[];
-    activeTrails.forEach((trail) => { trail.timeLeft -= dt; });
-    (char as any).activeTrails = activeTrails.filter((t) => t.timeLeft > 0);
-
-    // Invisibility timer
-    if (char.skillActive) {
-      char.skillDurationLeft -= dt;
-      if (char.skillDurationLeft <= 0) {
-        char.skillActive = false;
-        char.isSuInvisible = false;
-        ctx.addFloatingText(char.x, char.y - 25, '은신 해제', '#ff3366', 1.0);
-        console.log(`👤 [은신 해제] 수의 은신 상태가 종료되었습니다.`);
+    if (isInterrupted(char)) { cancel(char, ctx); return; }
+    char.skillDurationLeft -= dt;
+    if (char.lockedAngle === undefined) {
+      const target = ctx.characters.find((fighter) => fighter.id === char.targetId);
+      if (!target || !isEnemy(char, target) || target.isTargetable?.(target) === false) { cancel(char, ctx); return; }
+      const range = distance(char, target);
+      if (range > C.range) { cancel(char, ctx); return; }
+      const travel = char.skillDurationLeft;
+      const firingPosition = { x: char.x + char.vx * travel * 60 * C.aimSpeed, y: char.y + char.vy * travel * 60 * C.aimSpeed };
+      const estimated = predictBounce(target, travel + range / C.bulletSpeed, ctx);
+      const intercept = predictBounce(target, travel + distance(firingPosition, estimated) / C.bulletSpeed, ctx);
+      char.aimPoint = intercept;
+      if (char.skillDurationLeft <= C.lockBefore) {
+        char.lockedAngle = direction(firingPosition, intercept);
+        char.shotDamage = range < C.short ? C.damage[0] : range <= C.medium ? C.damage[1] : C.damage[2];
       }
     }
-
-    // Stun handling
-    if (char.isStunned) {
-      char.stunTimeLeft -= dt;
-      char.vx = 0;
-      char.vy = 0;
-      if (char.stunTimeLeft <= 0) {
-        char.isStunned = false;
-        const randomAngle = Math.random() * Math.PI * 2;
-        const baseSpeed = 3.5 * char.speed;
-        char.vx = Math.cos(randomAngle) * baseSpeed;
-        char.vy = Math.sin(randomAngle) * baseSpeed;
-      }
+    if (char.skillDurationLeft <= 0 && char.lockedAngle !== undefined) {
+      char.shot = shoot(char, char.lockedAngle, C.bulletSpeed, C.range, C.bulletRadius, char.shotDamage!);
+      setHeading(char, char.lockedAngle + Math.PI, CRUISE_SPEED * char.speed);
+      char.phase = 'escape';
+      char.skillDurationLeft = C.escape;
     }
   },
-  // #endregion UPDATE
+  getMovementMultiplier(source: Su, target) { return source === target && source.phase === 'aim' ? C.aimSpeed : 1; },
+  // #endregion
 
-  // ═══════════════════════════════════════════
-  // #region DAMAGE — invisible = immune to damage
-  // ═══════════════════════════════════════════
-  onTakeDamage(target: CharacterState, _attacker: CharacterState, damage: number, _ctx: CharacterBehaviorContext) {
-    if (target.isSuInvisible) {
-      console.log(`🛡️ [은신 면역] ${target.name}이 은신 상태이므로 피해를 받지 않습니다.`);
-      return { finalDamage: 0, blocked: true };
-    }
-    return { finalDamage: damage, blocked: false };
+  // #region COLLISION
+  onBodyImpact(char: Su, _target, impact, ctx) {
+    if (char.phase === 'aim' && impact.closingSpeed >= C.interruptSpeed) cancel(char, ctx);
   },
-  // #endregion DAMAGE
+  // #endregion
 
-  // ═══════════════════════════════════════════
-  // #region RENDER — laser trails, invisibility alpha, stun stars
-  // ═══════════════════════════════════════════
-
-  // Targeting exclusion when invisible
-  isTargetable(char: CharacterState) {
-    return !char.isSuInvisible;
+  // #region DEATH
+  onDeath(char: Su) {
+    char.phase = char.shot = char.targetId = char.aimPoint = undefined;
+    char.evadeAt = char.recoveryUntil = 0;
   },
+  // #endregion
 
-  // Semi-transparent when invisible
-  onPreRender(char: CharacterState, canvasCtx: CanvasRenderingContext2D) {
-    if (char.isSuInvisible) {
-      canvasCtx.globalAlpha = SKILL_CONSTANTS.INVISIBLE_ALPHA;
-    }
+  // #region RENDER
+
+  onRenderExtra(char: Su, canvas) {
+    if (char.shot) renderShot(canvas, char.shot, char.color);
+    if (char.phase !== 'aim' || !char.aimPoint) return;
+    const angle = char.lockedAngle ?? direction(char, char.aimPoint);
+    line(canvas, char, { x: char.x + Math.cos(angle) * C.range, y: char.y + Math.sin(angle) * C.range }, char.color, 2, true);
   },
-
-  onRenderExtra(char: CharacterState, canvasCtx: CanvasRenderingContext2D, currentRadius: number) {
-    // Laser trails
-    const activeTrails = ((char as any).activeTrails || []) as LaserTrail[];
-    canvasCtx.save();
-    activeTrails.forEach((trail) => {
-      const progress = trail.timeLeft / trail.maxTime;
-      canvasCtx.strokeStyle = trail.color;
-      canvasCtx.lineWidth = 3.5 * progress;
-      canvasCtx.shadowBlur = 12;
-      canvasCtx.shadowColor = trail.color;
-      canvasCtx.beginPath();
-      canvasCtx.moveTo(trail.startX, trail.startY);
-      canvasCtx.lineTo(trail.endX, trail.endY);
-      canvasCtx.stroke();
-    });
-    canvasCtx.restore();
-
-    // Stun stars
-    if (char.isStunned) {
-      canvasCtx.save();
-      const numStars = 3;
-      const timeFactor = Date.now() / 150;
-      canvasCtx.fillStyle = '#ffd700';
-      canvasCtx.font = '12px Arial';
-      canvasCtx.textAlign = 'center';
-      canvasCtx.textBaseline = 'middle';
-      for (let idx = 0; idx < numStars; idx++) {
-        const starAngle = timeFactor + (idx * Math.PI * 2) / numStars;
-        const starX = char.x + Math.cos(starAngle) * (currentRadius + 6);
-        const starY = char.y - currentRadius - 10 + Math.sin(starAngle) * 4;
-        canvasCtx.fillText('💫', starX, starY);
-      }
-      canvasCtx.restore();
-    }
-  }
-  // #endregion RENDER
+  // #endregion
 };

@@ -17,10 +17,13 @@ export const record = internalAction({
       if (participants.length !== 2 || !left || !right || left === right) throw new Error("Invalid prediction duel");
       const { width, height } = defaultArena;
       const match = new GameLounge({ width, height }, () => {}, () => {}, () => {});
+      // Storage retries for the same round replay the same initialized fight.
+      let seed = 0;
+      for (const character of roundId) seed = Math.imul(seed, 31) + character.charCodeAt(0) | 0;
       const duel = match.recordDuel([
         createCharacterState(left, 0, 2, width, height),
         createCharacterState(right, 1, 2, width, height),
-      ]);
+      ], seed);
       const remainingHp = participants.map((id) => {
         const hp = duel.characters.find((character) => character.id === id)?.hp;
         if (hp === undefined || !Number.isFinite(hp)) throw new Error("Invalid HP in prediction duel");

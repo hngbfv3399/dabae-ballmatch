@@ -5,20 +5,13 @@ import { drawStartingEquipment, EQUIPMENT_RULES_VERSION, isLegalLegacyLoadout, i
 import type { EquipmentItem } from "../maingame/equipmentCatalog";
 import { GameLounge, type BattleObservation } from "../maingame/gameLounge";
 import { defaultArena } from "../maps";
-import { soloLargeArena } from "../maps/soloLargeArena";
-import { teamDeathmatchArena } from "../maps/teamArenas";
+import { LARGE_SOLO_RADIUS_MULTIPLIER, soloLargeArena } from "../maps/soloLargeArena";
+import { teamControlArena, teamDeathmatchArena, teamRelicArena } from "../maps/teamArenas";
 
-export function createSeededRandom(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let value = Math.imul(state ^ (state >>> 15), state | 1);
-    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
-    return ((value ^ (value >>> 14)) >>> 0) / 4_294_967_296;
-  };
-}
+import { createSeededRandom, deriveBattleSeed } from "../maingame/battleRandom";
+export { createSeededRandom } from "../maingame/battleRandom";
 
-type Scenario = "duel" | "mirror" | "teams";
+export type Scenario = "duel" | "mirror" | "teams" | "team-3v3" | "control" | "relic" | "ffa";
 type Arena = Pick<typeof defaultArena, "width" | "height">;
 
 export interface BalanceOptions {
@@ -31,6 +24,7 @@ export interface BalanceOptions {
   arena?: Arena;
   scenario?: Scenario;
   stepHz?: number;
+  playerCount?: number;
 }
 
 function counters() {
@@ -53,12 +47,6 @@ function equipmentCounters() {
 function reportEquipment<T extends ReturnType<typeof equipmentCounters>>(totals: T) {
   const winRate = totals.wins / totals.games;
   return { ...totals, winRate, winVariance: winRate * (1 - winRate), meanSeconds: totals.seconds / totals.games, meanContacts: totals.contacts / totals.games };
-}
-
-function seedFor(seed: number, label: string, round: number) {
-  let hash = seed ^ round;
-  for (const byte of label) hash = Math.imul(hash ^ byte.charCodeAt(0), 0x01000193);
-  return hash >>> 0;
 }
 
 function observeBattle(event: BattleObservation, counts: Map<string, Totals>) {
@@ -123,8 +111,13 @@ export function runBalanceSimulation(configs: readonly CharacterConfig[], option
   const startingEquipment = options.startingEquipment ?? true;
   const equipmentRule = options.equipmentRule ?? "constrained";
   const legacyEquipment = equipmentRule === "legacy-three";
-  const arenaSize = options.arena ?? (scenario === "teams" ? teamDeathmatchArena : defaultArena);
-  if (configs.length < (scenario === "teams" ? 4 : 2) || new Set(configs.map(({ id }) => id)).size !== configs.length) {
+  const objectiveMode = scenario === "control" || scenario === "relic" ? scenario : "deathmatch";
+  const teamSize = scenario === "teams" ? 2 : scenario === "team-3v3" || objectiveMode !== "deathmatch" ? 3 : 0;
+  const battleSize = teamSize ? 2 * teamSize : scenario === "ffa" ? options.playerCount ?? configs.length : 2;
+  if (!Number.isInteger(battleSize) || battleSize < 2) throw new Error("Invalid player count");
+  const arenaSize = options.arena ?? (objectiveMode === "control" ? teamControlArena : objectiveMode === "relic" ? teamRelicArena :
+    teamSize ? teamDeathmatchArena : battleSize >= 4 ? soloLargeArena : defaultArena);
+  if (configs.length < battleSize || new Set(configs.map(({ id }) => id)).size !== configs.length) {
     throw new Error("Expected distinct roster characters");
   }
   if (!Number.isInteger(roundsPerPair) || roundsPerPair < 1 || !Number.isInteger(seed)) throw new Error("Expected integer seed and positive rounds");
@@ -154,24 +147,25 @@ export function runBalanceSimulation(configs: readonly CharacterConfig[], option
   const match = new GameLounge(arenaSize, (fighters) => { players = fighters; }, () => {}, () => {}, undefined, undefined, (event) => observeBattle(event, counts));
 
   function runMatch(entries: { config: CharacterConfig; side: number }[], matchSeed: number) {
-    Math.random = createSeededRandom(matchSeed);
     tick = 0;
     const input = entries.map(({ config, side }, index) => {
       const instanceId = scenario === "mirror" ? `${config.id}@${side}` : config.id;
       const state = createCharacterState(config, index, entries.length, arenaSize.width, arenaSize.height, instanceId);
-      if (scenario === "teams") {
+      if (teamSize) {
         state.teamId = side + 1;
         state.x = side === 0 ? state.radius * 3 : arenaSize.width - state.radius * 3;
-        state.y = arenaSize.height * ((index % 2 + 1) / 3);
+        state.y = arenaSize.height * ((index % teamSize + 1) / (teamSize + 1));
       }
+      if (!teamSize && battleSize >= 4) state.radius *= LARGE_SOLO_RADIUS_MULTIPLIER;
       return state;
     });
     counts = new Map(input.map(({ id }) => [id, counters()]));
-    match.init(input, 1, "deathmatch", {
+    match.init(input, 1, objectiveMode, {
+      seed: matchSeed,
       startingEquipment,
       equipmentFor: (fighter) => options.equipmentAssignments
         ? options.equipmentAssignments.get(fighter.characterId ?? fighter.id) ?? []
-        : drawStartingEquipment(fighter, createSeededRandom(seedFor(matchSeed, fighter.id, 0)), equipmentRule !== "unconstrained", legacyEquipment ? LEGACY_THREE_SLOT_RULES : undefined),
+        : drawStartingEquipment(fighter, createSeededRandom(deriveBattleSeed(matchSeed, fighter.id, 0)), equipmentRule !== "unconstrained", legacyEquipment ? LEGACY_THREE_SLOT_RULES : undefined),
     });
     const tracks = players.map((fighter, index) => ({
       fighter, entry: entries[index], hp: fighter.hp, x: fighter.x, y: fighter.y, alive: !fighter.isDead,
@@ -242,50 +236,42 @@ export function runBalanceSimulation(configs: readonly CharacterConfig[], option
     return winnerSide;
   }
 
-  const originalRandom = Math.random;
-  const originalNow = Date.now;
-  const originalLog = console.log;
-  try {
-    Date.now = () => 1700000000000 + Math.floor(tick * 1000 / stepHz);
-    console.log = () => {};
-    if (scenario === "teams") {
-      for (let round = 0; round < roundsPerPair; round++) {
-        const random = createSeededRandom(seedFor(seed, "teams:roster", round));
-        const roster = [...configs];
-        for (let i = roster.length - 1; i > 0; i--) {
-          const index = Math.floor(random() * (i + 1));
-          [roster[i], roster[index]] = [roster[index], roster[i]];
-        }
-        for (let leg = 0; leg < 2; leg++) {
-          const entries = roster.slice(0, 4).map((config, i) => ({ config, side: (Number(i >= 2) + leg) % 2 }));
-          runMatch(entries.sort((a, b) => a.side - b.side), seedFor(seed, "teams", round));
-        }
+  if (teamSize || scenario === "ffa") {
+    for (let round = 0; round < roundsPerPair; round++) {
+      const random = createSeededRandom(deriveBattleSeed(seed, scenario + ":roster", round));
+      const roster = [...configs];
+      for (let i = roster.length - 1; i > 0; i--) {
+        const index = Math.floor(random() * (i + 1));
+        [roster[i], roster[index]] = [roster[index], roster[i]];
       }
-    } else {
-      for (const [index, left] of configs.entries()) {
-        const opponents = scenario === "mirror" ? [left] : configs.slice(index + 1);
-        for (const right of opponents) {
-          if (options.onlyPairsWith && left.id !== options.onlyPairsWith && right.id !== options.onlyPairsWith) continue;
-          const pair = { left: left.id, right: right.id, leftWins: 0, rightWins: 0, draws: 0 };
-          for (let round = 0; round < roundsPerPair; round++) {
-            const entries = [{ config: left, side: 0 }, { config: right, side: 1 }];
-            if (round % 2 === 1) entries.reverse();
-            const winner = runMatch(entries, seedFor(seed, `${left.id}:${right.id}`, Math.floor(round / 2)));
-            if (winner === 0) pair.leftWins++;
-            else if (winner === 1) pair.rightWins++;
-            else pair.draws++;
-          }
-          pairs.push(pair);
-        }
+      for (let leg = 0; leg < 2; leg++) {
+        const entries = roster.slice(0, battleSize).map((config, i) => ({ config,
+          side: teamSize ? (Number(i >= teamSize) + leg) % 2 : i }));
+        if (teamSize) entries.sort((a, b) => a.side - b.side);
+        else if (leg) entries.reverse();
+        runMatch(entries, deriveBattleSeed(seed, scenario, round));
       }
     }
-  } finally {
-    Math.random = originalRandom;
-    Date.now = originalNow;
-    console.log = originalLog;
+  } else {
+    for (const [index, left] of configs.entries()) {
+      const opponents = scenario === "mirror" ? [left] : configs.slice(index + 1);
+      for (const right of opponents) {
+        if (options.onlyPairsWith && left.id !== options.onlyPairsWith && right.id !== options.onlyPairsWith) continue;
+        const pair = { left: left.id, right: right.id, leftWins: 0, rightWins: 0, draws: 0 };
+        for (let round = 0; round < roundsPerPair; round++) {
+          const entries = [{ config: left, side: 0 }, { config: right, side: 1 }];
+          if (round % 2 === 1) entries.reverse();
+          const winner = runMatch(entries, deriveBattleSeed(seed, `${left.id}:${right.id}`, Math.floor(round / 2)));
+          if (winner === 0) pair.leftWins++;
+          else if (winner === 1) pair.rightWins++;
+          else pair.draws++;
+        }
+        pairs.push(pair);
+      }
+    }
   }
   return {
-    seed, scenario, roundsPerPair, stepHz, startingEquipment, equipmentRule: !startingEquipment ? "none" : options.equipmentAssignments ? "fixed" : equipmentRule, equipmentRulesVersion: legacyEquipment ? 2 : EQUIPMENT_RULES_VERSION, arena: { width: arenaSize.width, height: arenaSize.height },
+    seed, scenario, battleSize, roundsPerPair, stepHz, startingEquipment, equipmentRule: !startingEquipment ? "none" : options.equipmentAssignments ? "fixed" : equipmentRule, equipmentRulesVersion: legacyEquipment ? 2 : EQUIPMENT_RULES_VERSION, arena: { width: arenaSize.width, height: arenaSize.height },
     games, timeouts, pairs,
     equipment: [...equipmentTotals.values()].map(reportEquipment),
     loadouts: [...loadoutTotals.values()].map((loadout) => {

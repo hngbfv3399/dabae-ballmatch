@@ -1,206 +1,129 @@
-import { distanceToSegment, predictBounce } from '../kinetics';
-import type { DamageSource } from '../damageMatchups';
-import type { PlayableCharacterConfig, CharacterState } from '../character.interface';
-import { isEnemy, nearestEnemy } from '../targeting';
+import type { CharacterState, PlayableCharacterConfig } from '../character.interface';
+import { isEnemy } from '../targeting';
+import { predictBounce } from '../kinetics';
 
-// ═══════════════════════════════════════════
+import { clock, findEnemy, insideArena, line, meter, skillHit, type Point } from '../combatActions';
+
 // #region TYPES
-// ═══════════════════════════════════════════
-interface BlockPoint { x: number; y: number; timeLeft: number; damage: number; radius: number; enhanced: boolean; }
-interface JunseokState extends CharacterState {
-  operationData?: number;
-  blockPoints?: BlockPoint[];
-  slowedTargets?: Map<string, number>;
-  blockadeLine?: { start: { x: number; y: number }; end: { x: number; y: number } };
-}
-// #endregion TYPES
-
-// ═══════════════════════════════════════════
-// #region CONSTANTS
-// ═══════════════════════════════════════════
-const DAMAGE_SOURCES = {
-  blockade: { label: '차단·포위 폭발', kind: 'area' },
-} as const satisfies Record<string, DamageSource>;
-
-const SKILL_CONSTANTS = {
-  LINE_WIDTH: 22,
-  LINE_SPEED_MULTIPLIER: 0.84,
-  PHYSICS: { mass: 0.96, rebound: 0.98, recovery: 1.08, maxSpeedRatio: 3.18 },
-  BODY_RADIUS: 33,
-  DAMAGE_TAKEN_PERCENT: { melee: 110, projectile: 95, precision: 100, impact: 110, area: 90, disruption: 90, attrition: 105 },
-  MAX_HP: 131,
-  SPEED: 1.35,
-  ATTACK_POWER: 12,
-  ATTACK_RANGE: 52,
-  COOLDOWN: 7.6,
-  MAX_OPERATION_DATA: 3,
-  BASE_BLOCK_COUNT: 2,
-  ENHANCED_BLOCK_COUNT: 3,
-  BLOCK_DELAY: 0.5,
-  BLOCK_INTERVAL: 0.42,
-  BASE_DAMAGE: 10.5,
-  ENHANCED_DAMAGE: 19,
-  BASE_RADIUS: 60,
-  ENHANCED_RADIUS: 82,
-  SLOW_DURATION: 0.32,
-  SLOW_MULTIPLIER: 0.82,
+type Boundary = { start: Point; end: Point; crossed: Record<string, number> };
+type Junseok = CharacterState & {
+  intel?: number; lines?: Boundary[]; installedAt?: number; now?: number;
+  activations?: number; ready?: Record<string, number>; slow?: Record<string, number>;
 };
-// #endregion CONSTANTS
+// #endregion
 
-// ═══════════════════════════════════════════
+// #region CONSTANTS
+const SKILL_CONSTANTS = {
+  stats: { maxHp: 133, attackPower: 13, defense: 0, criticalChance: 0, baseAttackRange: 50, radius: 33, speed: 1.35 },
+  chargeSeconds: 7.5,
+  physics: { mass: 0.95, rebound: 0.98, recovery: 1.05, maxSpeedRatio: 3.10 },
+  damageTakenPercent: { melee: 100, projectile: 100, precision: 100, impact: 95, area: 100, disruption: 96, attrition: 103 },
+  attackGain: 10, contactGain: 6, cap: 60, extraLine: 40, range: 320, length: 165,
+  predictions: [0.62, 0.94], warning: 0.5, duration: 4, damage: 9, slow: 0.20,
+  slowTime: 0.65, targetInterval: 1.4, lineCap: 2, skillCap: 5,
+} as const;
+const C = SKILL_CONSTANTS;
+// #endregion
 
-// ═══════════════════════════════════════════
-// #region CONFIG
-// ═══════════════════════════════════════════
+// #region HELPERS
+function gain(char: Junseok, amount: number) { char.intel = Math.min(C.cap, (char.intel ?? 0) + amount); }
+function crosses(start: Point, finish: Point, boundary: Boundary) {
+  const side = (p: Point, a: Point, b: Point) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+  const before = side(start, boundary.start, boundary.end);
+  const after = side(finish, boundary.start, boundary.end);
+  return before !== 0 && before * after <= 0 &&
+    side(boundary.start, start, finish) * side(boundary.end, start, finish) <= 0;
+}
+// #endregion
+
 export const junseokConfig: PlayableCharacterConfig = {
+  // #region CONFIG
+  id: 'junseok',
+  name: '준석',
+  color: '#7dd3fc',
+  role: 'Disabler',
+  ...SKILL_CONSTANTS.stats,
+  physics: SKILL_CONSTANTS.physics,
+  skillChargeRate: 100 / SKILL_CONSTANTS.chargeSeconds,
+  damageSources: [{ label: '택티컬 인터셉트', kind: 'disruption' }],
+  damageTakenPercent: SKILL_CONSTANTS.damageTakenPercent,
+  skillName: '택티컬 인터셉트',
+  detailedDescription: '적의 이동 경로를 가로지르는 경계선을 설치한다.',
+  passiveDescription: `평타 HP 적중으로 전술 자료 +${C.attackGain}, 적 몸통 충돌로 +${C.contactGain}. 상한 ${C.cap}.`,
+  skillDescription: `${C.range}px 안 적의 예상 경로에 길이 ${C.length}px 경계선을 ${C.warning}초 예고하고 ${C.duration}초 설치한다. 자료 ${C.extraLine} 이상이면 두 줄. 실제 통과 시 피해 ${C.damage}, ${C.slowTime}초 ${Math.round(C.slow * 100)}% 감속. 대상 간격 ${C.targetInterval}초, 경계선마다 대상당 ${C.lineCap}회, 스킬당 ${C.skillCap}회까지.`,
   profile: {
-    archetype: '영역', secondary: '폭발', trigger: 'gauge',
-    movement: '예상 경로에 차단점을 잇는 경계선',
-    strength: '폭발 전에 경계선을 지나면 속도가 느려짐',
-    weakness: '다른 방향으로 반사하거나 예고 밖에서 공격',
+    archetype: '영역', secondary: '제어', trigger: 'gauge-in-range',
+    movement: '적의 이동 경로를 가로지르는 경계선을 설치한다.', strength: '움직임이 예측되는 돌진형', weakness: '설치 예고를 보고 경로를 바꾸는 상대',
   },
-  physics: SKILL_CONSTANTS.PHYSICS,
-  radius: SKILL_CONSTANTS.BODY_RADIUS,
-  damageSources: Object.values(DAMAGE_SOURCES),
-  damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
-  id: 'junseok', name: '준석', maxHp: SKILL_CONSTANTS.MAX_HP, speed: SKILL_CONSTANTS.SPEED,
-  attackPower: SKILL_CONSTANTS.ATTACK_POWER, baseAttackRange: SKILL_CONSTANTS.ATTACK_RANGE,
-  skillName: '작전명: 이동 차단선',
-  skillDescription: `예상 경로에 지연 폭발을 배치합니다. 폭발이 끝날 때까지 차단선 ${SKILL_CONSTANTS.LINE_WIDTH}px 안의 적은 이동속도가 ${Math.round((1 - SKILL_CONSTANTS.LINE_SPEED_MULTIPLIER) * 100)}% 감소합니다. 폭발은 ${SKILL_CONSTANTS.BASE_DAMAGE} 피해와 ${SKILL_CONSTANTS.SLOW_DURATION}초간 ${Math.round((1 - SKILL_CONSTANTS.SLOW_MULTIPLIER) * 100)}% 감속을 줍니다. 유효 평타로 작전 자료를 모으면 마지막 폭발 피해가 ${SKILL_CONSTANTS.ENHANCED_DAMAGE}로 증가합니다.`,
-  color: '#7dd3fc', skillChargeRate: 100 / SKILL_CONSTANTS.COOLDOWN, tier: 'A', role: 'Disabler',
-  detailedDescription: '준석의 폭발 예고는 이동을 바꾸는 차단선이기도 합니다. 적이 예고 구간을 빠져나가 다른 방향을 택하면 피해를 피할 수 있습니다.',
-// #endregion CONFIG
+  // #endregion
 
-  // ═══════════════════════════════════════════
   // #region SKILL_TRIGGER
-  // ═══════════════════════════════════════════
-  onSkillTrigger(char, ctx) {
-    const state = char as JunseokState;
-    const target = nearestEnemy(char, ctx.characters);
-    state.blockPoints ??= [];
-    if (!target) { char.skillActive = false; return; }
-    const enhanced = (state.operationData ?? 0) >= SKILL_CONSTANTS.MAX_OPERATION_DATA;
-    state.blockPoints = [];
-    const count = enhanced ? SKILL_CONSTANTS.ENHANCED_BLOCK_COUNT : SKILL_CONSTANTS.BASE_BLOCK_COUNT;
-    for (let index = 0; index < count; index += 1) {
-      const futureSeconds = SKILL_CONSTANTS.BLOCK_DELAY + index * SKILL_CONSTANTS.BLOCK_INTERVAL;
-      const finalBlast = enhanced && index === count - 1;
-      state.blockPoints.push({
-        ...predictBounce(target, futureSeconds, ctx),
-        timeLeft: futureSeconds,
-        damage: finalBlast ? SKILL_CONSTANTS.ENHANCED_DAMAGE : SKILL_CONSTANTS.BASE_DAMAGE,
-        radius: finalBlast ? SKILL_CONSTANTS.ENHANCED_RADIUS : SKILL_CONSTANTS.BASE_RADIUS,
-        enhanced: finalBlast,
-      });
-    }
-    state.blockadeLine = { start: state.blockPoints[0], end: state.blockPoints[count - 1] };
-    if (enhanced) state.operationData = 0;
-    char.skillDurationLeft = SKILL_CONSTANTS.BLOCK_DELAY + (count - 1) * SKILL_CONSTANTS.BLOCK_INTERVAL;
-    ctx.addFloatingText(char.x, char.y - 58, enhanced ? '🎯 작전명: 포위!' : '📍 작전명: 차단!', char.color, 1.2);
+  canStartSkill(char: Junseok, ctx) { return !!findEnemy(char, ctx, C.range); },
+  onSkillTrigger(char: Junseok, ctx) {
+    const target = findEnemy(char, ctx, C.range) ?? char;
+    const heading = Math.atan2(target.vy, target.vx) + Math.PI / 2;
+    const dx = Math.cos(heading) * C.length / 2;
+    const dy = Math.sin(heading) * C.length / 2;
+    const times = (char.intel ?? 0) >= C.extraLine ? C.predictions : C.predictions.slice(0, 1);
+    char.lines = times.map((seconds) => {
+      const center = predictBounce(target, seconds, ctx);
+      return { start: insideArena({ x: center.x - dx, y: center.y - dy }, 0, ctx),
+        end: insideArena({ x: center.x + dx, y: center.y + dy }, 0, ctx), crossed: {} };
+    });
+    char.intel = char.activations = 0;
+    char.ready = {};
+    char.slow = {};
+    char.installedAt = clock(ctx) + C.warning;
   },
-  // #endregion SKILL_TRIGGER
+  // #endregion
 
-  // ═══════════════════════════════════════════
   // #region UPDATE
-  // ═══════════════════════════════════════════
-  onUpdate(char, dt, ctx) {
-    const state = char as JunseokState;
-    state.blockPoints ??= [];
-    for (const [targetId, remaining] of state.slowedTargets ?? []) {
-      if (remaining <= dt) state.slowedTargets?.delete(targetId);
-      else state.slowedTargets?.set(targetId, remaining - dt);
-    }
-    state.blockPoints.forEach((point) => {
-      point.timeLeft -= dt;
-      if (point.timeLeft > 0) return;
-      ctx.characters.forEach((target) => {
-        if (!isEnemy(char, target) || target.airborneHeight || Math.hypot(target.x - point.x, target.y - point.y) > point.radius + target.radius) return;
-        if (!ctx.dealDamage(char, target, point.damage, {
-          kind: DAMAGE_SOURCES.blockade.kind,
-          fromSkill: true,
-          knockback: false,
-          text: point.enhanced ? '포위 폭발' : '차단 폭발',
-        })) return;
-        state.slowedTargets ??= new Map();
-        state.slowedTargets.set(target.id, SKILL_CONSTANTS.SLOW_DURATION);
-      });
-      ctx.createExplosion(point.x, point.y, point.enhanced ? '#facc15' : char.color, point.enhanced ? 26 : 14);
-    });
-    state.blockPoints = state.blockPoints.filter((point) => point.timeLeft > 0);
-    if (char.skillActive && state.blockPoints.length === 0) {
+  onUpdate(char: Junseok, _dt, ctx) {
+    char.now = clock(ctx);
+    if (char.installedAt !== undefined && char.now >= char.installedAt + C.duration) {
+      char.lines = undefined;
       char.skillActive = false;
-      state.blockadeLine = undefined;
     }
   },
-  getMovementMultiplier(source: JunseokState, target) {
-    if (source.slowedTargets?.has(target.id)) return SKILL_CONSTANTS.SLOW_MULTIPLIER;
-    const line = source.blockadeLine;
-    return line && isEnemy(source, target) && !target.airborneHeight &&
-      distanceToSegment(target, line.start, line.end) <= SKILL_CONSTANTS.LINE_WIDTH
-      ? SKILL_CONSTANTS.LINE_SPEED_MULTIPLIER : 1;
+  onAfterPhysics(char: Junseok, ctx) {
+    if (!char.lines || clock(ctx) < char.installedAt!) return;
+    for (const boundary of char.lines) {
+      for (const target of ctx.characters) {
+        if ((char.activations ?? 0) >= C.skillCap) return;
+        if (!isEnemy(char, target) || target.airborneHeight || (boundary.crossed[target.id] ?? 0) >= C.lineCap ||
+            clock(ctx) < (char.ready![target.id] ?? 0)) continue;
+        const start = { x: target.previousX ?? target.x, y: target.previousY ?? target.y };
+        if (!crosses(start, target, boundary)) continue;
+        char.activations = (char.activations ?? 0) + 1;
+        boundary.crossed[target.id] = (boundary.crossed[target.id] ?? 0) + 1;
+        char.ready![target.id] = clock(ctx) + C.targetInterval;
+        if (skillHit(ctx, char, target, C.damage, 'disruption') > 0) char.slow![target.id] = clock(ctx) + C.slowTime;
+      }
+    }
   },
-  // #endregion UPDATE
+  getMovementMultiplier(source: Junseok, target) {
+    return (source.slow?.[target.id] ?? 0) > (source.now ?? 0) ? 1 - C.slow : 1;
+  },
+  // #endregion
 
-  // ═══════════════════════════════════════════
   // #region BASIC_ATTACK
-  // ═══════════════════════════════════════════
-  onBasicAttack(char, target, ctx, didDamage) {
-    if (!didDamage) return;
-    const state = char as JunseokState;
-    state.operationData = Math.min(SKILL_CONSTANTS.MAX_OPERATION_DATA, (state.operationData ?? 0) + 1);
-    ctx.addFloatingText(char.x, char.y - 42, `📋 자료 ${state.operationData}/${SKILL_CONSTANTS.MAX_OPERATION_DATA}`, char.color, 0.8);
-    if (state.operationData === SKILL_CONSTANTS.MAX_OPERATION_DATA) ctx.addFloatingText(target.x, target.y - 50, '🎯 포위 준비 완료', '#facc15', 1);
-  },
-  // #endregion BASIC_ATTACK
+  onBasicAttack(char: Junseok, _target, _ctx, hit) { if (hit) gain(char, C.attackGain); },
+  // #endregion
 
-  // ═══════════════════════════════════════════
   // #region COLLISION
-  // ═══════════════════════════════════════════
-  onCollisionWithTarget() {},
-  // #endregion COLLISION
+  onBodyImpact(char: Junseok) { gain(char, C.contactGain); },
+  // #endregion
 
-  // ═══════════════════════════════════════════
-  // #region DAMAGE
-  // ═══════════════════════════════════════════
-  onTakeDamage(_target, _attacker, damage) { return { finalDamage: damage, blocked: false }; },
-  // #endregion DAMAGE
-
-  // ═══════════════════════════════════════════
   // #region DEATH
-  // ═══════════════════════════════════════════
-  onDeath(char: JunseokState) {
-    char.blockPoints = [];
-    char.blockadeLine = undefined;
-    char.slowedTargets?.clear();
-  },
-  // #endregion DEATH
+  onDeath(char: Junseok) { char.lines = char.slow = char.ready = undefined; char.intel = 0; },
+  // #endregion
 
-  // ═══════════════════════════════════════════
   // #region RENDER
-  // ═══════════════════════════════════════════
-  onRenderExtra(char, canvasCtx, currentRadius) {
-    const state = char as JunseokState;
-    canvasCtx.save();
-    canvasCtx.strokeStyle = (state.operationData ?? 0) >= SKILL_CONSTANTS.MAX_OPERATION_DATA ? '#facc15' : char.color;
-    canvasCtx.lineWidth = 3;
-    canvasCtx.beginPath(); canvasCtx.arc(char.x, char.y, currentRadius + 8, 0, Math.PI * 2); canvasCtx.stroke();
-    if (state.blockadeLine) {
-      const { start, end } = state.blockadeLine;
-      canvasCtx.strokeStyle = 'rgba(125, 211, 252, .65)';
-      canvasCtx.lineWidth = 3;
-      canvasCtx.setLineDash([4, 5]);
-      canvasCtx.beginPath();
-      canvasCtx.moveTo(start.x, start.y);
-      canvasCtx.lineTo(end.x, end.y);
-      canvasCtx.stroke();
-      canvasCtx.setLineDash([]);
-    }
-    state.blockPoints?.forEach((point) => {
-      canvasCtx.strokeStyle = point.enhanced ? '#facc15' : '#7dd3fc';
-      canvasCtx.lineWidth = point.enhanced ? 4 : 2;
-      canvasCtx.setLineDash([7, 5]); canvasCtx.beginPath(); canvasCtx.arc(point.x, point.y, point.radius, 0, Math.PI * 2); canvasCtx.stroke(); canvasCtx.setLineDash([]);
-    });
-    canvasCtx.restore();
+
+  onRenderBackground(char: Junseok, canvas) {
+    for (const boundary of char.lines ?? []) line(canvas, boundary.start, boundary.end, char.color, 4,
+      (char.now ?? 0) < (char.installedAt ?? 0));
   },
-  // #endregion RENDER
+  onRenderExtra(char: Junseok, canvas) { meter(canvas, char, char.intel ?? 0, C.cap, '전술 자료'); },
+  // #endregion
 };

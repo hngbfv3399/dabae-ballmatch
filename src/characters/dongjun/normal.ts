@@ -1,188 +1,175 @@
-import { isEnemy } from '../targeting';
-import type { DamageSource } from '../damageMatchups';
-import type { PlayableCharacterConfig, CharacterState } from '../character.interface';
+import type { CharacterBehaviorContext, CharacterState, PlayableCharacterConfig } from '../character.interface';
 
-// ═══════════════════════════════════════════
+import { absorb, aim, clock, CRUISE_SPEED, degrees, direction, findEnemy, isInterrupted, isOrdinary, meter, ring, setHeading, skillHit, status } from '../combatActions';
+
 // #region TYPES
-// ═══════════════════════════════════════════
-interface DongjunState extends CharacterState {
-  currentRank?: number; // 0: Recruit, 1: Private, 2: Private First Class, 3: Corporal, 4: Sergeant, 5: Discharged
-  merit?: number;
-}
-// #endregion TYPES
-
-// ═══════════════════════════════════════════
-// #region CONSTANTS
-// ═══════════════════════════════════════════
-const RANK_NAMES = ['훈련병', '이병', '일병', '상병', '병장', '전역'];
-
-const DAMAGE_SOURCES = {
-  discharge: { label: '전역 축하포', kind: 'area' },
-} as const satisfies Record<string, DamageSource>;
-
-const SKILL_CONSTANTS = {
-  MAX_HP: 165,
-  BASE_ATTACK_RANGE: 50,
-  PHYSICS: { mass: 1.1, rebound: 0.96, recovery: 0.72, maxSpeedRatio: 3.1 },
-  BODY_RADIUS: 36,
-  DAMAGE_TAKEN_PERCENT: { melee: 95, projectile: 100, precision: 105, impact: 105, area: 90, disruption: 95, attrition: 105 },
-  RECRUIT_ATTACK_POWER: 15,
-  RECRUIT_SPEED: 1.34,
-  PROMOTION_COOLDOWN: 4.85,
-  MAX_MERIT: 6,
-  PROMOTION_COST: 1,
-  DISCHARGE_COST: 3,
-  LAST_REGULAR_RANK: 4,
-  DISCHARGE_RANK: 5,
-  RETURN_RANK: 2,
-  HEAVY_IMPULSE: 3.8,
-  DISCHARGE_BUFF_DURATION: 3.4,
-  DISCHARGE_AOE_RADIUS: 167,
-  DISCHARGE_AOE_DMG: 32,
-  ACTIVE_SPEED_DURATION: 1.6,
-  ACTIVE_SPEED_MULTIPLIER: 1.20,
-  RANK_4_HEAL: 12,
-  RANK_ATTACK_GAIN: 1.6,
-  RANK_SPEED_GAIN: 0.045,
+type Dongjun = CharacterState & {
+  merit?: number; grade?: number; wallAt?: number; contactAt?: Record<string, number>;
+  hits?: number; orders?: number; shield?: number; dashAngle?: number; dashTravel?: number; steerAt?: number;
 };
-// #endregion CONSTANTS
+// #endregion
 
-// ═══════════════════════════════════════════
-// #region CONFIG — character stats & metadata
-// ═══════════════════════════════════════════
+// #region CONSTANTS
+const SKILL_CONSTANTS = {
+  stats: { maxHp: 145, attackPower: 12, defense: 0, criticalChance: 0, baseAttackRange: 48, radius: 36, speed: 1.24 },
+  chargeSeconds: 7.0,
+  physics: { mass: 1.15, rebound: 0.95, recovery: 0.85, maxSpeedRatio: 3.00 },
+  damageTakenPercent: { melee: 98, projectile: 100, precision: 100, impact: 98, area: 105, disruption: 100, attrition: 97 },
+  ranks: ['이병', '일병', '상병', '병장', '전역'], thresholds: [0, 30, 65, 110, 160],
+  attackMerit: 6, impactMerit: 5, wallMerit: 2, wallInterval: 1, contactInterval: 0.5,
+  recoveryBonus: 0.15, attackCycle: 3, cycleBonus: 5, promotedHp: 12, promotedHeal: 8,
+  dashRange: 220, dashDamage: 12, dashSpeed: 1.8, promotionTurn: degrees(16), approachRange: 260, approachInterval: 1.5,
+  orderHits: 2, orderDamage: 4, orderWindow: 5, shield: 8, shieldTime: 3, shieldSpeed: 0.10,
+  finalTime: 4, finalAttack: 4, finalBonus: 5,
+} as const;
+const C = SKILL_CONSTANTS;
+// #endregion
+
+// #region HELPERS
+function finish(char: Dongjun) {
+  if (char.dashAngle !== undefined && !char.isDead) setHeading(char, Math.atan2(char.vy, char.vx), CRUISE_SPEED * char.speed);
+  char.dashAngle = undefined;
+  char.orders = char.shield = 0;
+  char.skillActive = false;
+}
+function merit(char: Dongjun, amount: number, ctx: CharacterBehaviorContext) {
+  const grade = char.grade ?? 0;
+  char.merit = Math.min(C.thresholds[C.thresholds.length - 1], (char.merit ?? 0) + amount);
+  const next = grade + 1;
+  if (next >= C.ranks.length || char.merit < C.thresholds[next]) return;
+  finish(char);
+  char.grade = next;
+  char.physics = { ...C.physics, recovery: C.physics.recovery * (next === 1 ? 1 + C.recoveryBonus : 1) };
+  if (next === 3) {
+    char.maxHp += C.promotedHp;
+    char.hp = Math.min(char.maxHp, char.hp + C.promotedHeal);
+  }
+  ctx.addFloatingText(char.x, char.y - char.radius, C.ranks[next] + ' 진급', char.color);
+}
+// #endregion
+
 export const dongjunConfig: PlayableCharacterConfig = {
+  // #region CONFIG
   id: 'dongjun',
-  profile: {
-    archetype: '성장', secondary: '상태 전환', trigger: 'gauge',
-    movement: '벽과 충돌로 공적을 모으며 순차 진급',
-    strength: '공적을 쌓은 뒤 확정 유리한 계급으로 성장',
-    weakness: '공적이 없는 초반과 전역 직후',
-  },
-  physics: SKILL_CONSTANTS.PHYSICS,
-  radius: SKILL_CONSTANTS.BODY_RADIUS,
-  damageSources: Object.values(DAMAGE_SOURCES),
-  damageTakenPercent: SKILL_CONSTANTS.DAMAGE_TAKEN_PERCENT,
   name: '동준',
-  maxHp: SKILL_CONSTANTS.MAX_HP,
-  speed: SKILL_CONSTANTS.RECRUIT_SPEED,
-  attackPower: SKILL_CONSTANTS.RECRUIT_ATTACK_POWER,
-  baseAttackRange: SKILL_CONSTANTS.BASE_ATTACK_RANGE,
-  skillName: '복무 기록 · 진급',
-  skillDescription: `벽 반사, 강한 몸통 충돌 또는 유효 평타로 공적을 최대 ${SKILL_CONSTANTS.MAX_MERIT} 모읍니다. 충전 후 공적 ${SKILL_CONSTANTS.PROMOTION_COST}로 한 단계 진급합니다. 병장일 때 공적 ${SKILL_CONSTANTS.DISCHARGE_COST}로 전역해 주변 ${SKILL_CONSTANTS.DISCHARGE_AOE_RADIUS}px에 ${SKILL_CONSTANTS.DISCHARGE_AOE_DMG} 피해를 주고, ${SKILL_CONSTANTS.DISCHARGE_BUFF_DURATION}초 뒤 일병으로 돌아옵니다.`,
-  color: '#4d5d3b', // Military Khaki Green
-  skillChargeRate: 100 / SKILL_CONSTANTS.PROMOTION_COOLDOWN, // 5s cooldown
-  tier: 'B',
+  color: '#4d5d3b',
   role: 'Juggernaut',
-  detailedDescription: '동준은 충돌과 평타를 통해 진급을 앞당깁니다. 성장한 계급은 잠시 유지되며, 전역하면 한 차례 전투가 폭발적으로 바뀌고 다시 일병에서 시작합니다.',
-// #endregion CONFIG
-
-  // ═══════════════════════════════════════════
-  // #region SKILL_TRIGGER — active speed buff & roll promotion
-  // ═══════════════════════════════════════════
-  onSkillTrigger(char: DongjunState, ctx) {
-    const rank = char.currentRank ?? 0;
-    const merit = char.merit ?? 0;
-    char.skillDurationLeft = SKILL_CONSTANTS.ACTIVE_SPEED_DURATION;
-    if (rank < SKILL_CONSTANTS.LAST_REGULAR_RANK && merit >= SKILL_CONSTANTS.PROMOTION_COST) {
-      char.currentRank = rank + 1;
-      char.merit = merit - SKILL_CONSTANTS.PROMOTION_COST;
-      if (char.currentRank === SKILL_CONSTANTS.LAST_REGULAR_RANK) {
-        char.hp = Math.min(char.maxHp, char.hp + SKILL_CONSTANTS.RANK_4_HEAL);
-      }
-      ctx.addFloatingText(char.x, char.y - char.radius, RANK_NAMES[char.currentRank] + ' 진급', '#ffea00');
-    } else if (rank === SKILL_CONSTANTS.LAST_REGULAR_RANK && merit >= SKILL_CONSTANTS.DISCHARGE_COST) {
-      char.currentRank = SKILL_CONSTANTS.DISCHARGE_RANK;
-      char.merit = merit - SKILL_CONSTANTS.DISCHARGE_COST;
-      char.skillDurationLeft = SKILL_CONSTANTS.DISCHARGE_BUFF_DURATION;
-      for (const enemy of ctx.characters) {
-        if (!isEnemy(char, enemy) || enemy.airborneHeight) continue;
-        if (Math.hypot(enemy.x - char.x, enemy.y - char.y) <= SKILL_CONSTANTS.DISCHARGE_AOE_RADIUS) {
-          ctx.dealDamage(char, enemy, SKILL_CONSTANTS.DISCHARGE_AOE_DMG, { kind: DAMAGE_SOURCES.discharge.kind, fromSkill: true, text: '전역 축하포' });
-        }
-      }
-      ctx.createExplosion(char.x, char.y, '#ffea00', 25);
-      ctx.addFloatingText(char.x, char.y - char.radius, '만기 전역', '#ffea00');
-    }
-    applyRankStats(char);
+  ...SKILL_CONSTANTS.stats,
+  physics: SKILL_CONSTANTS.physics,
+  skillChargeRate: 100 / SKILL_CONSTANTS.chargeSeconds,
+  damageSources: [{ label: '작전 개시', kind: 'impact' }, { label: '작전 개시', kind: 'melee' }],
+  damageTakenPercent: SKILL_CONSTANTS.damageTakenPercent,
+  skillName: '작전 개시',
+  detailedDescription: '유효한 교전 행동을 누적해 다음 계급과 작전을 얻는다.',
+  passiveDescription: `평타 +${C.attackMerit}, 적 충돌 +${C.impactMerit}, 벽 반사 +${C.wallMerit}. 공적 ${C.thresholds.join(" / ")}에서 다섯 단계 계급에 차례로 진급한다.`,
+  skillDescription: `계급별 작전은 ${C.dashRange}px 돌격 피해 ${C.dashDamage}, 다음 평타 ${C.orderHits}회에 추가 피해 ${C.orderDamage}, ${C.shieldTime}초 보호막 ${C.shield}HP와 이동 +${Math.round(C.shieldSpeed * 100)}%, ${C.finalTime}초 공격력 +${C.finalAttack}과 두 번의 추가 피해 ${C.finalBonus} 순으로 바뀐다. 상병은 유효 평타 ${C.attackCycle}회마다 추가 피해 ${C.cycleBonus}, 병장은 최대 HP +${C.promotedHp}와 회복 ${C.promotedHeal}을 얻는다.`,
+  profile: {
+    archetype: '성장', secondary: '상태 전환', trigger: 'gauge-in-range',
+    movement: '유효한 교전 행동을 누적해 다음 계급과 작전을 얻는다.', strength: '전투가 길어지는 근거리 교전', weakness: '초반에 큰 피해를 주는 폭발형',
   },
-  // #endregion SKILL_TRIGGER
+  // #endregion
+
+  // #region SKILL_TRIGGER
+  canStartSkill(char: Dongjun, ctx) {
+    return (char.grade ?? 0) >= 2 || !!findEnemy(char, ctx, C.dashRange);
+  },
+  onSkillTrigger(char: Dongjun, ctx) {
+    const rank = char.grade ?? 0;
+    if (rank < 2) {
+      char.dashAngle = direction(char, findEnemy(char, ctx, C.dashRange) ?? char);
+      char.dashTravel = 0;
+      char.skillDurationLeft = C.dashRange / (CRUISE_SPEED * char.speed * C.dashSpeed * 60);
+    } else if (rank === 2) {
+      char.orders = C.orderHits;
+      char.skillDurationLeft = C.orderWindow;
+    } else if (rank === 3) {
+      char.shield = C.shield;
+      char.skillDurationLeft = C.shieldTime;
+    } else {
+      char.orders = C.orderHits;
+      char.skillDurationLeft = C.finalTime;
+    }
+  },
+  // #endregion
 
   // #region UPDATE
-  onUpdate(char: DongjunState, dt) {
+  onUpdate(char: Dongjun, dt, ctx) {
+    const rank = char.grade ?? 0;
+    if ((rank === 1 || rank === 3) && !char.skillActive && !isInterrupted(char) && clock(ctx) >= (char.steerAt ?? 0)) {
+      const target = findEnemy(char, ctx, C.approachRange);
+      if (target) { aim(char, target, C.promotionTurn); char.steerAt = clock(ctx) + C.approachInterval; }
+    }
     if (!char.skillActive) return;
     char.skillDurationLeft -= dt;
-    if (char.skillDurationLeft > 0) return;
-    char.skillActive = false;
-    if (char.currentRank === SKILL_CONSTANTS.DISCHARGE_RANK) char.currentRank = SKILL_CONSTANTS.RETURN_RANK;
-    applyRankStats(char);
+    if (char.skillDurationLeft <= 0 || (char.dashTravel ?? 0) >= C.dashRange || char.dashAngle !== undefined && isInterrupted(char)) {
+      finish(char);
+      return;
+    }
+    if (char.dashAngle !== undefined) setHeading(char, char.dashAngle, CRUISE_SPEED * char.speed * C.dashSpeed);
   },
-  // #endregion UPDATE
+  onAfterPhysics(char: Dongjun) {
+    if (char.dashAngle !== undefined) char.dashTravel = (char.dashTravel ?? 0) +
+      (char.stepTravel ?? 0);
+  },
+  getMovementMultiplier(char: Dongjun, target) {
+    return char === target && char.skillActive && char.grade === 3 ? 1 + C.shieldSpeed : 1;
+  },
+  // #endregion
 
   // #region BASIC_ATTACK
-  onBasicAttack(char: DongjunState, _opponent, _ctx, didDamage) {
-    if (didDamage) earnMerit(char);
+  onBasicAttack(char: Dongjun, target, ctx, hit) {
+    if (!hit) return;
+    const rank = char.grade ?? 0;
+    if (rank >= 2) {
+      char.hits = (char.hits ?? 0) + 1;
+      if (char.hits % C.attackCycle === 0) skillHit(ctx, char, target, C.cycleBonus, 'melee');
+    }
+    if ((char.orders ?? 0) > 0 && char.skillActive) {
+      char.orders!--;
+      skillHit(ctx, char, target, rank === 4 ? C.finalBonus : C.orderDamage, 'melee');
+    }
+    merit(char, C.attackMerit, ctx);
   },
-  // #endregion BASIC_ATTACK
+  // #endregion
 
   // #region COLLISION
-  onWallCollision: earnMerit,
-  onBodyImpact(char: DongjunState, _opponent, impact) {
-    if (impact.impulse >= SKILL_CONSTANTS.HEAVY_IMPULSE) earnMerit(char);
+  onBodyImpact(char: Dongjun, target, _impact, ctx) {
+    if (char.dashAngle !== undefined) { skillHit(ctx, char, target, C.dashDamage, 'impact'); finish(char); }
+    char.contactAt ??= {};
+    if (clock(ctx) < (char.contactAt[target.id] ?? 0)) return;
+    char.contactAt[target.id] = clock(ctx) + C.contactInterval;
+    merit(char, C.impactMerit, ctx);
   },
-  // #endregion COLLISION
+  onWallCollision(char: Dongjun, ctx) {
+    if (char.dashAngle !== undefined) finish(char);
+    if (clock(ctx) < (char.wallAt ?? 0)) return;
+    char.wallAt = clock(ctx) + C.wallInterval;
+    merit(char, C.wallMerit, ctx);
+  },
+  // #endregion
+
+  // #region DAMAGE
+  onDealDamage(char: Dongjun, _target, damage, _ctx, event) {
+    return char.grade === 4 && char.skillActive && !event.fromSkill ? damage + C.finalAttack : damage;
+  },
+  onTakeDamage(char: Dongjun, attacker, damage, _ctx, event) {
+    if (attacker === char || !isOrdinary(event.kind)) return { finalDamage: damage, blocked: false };
+    const result = absorb(damage, char.shield ?? 0);
+    char.shield = (char.shield ?? 0) - result.absorbed;
+    return result;
+  },
+  // #endregion
 
   // #region DEATH
-  onDeath(char: DongjunState) {
-    char.skillActive = false;
-    char.merit = 0;
-    if (char.currentRank === SKILL_CONSTANTS.DISCHARGE_RANK) char.currentRank = SKILL_CONSTANTS.RETURN_RANK;
-    applyRankStats(char);
+  onDeath: finish,
+  // #endregion
+
+  // #region RENDER
+
+  onRenderExtra(char: Dongjun, canvas) {
+    meter(canvas, char, char.merit ?? 0, C.thresholds[C.thresholds.length - 1], C.ranks[char.grade ?? 0]);
+    if ((char.shield ?? 0) > 0) ring(canvas, char, char.radius + 5, char.color, true);
   },
-  // #endregion DEATH
-
-  // ═══════════════════════════════════════════
-  // #region RENDER — draw rank badge name, golden aura on sergeant/discharge
-  // ═══════════════════════════════════════════
-  onRenderExtra(char: CharacterState, canvasCtx: CanvasRenderingContext2D, currentRadius: number) {
-    const dj = char as DongjunState;
-    const rank = dj.currentRank || 0;
-    const rankName = RANK_NAMES[rank];
-
-    // Draw rank badge name above head
-    canvasCtx.save();
-    canvasCtx.fillStyle = '#ffffff';
-    canvasCtx.font = 'bold 10px Outfit, sans-serif';
-    canvasCtx.textAlign = 'center';
-    canvasCtx.fillText(`${rankName} · 공적 ${dj.merit ?? 0}/${SKILL_CONSTANTS.MAX_MERIT}`, dj.x, dj.y - currentRadius - 6);
-    canvasCtx.restore();
-
-    // Golden aura on Sergeant (4) or Cyan on Discharged (5)
-    if (rank >= 4) {
-      canvasCtx.save();
-      canvasCtx.strokeStyle = rank === 5 ? '#00ffcc' : '#ffea00';
-      canvasCtx.lineWidth = rank === 5 ? 4 : 3;
-      canvasCtx.shadowBlur = 10;
-      canvasCtx.shadowColor = rank === 5 ? '#00ffcc' : '#ffea00';
-      canvasCtx.beginPath();
-      canvasCtx.arc(dj.x, dj.y, currentRadius + 3, 0, Math.PI * 2);
-      canvasCtx.stroke();
-      canvasCtx.restore();
-    }
-  }
-  // #endregion RENDER
+  getStatusEffects(char: Dongjun) { return [status(char, C.ranks[char.grade ?? 0], C.shieldTime)]; },
+  // #endregion
 };
-
-// ═══════════════════════════════════════════
-// #region HELPERS
-function applyRankStats(char: DongjunState) {
-  const rank = char.currentRank ?? 0;
-  char.attackPower = SKILL_CONSTANTS.RECRUIT_ATTACK_POWER + rank * SKILL_CONSTANTS.RANK_ATTACK_GAIN;
-  char.speed = (SKILL_CONSTANTS.RECRUIT_SPEED + rank * SKILL_CONSTANTS.RANK_SPEED_GAIN) *
-    (char.skillActive ? SKILL_CONSTANTS.ACTIVE_SPEED_MULTIPLIER : 1);
-}
-
-function earnMerit(char: DongjunState) {
-  if (char.isDead || char.currentRank === SKILL_CONSTANTS.DISCHARGE_RANK) return;
-  char.merit = Math.min(SKILL_CONSTANTS.MAX_MERIT, (char.merit ?? 0) + 1);
-}
-// #endregion HELPERS

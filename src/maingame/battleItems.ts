@@ -7,7 +7,7 @@ export const EQUIPMENT_SLOT_COUNT = 6;
 export const HEROIC_SLOT_COUNT = 2;
 export const LOADOUT_MIN_BUDGET = 18;
 export const LOADOUT_MAX_BUDGET = 22;
-export const EQUIPMENT_RULES_VERSION = 3;
+export const EQUIPMENT_RULES_VERSION = 4;
 
 const STARTING_EQUIPMENT_RULES = {
   slots: EQUIPMENT_SLOT_COUNT, heroes: HEROIC_SLOT_COUNT,
@@ -240,8 +240,8 @@ export function getBasicAttackStats(fighter: CharacterState): BasicAttackStats {
   };
 }
 
-export function rollBasicAttack({ attackPower, criticalChance, criticalMultiplier }: BasicAttackStats) {
-  const critical = attackPower > 0 && criticalChance > 0 && Math.random() < criticalChance;
+export function rollBasicAttack({ attackPower, criticalChance, criticalMultiplier }: BasicAttackStats, random = Math.random) {
+  const critical = attackPower > 0 && criticalChance > 0 && random() < criticalChance;
   return { critical, damage: critical ? Math.round(attackPower * criticalMultiplier) : attackPower };
 }
 
@@ -328,12 +328,17 @@ export function onEquipmentContact(fighter: CharacterState, feedback: EquipmentF
   });
 }
 
-export function onEquipmentHurt(fighter: CharacterState, damage: number, ordinaryEnemyHit: boolean, feedback: EquipmentFeedback) {
+export function onEquipmentHurt(fighter: CharacterState, damage: number, ordinaryEnemyHit: boolean, feedback: EquipmentFeedback, previousHp = fighter.hp + damage) {
   if (!fighter.battleItems || damage <= 0 || fighter.hp <= 0) return;
   fighter.battleItems.quietSeconds = 0;
   if (!ordinaryEnemyHit) return;
   forEachEffect(fighter, (item, state) => {
     const effect = item.effect;
+    if (effect.type === 'thresholdGuard' && ready(state, effect) &&
+        previousHp > fighter.maxHp * effect.atHpRatio && fighter.hp <= fighter.maxHp * effect.atHpRatio) {
+      state.remaining = effect.duration;
+      activate(fighter, item, state, feedback);
+    }
     if (effect.type === 'hurtCharge' && damage >= effect.minDamage && ready(state, effect)) {
       chargeGauge(fighter, item, state, effect, feedback);
     }
@@ -377,6 +382,9 @@ export function prepareItemDamage(attacker: CharacterState, target: CharacterSta
     if (!inventory || fighter.isDead) continue;
     for (const item of inventory.equipment) {
       const state = inventory.effects[item.id];
+      if (stat === 'incoming' && state.remaining > 0 && item.effect?.type === 'thresholdGuard') {
+        contributions.push({ state, amount: item.effect.amount });
+      }
       if (stat === 'outgoing' && state.remaining > 0 && item.effect?.type === 'contactCharge') {
         primed = { state, amount: item.effect.amount };
       }
