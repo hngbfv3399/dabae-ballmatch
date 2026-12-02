@@ -342,7 +342,7 @@ blockade.attacker.onUpdate?.(blockade.attacker, 0.5, blockade.dispatch);
 assert.ok(blockade.target.hp < blockade.target.maxHp, 'Blockade follows a target that reflects off the wall');
 assert.equal(blockade.target.speed, originalSpeed);
 assert.deepEqual([blockade.target.vx, blockade.target.vy], [10, 0], 'The blockade hit adds no impulse');
-assert.equal(blockade.attacker.getMovementMultiplier?.(blockade.attacker, blockade.target), 0.65);
+assert.equal(blockade.attacker.getMovementMultiplier?.(blockade.attacker, blockade.target), 0.82);
 blockade.dispatch.dealDamage(blockade.target, blockade.attacker, 1000, { kind: 'melee' });
 assert.equal(blockade.attacker.getMovementMultiplier?.(blockade.attacker, blockade.target), 1);
 
@@ -432,7 +432,7 @@ assert.ok(points.every(({ x, y }) => x >= 0 && x <= arenaSize.width && y >= 0 &&
 Object.assign(artillery.target, { x: points[0].x, y: points[0].y, vx: 4, vy: -2 });
 artillery.attacker.onUpdate?.(artillery.attacker, 0.75, artillery.dispatch);
 artillery.attacker.onUpdate?.(artillery.attacker, 0.25, artillery.dispatch);
-assert.equal(artillery.target.maxHp - artillery.target.hp, 12);
+assert.ok(Math.abs(artillery.target.maxHp - artillery.target.hp - 7.8) < 1e-8);
 assert.deepEqual([artillery.target.vx, artillery.target.vy], [4, -2], 'A shell adds no impulse');
 
 const encirclement = makeDuel(config('junseok'), config('jiho'));
@@ -443,7 +443,7 @@ for (let i = 0; i < 3; i++) {
 encirclement.arena['triggerSkill'](encirclement.attacker);
 Object.assign(encirclement.target, { x: 722, y: 300, vx: -4, vy: 2 });
 encirclement.attacker.onUpdate?.(encirclement.attacker, 1.35, encirclement.dispatch);
-assert.equal(encirclement.target.maxHp - encirclement.target.hp, 24);
+assert.equal(encirclement.target.maxHp - encirclement.target.hp, 19);
 assert.deepEqual([encirclement.target.vx, encirclement.target.vy], [-4, 2], 'The reinforced blast adds no impulse');
 
 const blast = makeDuel(config('chanhwi'), config('jiho'));
@@ -619,9 +619,9 @@ function youngchanDuel(opponent = config('su')) {
 
 {
   const { arena, attacker, target, dispatch } = youngchanDuel();
-  target.x = 430.01;
+  Object.assign(target, { x: 458.01, vx: -4, vy: 1 });
   assert.equal(attacker.canStartSkill?.(attacker, dispatch), false);
-  target.x = 430;
+  target.x = 458;
   assert.equal(attacker.canStartSkill?.(attacker, dispatch), true);
   arena['triggerSkill'](attacker);
   const snapshot = restoreDuelReferences(JSON.parse(encodeDuelFrame({
@@ -630,21 +630,23 @@ function youngchanDuel(opponent = config('su')) {
   })) as DuelFrame);
   const recordedAttacker = snapshot.characters[0] as CharacterState & { bloodDrain?: { target: CharacterState } };
   assert.equal(recordedAttacker.bloodDrain?.target, snapshot.characters[1], 'The replay tether follows the recorded target');
-  attacker.onUpdate?.(attacker, 0.89, dispatch);
+  attacker.onUpdate?.(attacker, 0.27, dispatch);
   assert.equal(attacker.hp, 100);
   attacker.onUpdate?.(attacker, 0.01, dispatch);
-  assert.equal(attacker.hp, 104);
+  assert.ok(Math.abs(attacker.hp - 106.7) < 1e-8);
+  assert.deepEqual([target.vx, target.vy], [-4, 1], 'Drain adds no impulse to the tethered fighter');
   attacker.onUpdate?.(attacker, 2, dispatch);
-  assert.equal(attacker.hp, 112);
-  assert.equal(target.hp, target.maxHp - 12);
+  assert.ok(Math.abs(attacker.hp - 120.1) < 1e-8);
+  assert.ok(Math.abs(target.hp - (target.maxHp - 20.1)) < 1e-8);
   assert.equal(attacker.skillActive, false);
 }
 
-for (const interruption of ['distance', 'stun', 'hidden target', 'round over'] as const) {
+for (const interruption of ['distance', 'stun', 'restraint', 'hidden target', 'round over'] as const) {
   const { arena, attacker, target, dispatch } = youngchanDuel();
   arena['triggerSkill'](attacker);
-  if (interruption === 'distance') target.x = 431;
+  if (interruption === 'distance') target.x = 459;
   if (interruption === 'stun') dispatch.applyStun(target, attacker, 0.05);
+  if (interruption === 'restraint') dispatch.applyRestraint(target, attacker);
   if (interruption === 'hidden target') target.isSuInvisible = true;
   if (interruption === 'round over') arena['isGameOver'] = true;
   attacker.onUpdate?.(attacker, 1, arena['getBehaviorContext']());
@@ -657,12 +659,12 @@ for (const interruption of ['distance', 'stun', 'hidden target', 'round over'] a
   const { arena, attacker, target, dispatch } = youngchanDuel(config('doyun'));
   Object.assign(target, { doyunShield: 3, doyunShieldTimeLeft: 1 });
   arena['triggerSkill'](attacker);
-  attacker.onUpdate?.(attacker, 0.9, dispatch);
-  assert.ok(Math.abs(attacker.hp - 101.4) < 1e-8);
-  assert.ok(Math.abs(target.hp - (target.maxHp - 1.4)) < 1e-8);
+  attacker.onUpdate?.(attacker, 0.28, dispatch);
+  assert.ok(Math.abs(attacker.hp - 104.37) < 1e-8);
+  assert.ok(Math.abs(target.hp - (target.maxHp - 4.37)) < 1e-8);
   attacker.hp = attacker.maxHp - 1;
   target.hp = 0.5;
-  attacker.onUpdate?.(attacker, 0.5, dispatch);
+  attacker.onUpdate?.(attacker, 0.27, dispatch);
   assert.equal(attacker.hp, attacker.maxHp - 0.5, 'Overkill cannot heal more than the target had');
   assert.equal(attacker.skillActive, false);
 }
@@ -672,8 +674,8 @@ for (const interruption of ['distance', 'stun', 'hidden target', 'round over'] a
   attacker.hp = 12;
   arena['triggerSkill'](target);
   arena['triggerSkill'](attacker);
-  attacker.onUpdate?.(attacker, 0.9, dispatch);
-  assert.ok(Math.abs(attacker.hp - 8.92) < 1e-8);
+  attacker.onUpdate?.(attacker, 0.28, dispatch);
+  assert.ok(Math.abs(attacker.hp - 6.841) < 1e-8);
   assert.equal(attacker.skillActive, false);
   assert.equal(target.hp, target.maxHp);
   Object.assign(target, { guardBudget: 13 });
@@ -741,7 +743,7 @@ for (const fatalHit of [100, 95]) {
   assert.equal(attacker.isDead, true);
   arena['respawnObjectivePlayers'](4);
   assert.equal(attacker.hp, attacker.maxHp);
-  dispatch.dealDamage(target, attacker, 133, { kind: 'attrition' });
+  dispatch.dealDamage(target, attacker, attacker.maxHp - 7, { kind: 'attrition' });
   attacker.onUpdate?.(attacker, 0.7, dispatch);
   assert.equal(attacker.hp, 7, 'The once-per-match flag persists after respawn');
 }

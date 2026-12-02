@@ -24,19 +24,19 @@ const DAMAGE_SOURCES = {
 } as const satisfies Record<string, DamageSource>;
 
 const SKILL_CONSTANTS = {
-  MAX_HP: 140,
-  ATTACK_POWER: 12,
-  ATTACK_RANGE: 42,
-  SPEED: 1.32,
+  MAX_HP: 153,
+  ATTACK_POWER: 15,
+  ATTACK_RANGE: 54,
+  SPEED: 1.44,
   BODY_RADIUS: 36,
   PHYSICS: { mass: 1.08, rebound: 1, recovery: 0.95, maxSpeedRatio: 3.25 },
   DAMAGE_TAKEN_PERCENT: { melee: 95, projectile: 105, precision: 110, impact: 95, area: 100, disruption: 100, attrition: 100 },
-  CHARGE_SECONDS: 8,
-  DRAIN_RANGE: 130,
-  DRAIN_WINDUP: 0.4,
-  DRAIN_INTERVAL: 0.5,
+  CHARGE_SECONDS: 5.1,
+  DRAIN_RANGE: 158,
+  DRAIN_WINDUP: 0.28,
+  DRAIN_INTERVAL: 0.27,
   DRAIN_TICKS: 3,
-  DRAIN_DAMAGE: 4,
+  DRAIN_DAMAGE: 6.7,
   DETONATION_HP: 10,
   DETONATION_WINDUP: 0.7,
   DETONATION_RADIUS: 110,
@@ -75,6 +75,10 @@ function endDrain(char: YoungchanState) {
   char.bloodDrain = undefined;
   char.skillActive = false;
 }
+
+function isDrainInterrupted(char: CharacterState) {
+  return char.isStunned || (char.restrainedBy !== undefined && !char.restrainedBy.isDead);
+}
 // #endregion HELPERS
 
 // #region CONFIG
@@ -99,10 +103,10 @@ export const youngchanConfig: PlayableCharacterConfig = {
     movement: '벽 반사 · 흡혈과 자폭 예고 중에도 이동',
     trigger: 'gauge-in-range',
     strength: '가까이 머무는 적의 체력을 빼앗고, 빈사 상태에서 주변 적을 폭발에 휘말리게 합니다.',
-    weakness: '거리 이탈이나 기절로 흡혈이 끊깁니다. 자폭 예고 중 마무리되거나 적이 범위를 벗어나면 피해를 주기 어렵습니다.',
+    weakness: '거리 이탈, 기절, 구속으로 흡혈이 끊깁니다. 자폭 예고 중 마무리되거나 적이 범위를 벗어나면 피해를 주기 어렵습니다.',
   },
   skillName: DAMAGE_SOURCES.drain.label,
-  skillDescription: `기본 ${SKILL_CONSTANTS.CHARGE_SECONDS}초 충전 후 중심 거리 ${SKILL_CONSTANTS.DRAIN_RANGE}px 이내의 가장 가까운 적을 고릅니다. ${SKILL_CONSTANTS.DRAIN_WINDUP}초 예고 뒤 ${SKILL_CONSTANTS.DRAIN_INTERVAL}초마다 지속 피해 ${SKILL_CONSTANTS.DRAIN_DAMAGE}를 최대 ${SKILL_CONSTANTS.DRAIN_TICKS}번 주고 실제 체력 피해만큼 회복합니다. 거리가 벌어지거나 기절하면 끊깁니다.`,
+  skillDescription: `기본 ${SKILL_CONSTANTS.CHARGE_SECONDS}초 충전 후 중심 거리 ${SKILL_CONSTANTS.DRAIN_RANGE}px 이내의 가장 가까운 적을 고릅니다. ${SKILL_CONSTANTS.DRAIN_WINDUP}초 예고가 끝날 때부터 ${SKILL_CONSTANTS.DRAIN_INTERVAL}초 간격으로 지속 피해 ${SKILL_CONSTANTS.DRAIN_DAMAGE}를 최대 ${SKILL_CONSTANTS.DRAIN_TICKS}번 주고 실제 체력 피해만큼 회복합니다. 거리가 벌어지거나 기절·구속에 걸리면 끊깁니다.`,
   detailedDescription: `종이컵을 내밀어 적의 체력을 받아내는 근접 지속전 캐릭터입니다. [${DAMAGE_SOURCES.detonation.label}] 피격 후 체력 ${SKILL_CONSTANTS.DETONATION_HP} 이하로 살아남으면 경기당 한 번 흡혈을 끊고 자폭을 예고합니다. ${SKILL_CONSTANTS.DETONATION_WINDUP}초 뒤 반경 ${SKILL_CONSTANTS.DETONATION_RADIUS}px 안의 적에게 광역 피해 ${SKILL_CONSTANTS.DETONATION_DAMAGE}를 주고 쓰러집니다. 예고 중 먼저 쓰러지면 폭발이 취소됩니다.`,
   // #endregion CONFIG
 
@@ -119,7 +123,7 @@ export const youngchanConfig: PlayableCharacterConfig = {
     }
     char.bloodDrain = {
       target,
-      timeUntilTick: SKILL_CONSTANTS.DRAIN_WINDUP + SKILL_CONSTANTS.DRAIN_INTERVAL,
+      timeUntilTick: SKILL_CONSTANTS.DRAIN_WINDUP,
       ticksLeft: SKILL_CONSTANTS.DRAIN_TICKS,
     };
   },
@@ -151,7 +155,7 @@ export const youngchanConfig: PlayableCharacterConfig = {
 
     const drain = char.bloodDrain;
     if (!drain) return;
-    if (char.isStunned || !canDrain(char, drain.target)) {
+    if (isDrainInterrupted(char) || !canDrain(char, drain.target)) {
       endDrain(char);
       return;
     }
@@ -161,7 +165,7 @@ export const youngchanConfig: PlayableCharacterConfig = {
       drain.timeUntilTick += SKILL_CONSTANTS.DRAIN_INTERVAL;
       drain.ticksLeft--;
       const amount = ctx.dealHpDamage(char, drain.target, SKILL_CONSTANTS.DRAIN_DAMAGE, {
-        kind: DAMAGE_SOURCES.drain.kind, fromSkill: true, text: DAMAGE_SOURCES.drain.label,
+        kind: DAMAGE_SOURCES.drain.kind, fromSkill: true, knockback: false, text: DAMAGE_SOURCES.drain.label,
       });
       // A reflected hit can kill Youngchan or start the detonation during this tick.
       if (char.bloodDrain !== drain) return;
@@ -185,7 +189,7 @@ export const youngchanConfig: PlayableCharacterConfig = {
   },
 
   onCrowdControlApplied(char: YoungchanState) {
-    if (char.isStunned && char.bloodDrain) endDrain(char);
+    if (char.bloodDrain && isDrainInterrupted(char)) endDrain(char);
   },
   // #endregion DAMAGE
 
@@ -212,7 +216,7 @@ export const youngchanConfig: PlayableCharacterConfig = {
       canvas.lineWidth = 3;
       canvas.stroke();
     } else if (drain && canDrain(char, drain.target)) {
-      const windingUp = drain.timeUntilTick > SKILL_CONSTANTS.DRAIN_INTERVAL;
+      const windingUp = drain.ticksLeft === SKILL_CONSTANTS.DRAIN_TICKS;
       canvas.beginPath();
       canvas.moveTo(char.x, char.y);
       canvas.lineTo(drain.target.x, drain.target.y);

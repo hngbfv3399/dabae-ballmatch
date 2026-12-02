@@ -35,11 +35,11 @@ const DAMAGE_SOURCES = {
 } as const satisfies Record<string, DamageSource>;
 
 const SKILL_CONSTANTS = {
-  MAX_HP: 160,
+  MAX_HP: 154,
   BASE_SPEED: 1.36,
   BASE_ATTACK_POWER: 15,
   BASE_ATTACK_RANGE: 45,
-  CHARGE_PER_SECOND: 12.5,
+  CHARGE_PER_SECOND: 9,
   PHYSICS: { mass: 1.11, rebound: 0.92, recovery: 0.91, maxSpeedRatio: 3 },
   BODY_RADIUS: 37,
   DAMAGE_TAKEN_PERCENT: { melee: 110, projectile: 100, precision: 110, impact: 105, area: 90, disruption: 110, attrition: 95 },
@@ -48,8 +48,8 @@ const SKILL_CONSTANTS = {
   SHELL_COUNT: 5,
   SHELL_SPACING: 0.32,
   FLIGHT_SECONDS: 0.25,
-  EXPLOSION_RADIUS: 110,
-  SHELL_DAMAGE: 12,
+  EXPLOSION_RADIUS: 95,
+  SHELL_DAMAGE: 7.8,
   ALERT_SPEED_MULTIPLIER: 0.8,
 };
 // #endregion CONSTANTS

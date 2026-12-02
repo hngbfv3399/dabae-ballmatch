@@ -32,18 +32,18 @@ const SKILL_CONSTANTS = {
   SPEED: 1.35,
   ATTACK_POWER: 12,
   ATTACK_RANGE: 52,
-  COOLDOWN: 6.4,
+  COOLDOWN: 7.6,
   MAX_OPERATION_DATA: 3,
   BASE_BLOCK_COUNT: 2,
   ENHANCED_BLOCK_COUNT: 3,
   BLOCK_DELAY: 0.5,
   BLOCK_INTERVAL: 0.42,
-  BASE_DAMAGE: 14,
-  ENHANCED_DAMAGE: 24,
+  BASE_DAMAGE: 10.5,
+  ENHANCED_DAMAGE: 19,
   BASE_RADIUS: 60,
-  ENHANCED_RADIUS: 86,
-  SLOW_DURATION: 0.5,
-  SLOW_MULTIPLIER: 0.65,
+  ENHANCED_RADIUS: 82,
+  SLOW_DURATION: 0.32,
+  SLOW_MULTIPLIER: 0.82,
 };
 // #endregion CONSTANTS
 
@@ -66,7 +66,7 @@ export const junseokConfig: PlayableCharacterConfig = {
   id: 'junseok', name: '준석', maxHp: SKILL_CONSTANTS.MAX_HP, speed: SKILL_CONSTANTS.SPEED,
   attackPower: SKILL_CONSTANTS.ATTACK_POWER, baseAttackRange: SKILL_CONSTANTS.ATTACK_RANGE,
   skillName: '작전명: 이동 차단선',
-  skillDescription: `예상 경로에 지연 폭발을 배치하고 첫 지점과 마지막 지점을 연결합니다. 폭발이 끝날 때까지 차단선 ${SKILL_CONSTANTS.LINE_WIDTH}px 안의 적은 이동속도가 16% 감소합니다. 유효 평타로 작전 자료를 모아 마지막 폭발을 강화합니다.`,
+  skillDescription: `예상 경로에 지연 폭발을 배치합니다. 폭발이 끝날 때까지 차단선 ${SKILL_CONSTANTS.LINE_WIDTH}px 안의 적은 이동속도가 ${Math.round((1 - SKILL_CONSTANTS.LINE_SPEED_MULTIPLIER) * 100)}% 감소합니다. 폭발은 ${SKILL_CONSTANTS.BASE_DAMAGE} 피해와 ${SKILL_CONSTANTS.SLOW_DURATION}초간 ${Math.round((1 - SKILL_CONSTANTS.SLOW_MULTIPLIER) * 100)}% 감속을 줍니다. 유효 평타로 작전 자료를 모으면 마지막 폭발 피해가 ${SKILL_CONSTANTS.ENHANCED_DAMAGE}로 증가합니다.`,
   color: '#7dd3fc', skillChargeRate: 100 / SKILL_CONSTANTS.COOLDOWN, tier: 'A', role: 'Disabler',
   detailedDescription: '준석의 폭발 예고는 이동을 바꾸는 차단선이기도 합니다. 적이 예고 구간을 빠져나가 다른 방향을 택하면 피해를 피할 수 있습니다.',
 // #endregion CONFIG
