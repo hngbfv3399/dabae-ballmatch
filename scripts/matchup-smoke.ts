@@ -55,7 +55,7 @@ function close(actual: number, expected: number) { assert.ok(Math.abs(actual - e
 assert.equal(formatCombatNumber(0.1 + 0.2), '0.3');
 assert.equal(formatCombatNumber(6.399999999999999), '6.4');
 assert.equal(formatCombatNumber(0.00000000009), '0');
-assert.equal(roster.size, 19);
+assert.equal(roster.size, availableCharacters.length);
 for (const defender of availableCharacters) {
   assert.ok(defender.damageSources.every(({ label, kind }) => label && DAMAGE_SOURCE_LABELS[kind]));
   assert.ok(defender.passiveDescription && defender.profile.strength && defender.profile.weakness);
@@ -155,6 +155,85 @@ assert.ok(character('yoji').damageSources.every(({ kind }) => kind !== 'gossip')
   close(duel.enemy.hp, 473);
   close(duel.bystander.hp, 500);
   assert.equal(duel.actor.skillActive, false);
+}
+
+{
+  const duel = setup(character('seun'), [dummy, ...['west', 'north', 'safe', 'outside', 'ally', 'summon']
+    .map((id) => ({ ...dummy, id }))]);
+  const [caster, east, west, north, safe, outside, ally, summon] = duel.ctx.characters;
+  Object.assign(caster, { teamId: 1 });
+  Object.assign(east, { x: 400, y: 300, vx: 4 });
+  Object.assign(west, { x: 230, y: 300 });
+  Object.assign(north, { x: 330, y: 200 });
+  Object.assign(safe, { x: 415, y: 385 });
+  Object.assign(outside, { x: 516, y: 300 });
+  Object.assign(ally, { x: 400, y: 320, teamId: 1 });
+  Object.assign(summon, { x: 290, y: 300, ownerId: caster.id });
+
+  assert.equal(duel.canCast(), false);
+  east.vx = -4;
+  assert.equal(duel.canCast(), true);
+  duel.cast();
+  assert.equal(isPositionLocked(caster), false);
+  assert.equal(getCharacterStatusEffects(caster, 0, duel.ctx.characters)[0].label, '교차 참격 · 0/4');
+  assert.equal(getCharacterStatusEffects(east, 0, duel.ctx.characters)[0].label, '참격 예고');
+  assert.deepEqual(getCharacterStatusEffects(ally, 0, duel.ctx.characters), []);
+  const checked = [east, west, north, safe, outside, ally, summon];
+  const health = () => checked.map(({ hp }) => hp);
+
+  caster.x += 150;
+  duel.update(0.65 - BATTLE_STEP);
+  assert.deepEqual(health(), [500, 500, 500, 500, 500, 500, 500]);
+  duel.update(BATTLE_STEP);
+  assert.deepEqual(health(), [494, 494, 500, 500, 500, 500, 500]);
+  close(east.vx, -4);
+  assert.equal(getCharacterStatusEffects(north, 0.65, duel.ctx.characters)[0].label, '참격 예고');
+
+  Object.assign(east, { x: 330, y: 180 });
+  duel.update(0.6);
+  assert.deepEqual(health(), [488, 494, 494, 500, 500, 500, 500]);
+  Object.assign(east, { x: 400, y: 300 });
+  duel.update(0.6);
+  assert.deepEqual(health(), [482, 488, 494, 500, 500, 500, 500]);
+  Object.assign(east, { x: 330, y: 180 });
+  duel.update(0.6);
+  assert.deepEqual(health(), [482, 488, 488, 500, 500, 500, 500]);
+  duel.update(0.18);
+  assert.equal(caster.skillActive, false);
+  assert.deepEqual(getCharacterStatusEffects(caster, 2.65, duel.ctx.characters), []);
+}
+
+{
+  const duel = setup(character('seun'), [dummy, { ...dummy, id: 'opposite' }]);
+  duel.enemy.x = duel.actor.x + 240;
+  duel.bystander.x = duel.actor.x - 245;
+  duel.bystander.y = duel.actor.y;
+  assert.equal(duel.canCast(), false);
+  duel.actor.combatScale = 1.5;
+  assert.equal(duel.canCast(), true);
+  duel.cast();
+  duel.update(0.65);
+  close(duel.enemy.hp, 494);
+  close(duel.bystander.hp, 494);
+  duel.strike(300);
+  assert.equal(duel.actor.isDead, true);
+  assert.deepEqual(duel.actor.getStatusEffects?.(duel.actor, 0.65), []);
+}
+
+{
+  const duel = setup(character('seun'), [dummy, { ...dummy, id: 'opposite' }]);
+  duel.bystander.x = 230;
+  duel.bystander.y = 300;
+  duel.actor.hp = 1;
+  duel.enemy.onTakeDamage = (target, attacker, _damage, ctx) => {
+    ctx.dealHpDamage(target, attacker, 1, { kind: 'reflection' });
+    return { finalDamage: 0, blocked: true };
+  };
+  duel.cast();
+  duel.update(0.65);
+  assert.equal(duel.actor.isDead, true);
+  close(duel.enemy.hp, 500);
+  close(duel.bystander.hp, 500);
 }
 
 {
@@ -470,4 +549,4 @@ assert.ok(first.frames.length > 90);
 const frames = first.frames.map((frame) => JSON.parse(frame) as DuelFrame);
 assert.ok(frames.some((frame) => frame.damageImpacts?.some((impact) => impact.life > 0)));
 assert.ok(frames.every((frame) => !frame.floatingTexts.some((text) => /(?:^| )-\d+(?:\.\d+)?$/.test(text.text))));
-console.log('Verified all 19 mechanics, damage matchups, team boundaries, collision, 30/60/120 Hz inputs and seeded replays.');
+console.log(`Verified ${roster.size} registered characters, damage matchups, team boundaries, collision, 30/60/120 Hz inputs and seeded replays.`);

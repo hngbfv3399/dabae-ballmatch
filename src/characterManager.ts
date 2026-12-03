@@ -20,6 +20,7 @@ import { seunghwanConfig } from './characters/seunghwan/normal';
 import { hyeonkunConfig } from './characters/hyeonkun/normal';
 import { yojiConfig } from './characters/yoji/normal';
 import { youngchanConfig } from './characters/youngchan/normal';
+import { seunConfig } from './characters/seun/normal';
 
 // 이용 가능한 캐릭터 목록
 export const availableCharacters: readonly PlayableCharacterConfig[] = [
@@ -42,6 +43,7 @@ export const availableCharacters: readonly PlayableCharacterConfig[] = [
   hyeonkunConfig,
   yojiConfig,
   youngchanConfig,
+  seunConfig,
 ];
 
 /**

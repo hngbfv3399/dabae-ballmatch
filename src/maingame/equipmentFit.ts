@@ -19,4 +19,5 @@ export const CHARACTER_EQUIPMENT_FIT: Record<string, { featured: readonly string
   hyeonkun: { featured: ['precision-sight', 'duel-hilt', 'ballistic-plate'], limited: ['arc-amplifier'], note: '정밀 조준기와 치명타는 투척에 적용됩니다. 은폐는 평타마다 풀리고 연막 추가 피해는 별도의 대상별 간격을 사용합니다.' },
   yoji: { featured: ['arc-amplifier', 'close-ring', 'impact-pad'], limited: ['pressure-seal'], note: '침투는 일반 교란 피해입니다. 압력 봉인은 같은 유효 충격을 감지해도 공용 장비 효과만 준비합니다.' },
   youngchan: { featured: ['charge-coil', 'close-ring', 'arc-amplifier'], limited: ['emergency-core'], note: '흡혈량은 방어와 차폐 이후 실제로 줄인 HP로 결정합니다. 장비 회복은 종이컵 자원을 늘리거나 빈사 폭발 예고를 취소하지 않습니다.' },
+  seun: { featured: ['arc-amplifier', 'charge-coil', 'barrier-crest'], limited: ['close-ring'], note: '비전 증폭기는 명중한 광역 참격을 강화하고 충전 코일은 다음 설치를 앞당깁니다. 접전 고리는 세운 본체와 적의 거리를 사용하므로 고정 영역이 멀어지면 발동 창이 줄어듭니다.' },
 };
