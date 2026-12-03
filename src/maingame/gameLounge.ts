@@ -1008,6 +1008,7 @@ export class GameLounge {
           if (char.canStartSkill?.(char, context) !== false) this.triggerSkill(char);
         }
       }
+      if (char.isDead || this.isGameOver) return;
 
       // 기본 공격 사거리 내 적 감지 및 자동 공격 (기절 중에는 공격 불가)
       if (char.baseAttackCooldown <= 0 && !char.isStunned && !char.isConfused && !char.airborneHeight && char.canBasicAttack?.(char) !== false) {

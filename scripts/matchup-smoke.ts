@@ -135,11 +135,20 @@ assert.ok(character('yoji').damageSources.every(({ kind }) => kind !== 'gossip')
   duel.enemy.teamId = 2;
   duel.bystander.x = duel.enemy.x;
   duel.bystander.y = duel.enemy.y;
+  duel.enemy.vx = 8;
   duel.cast();
+  close(duel.enemy.hp, 492);
+  close(duel.bystander.hp, 500);
+  close(duel.enemy.vx, 8);
   duel.update(0.52);
-  close(duel.enemy.hp, 500);
-  duel.update(4.5);
-  assert.ok(duel.enemy.hp >= 473 && duel.enemy.hp <= 479);
+  close(duel.enemy.hp, 492);
+  duel.update(0.27);
+  close(duel.enemy.hp, 482);
+  duel.update(0.76);
+  close(duel.enemy.hp, 473);
+  assert.equal(duel.actor.skillActive, true);
+  duel.update(2.7);
+  close(duel.enemy.hp, 473);
   close(duel.bystander.hp, 500);
   assert.equal(duel.actor.skillActive, false);
 }
