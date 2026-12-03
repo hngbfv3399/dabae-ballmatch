@@ -17,7 +17,7 @@ const SKILL_CONSTANTS = {
   chargeSeconds: 7.0,
   physics: { mass: 0.90, rebound: 1.02, recovery: 1.10, maxSpeedRatio: 3.20 },
   damageTakenPercent: { melee: 100, projectile: 105, precision: 105, impact: 100, area: 100, disruption: 94, attrition: 98 },
-  marks: 3, markLife: 4, beats: 4, spacing: 0.8, firstBeat: 0.18, duration: 3.2, range: 125, damage: 5,
+  marks: 3, markLife: 4, beats: 4, spacing: 0.8, firstBeat: 0.18, duration: 3.2, range: 150, damage: 5,
   speed: 0.12, slow: 0.18, slowTime: 0.45, charm: 0.65, finisher: 5, flash: 0.22,
 } as const;
 const C = SKILL_CONSTANTS;

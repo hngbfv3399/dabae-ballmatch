@@ -17,6 +17,7 @@ const DAY_MS = 24 * HOUR_MS;
 const KST_OFFSET_MS = 9 * HOUR_MS;
 const LEGACY_CORRECT_PREDICTION_POINTS = 10;
 const AWARD_BATCH_SIZE = 64;
+const CHARACTER_IDS: ReadonlySet<string> = new Set(availableCharacters.map(({ id }) => id));
 
 async function requireUser(ctx: MutationCtx) {
   const userId = await getAuthUserId(ctx);
@@ -77,6 +78,11 @@ function summarizePick(round: Doc<"predictionRounds">, pick: Doc<"predictionPick
 
 function isActive(round: Doc<"predictionRounds">) {
   return round.status === "open" || round.status === "preparing" || round.status === "live";
+}
+
+function hasCurrentParticipants(round: Doc<"predictionRounds">) {
+  return round.participants.length === 2 && round.participants[0] !== round.participants[1]
+    && round.participants.every((id) => CHARACTER_IDS.has(id));
 }
 
 export const getBoard = query({
@@ -201,7 +207,8 @@ export const submitPick = mutation({
     if (!round || round.status !== "open" || Date.now() >= round.closesAt) {
       throw new ConvexError("예측 시간이 끝났어요.");
     }
-    if (round.participants.length !== 2 || !round.participants.includes(characterId)) {
+    if (!hasCurrentParticipants(round)) throw new ConvexError("이번 경기는 참가자 변경으로 취소될 예정이에요.");
+    if (!round.participants.includes(characterId)) {
       throw new ConvexError("이번 경기에 참가하는 캐릭터를 골라 주세요.");
     }
     const score = await findScore(ctx, userId);
@@ -219,6 +226,10 @@ export const settleRound = internalMutation({
     const round = await ctx.db.get("predictionRounds", roundId);
     if (!round || round.status !== "open" || Date.now() < round.closesAt) return;
     await ctx.db.patch("predictionRounds", roundId, { status: "preparing" });
+    if (!hasCurrentParticipants(round)) {
+      await ctx.scheduler.runAfter(0, internal.predictions.cancelPreparation, { roundId });
+      return;
+    }
     await ctx.scheduler.runAfter(0, internal.predictionPlayback.record, { roundId, participants: round.participants });
     await ctx.scheduler.runAfter(PLAYBACK_TIMEOUT_MS, internal.predictions.cancelPreparation, { roundId });
   },

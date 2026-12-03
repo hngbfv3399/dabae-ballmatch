@@ -125,7 +125,7 @@ function PredictionBoard() {
   if (!board) return <p>승부 예측을 불러오는 중…</p>;
 
   const secondsLeft = round ? Math.max(0, Math.ceil((round.closesAt - now) / 1000)) : 0;
-  const accepting = round?.status === "open" && secondsLeft > 0;
+  const accepting = round?.status === "open" && secondsLeft > 0 && round.participants.every((id) => characters.has(id));
   const finished = round?.status === "settled" || round?.status === "cancelled";
   const activeDraft = draft?.roundId === round?._id ? draft : undefined;
   const stakeInput = activeDraft?.stake ?? String(Math.min(DEFAULT_STAKE, board.points));

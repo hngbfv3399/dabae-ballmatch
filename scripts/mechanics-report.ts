@@ -45,7 +45,7 @@ const resources = new Map([
   ['youngchan', resource('종이컵', 'cup')],
 ]);
 
-const trackedFailures = new Set(['doyun', 'su', 'seunghwan', 'yoji']);
+const trackedFailures = new Set(['doyun', 'su', 'yoji']);
 
 function skillOutcome(fighter: CharacterState, before: string | undefined, after: string | undefined) {
   switch (fighter.id) {
@@ -54,10 +54,6 @@ function skillOutcome(fighter: CharacterState, before: string | undefined, after
       break;
     case 'su':
       if (before === 'aim' && after !== 'aim') return after === 'escape';
-      break;
-    case 'seunghwan':
-      if (before === 'grab' && after === 'combo') return true;
-      if ((before === 'charge' || before === 'grab') && after === 'recover') return false;
       break;
     case 'yoji':
       if (before === 'ready' && after === 'recover') return Reflect.get(fighter, 'success') === true;

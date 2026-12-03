@@ -16,7 +16,6 @@ import { jiwooConfig } from './characters/jiwoo/normal';
 import { junseokConfig } from './characters/junseok/normal';
 import { gaeunConfig } from './characters/gaeun/normal';
 import { yunjiConfig } from './characters/yunji/normal';
-import { seunghwanConfig } from './characters/seunghwan/normal';
 import { hyeonkunConfig } from './characters/hyeonkun/normal';
 import { yojiConfig } from './characters/yoji/normal';
 import { youngchanConfig } from './characters/youngchan/normal';
@@ -39,7 +38,6 @@ export const availableCharacters: readonly PlayableCharacterConfig[] = [
   junseokConfig,
   gaeunConfig,
   yunjiConfig,
-  seunghwanConfig,
   hyeonkunConfig,
   yojiConfig,
   youngchanConfig,

@@ -132,31 +132,54 @@ assert.ok(character('yoji').damageSources.every(({ kind }) => kind !== 'gossip')
   assert.equal(duel.canCast(), false);
 }
 
-{
-  const duel = setup(character('chanik'), [dummy, { ...dummy, id: 'ally' }]);
-  duel.actor.teamId = duel.bystander.teamId = 1;
-  duel.enemy.teamId = 2;
-  duel.bystander.x = duel.enemy.x;
-  duel.bystander.y = duel.enemy.y;
-  duel.enemy.vx = 8;
+for (const scale of [1, 53 / 35]) {
+  const duel = setup(character('chanik'), [dummy, { ...dummy, id: 'ally' }, { ...dummy, id: 'edge' }, { ...dummy, id: 'outside' }]);
+  const [caster, enemy, ally, edge, outside] = duel.ctx.characters;
+  Object.assign(caster, { teamId: 1, combatScale: scale });
+  Object.assign(enemy, { teamId: 2, vx: 8 });
+  Object.assign(ally, { teamId: 1, x: enemy.x, y: enemy.y });
+  Object.assign(edge, { teamId: 2, x: enemy.x + 128 * scale - 0.01, y: enemy.y });
+  Object.assign(outside, { teamId: 2, x: enemy.x + 128 * scale + 0.01, y: enemy.y });
   duel.cast();
-  close(duel.enemy.hp, 492);
-  close(duel.bystander.hp, 500);
-  close(duel.enemy.vx, 8);
-  assert.ok(getCharacterStatusEffects(duel.enemy, 0, duel.ctx.characters)
+  close(enemy.hp, 484);
+  close(edge.hp, 484);
+  close(outside.hp, 500);
+  close(ally.hp, 500);
+  close(enemy.vx, 8);
+  assert.ok(getCharacterStatusEffects(edge, 0, duel.ctx.characters)
     .some(({ label, category }) => label === '잔류 포격 지대' && category === 'debuff'));
-  assert.deepEqual(getCharacterStatusEffects(duel.bystander, 0, duel.ctx.characters), []);
+  assert.deepEqual(getCharacterStatusEffects(ally, 0, duel.ctx.characters), []);
+  enemy.y += 210;
   duel.update(0.52);
-  close(duel.enemy.hp, 492);
+  close(edge.hp, 484);
   duel.update(0.27);
-  close(duel.enemy.hp, 482);
+  close(edge.hp, 481);
   duel.update(0.76);
-  close(duel.enemy.hp, 473);
-  assert.equal(duel.actor.skillActive, true);
-  duel.update(2.7);
-  close(duel.enemy.hp, 473);
+  close(edge.hp, 478);
+  close(enemy.hp, 484);
+  close(outside.hp, 500);
+  assert.equal(caster.skillActive, true);
+  duel.update(0.4);
+  assert.equal(caster.getStatusEffects?.(caster, duel.ctx.time)?.[0]?.label, '재장전');
+  duel.update(2.4);
+  close(edge.hp, 478);
+  close(ally.hp, 500);
+  assert.equal(caster.skillActive, false);
+}
+
+{
+  const duel = setup(character('chanik'), [dummy, { ...dummy, id: 'other' }]);
+  Object.assign(duel.bystander, { x: 445, y: 300 });
+  duel.actor.hp = 1;
+  duel.enemy.onTakeDamage = (target, attacker, _damage, ctx) => {
+    ctx.dealHpDamage(target, attacker, 1, { kind: 'reflection' });
+    return { finalDamage: 0, blocked: true };
+  };
+  duel.cast();
+  assert.equal(duel.actor.isDead, true);
+  assert.deepEqual(duel.actor.getStatusEffects?.(duel.actor), []);
+  duel.update(4.3);
   close(duel.bystander.hp, 500);
-  assert.equal(duel.actor.skillActive, false);
 }
 
 function giveItems(fighter: CharacterState, ...ids: string[]) {
@@ -413,6 +436,19 @@ for (const control of ['stun', 'restraint'] as const) {
   assert.equal(duel.actor.skillActive, false);
 }
 
+for (const scale of [1, 53 / 35]) {
+  const duel = setup(character('seyeon'), [dummy, { ...dummy, id: 'outside' }]);
+  duel.actor.combatScale = scale;
+  Object.assign(duel.enemy, { x: duel.actor.x + 150 * scale - 0.01 });
+  Object.assign(duel.bystander, { x: duel.actor.x + 150 * scale + 0.01, y: duel.actor.y });
+  duel.cast();
+  duel.update(1.9);
+  close(duel.enemy.hp, 480);
+  close(duel.bystander.hp, 500);
+  assert.equal(duel.enemy.isCharmed, true);
+  assert.ok(!duel.bystander.isCharmed);
+}
+
 {
   const duel = setup(character('eunsu'));
   duel.cast();
@@ -532,33 +568,6 @@ for (const control of ['stun', 'restraint'] as const) {
   close(duel.enemy.hp, 490);
   duel.actor.onAfterPhysics?.(duel.actor, duel.ctx);
   close(duel.enemy.hp, 490);
-}
-
-{
-  const duel = setup(character('seunghwan'), [dummy, { ...dummy, id: 'intervening' }]);
-  duel.cast();
-  duel.contact();
-  assert.equal(duel.enemy.restrainedBy, undefined);
-  duel.update(0.7);
-  assert.equal(duel.enemy.restrainedBy, duel.actor);
-  close(duel.enemy.hp, 495);
-  duel.ctx.dealHpDamage(duel.bystander, duel.actor, 35, { kind: 'melee' });
-  assert.equal(duel.enemy.restrainedBy, undefined);
-  duel.bystander.x = 700;
-  duel.update(1.2);
-  assert.equal(duel.canCast(), false);
-  duel.update(2);
-  assert.equal(duel.canCast(), true);
-}
-
-{
-  const duel = setup(character('seunghwan'));
-  duel.cast();
-  duel.contact();
-  duel.enemy.x += 180;
-  duel.update(0.4);
-  assert.equal(duel.enemy.restrainedBy, undefined, 'Leaving during the grab warning cancels capture');
-  close(duel.enemy.hp, 500);
 }
 
 {

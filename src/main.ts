@@ -1827,6 +1827,8 @@ function openCharacterDetail(charId: string, trigger: HTMLButtonElement) {
 function initModeSelection() {
   const modeTabs = document.querySelectorAll<HTMLButtonElement>(".mode-tab");
   const modeDesc = document.getElementById("mode-desc");
+  const soloSummary = document.getElementById("solo-mode-summary");
+  if (soloSummary) soloSummary.textContent = `2–${availableCharacters.length}명 · 최후의 1인`;
 
   const modeDescriptions: Record<string, string> = {
     solo: "⚔️ 개인전: 최후의 1인이 승리하는 배틀로얄 방식입니다. (최소 2명 선택 필요)",
