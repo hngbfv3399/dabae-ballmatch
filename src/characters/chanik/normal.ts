@@ -17,7 +17,7 @@ const SKILL_CONSTANTS = {
   chargeSeconds: 9.5,
   physics: { mass: 1.20, rebound: 0.90, recovery: 0.80, maxSpeedRatio: 2.80 },
   damageTakenPercent: { melee: 100, projectile: 100, precision: 103, impact: 100, area: 96, disruption: 100, attrition: 100 },
-  range: 365, radius: 128, recordedLegacyRadius: 64,
+  range: 365, radius: 192, recordedLegacyRadius: 64,
   damage: 16, zoneTime: 1.8, tick: 0.6, tickDamage: 3, targetCap: 22, reload: 2.4,
 } as const;
 const C = SKILL_CONSTANTS;

@@ -138,8 +138,8 @@ for (const scale of [1, 53 / 35]) {
   Object.assign(caster, { teamId: 1, combatScale: scale });
   Object.assign(enemy, { teamId: 2, vx: 8 });
   Object.assign(ally, { teamId: 1, x: enemy.x, y: enemy.y });
-  Object.assign(edge, { teamId: 2, x: enemy.x + 128 * scale - 0.01, y: enemy.y });
-  Object.assign(outside, { teamId: 2, x: enemy.x + 128 * scale + 0.01, y: enemy.y });
+  Object.assign(edge, { teamId: 2, x: enemy.x + 192 * scale - 0.01, y: enemy.y });
+  Object.assign(outside, { teamId: 2, x: enemy.x + 192 * scale + 0.01, y: enemy.y });
   duel.cast();
   close(enemy.hp, 484);
   close(edge.hp, 484);
@@ -149,7 +149,7 @@ for (const scale of [1, 53 / 35]) {
   assert.ok(getCharacterStatusEffects(edge, 0, duel.ctx.characters)
     .some(({ label, category }) => label === '잔류 포격 지대' && category === 'debuff'));
   assert.deepEqual(getCharacterStatusEffects(ally, 0, duel.ctx.characters), []);
-  enemy.y += 210;
+  enemy.y += 192 * scale + 0.01;
   duel.update(0.52);
   close(edge.hp, 484);
   duel.update(0.27);
@@ -428,21 +428,35 @@ for (const control of ['stun', 'restraint'] as const) {
 {
   const duel = setup(character('seyeon'));
   duel.cast();
-  duel.update(1.9);
+  duel.update(0.2);
+  close(duel.enemy.hp, 495);
+  duel.update(0.95);
+  close(duel.enemy.hp, 495);
+  duel.update(0.05);
+  close(duel.enemy.hp, 490);
+  duel.update(0.95);
+  close(duel.enemy.hp, 490);
+  assert.ok(!duel.enemy.isCharmed);
+  duel.update(0.05);
   assert.equal(duel.enemy.isCharmed, true);
   close(duel.enemy.hp, 480);
-  duel.update(1.4);
+  duel.update(0.95);
+  close(duel.enemy.hp, 480);
+  duel.update(0.05);
   close(duel.enemy.hp, 475);
+  duel.update(0.5);
+  assert.equal(duel.actor.skillActive, true);
+  duel.update(0.15);
   assert.equal(duel.actor.skillActive, false);
 }
 
 for (const scale of [1, 53 / 35]) {
   const duel = setup(character('seyeon'), [dummy, { ...dummy, id: 'outside' }]);
   duel.actor.combatScale = scale;
-  Object.assign(duel.enemy, { x: duel.actor.x + 150 * scale - 0.01 });
-  Object.assign(duel.bystander, { x: duel.actor.x + 150 * scale + 0.01, y: duel.actor.y });
+  Object.assign(duel.enemy, { x: duel.actor.x + 195 * scale - 0.01 });
+  Object.assign(duel.bystander, { x: duel.actor.x + 195 * scale + 0.01, y: duel.actor.y });
   duel.cast();
-  duel.update(1.9);
+  duel.update(2.2);
   close(duel.enemy.hp, 480);
   close(duel.bystander.hp, 500);
   assert.equal(duel.enemy.isCharmed, true);
