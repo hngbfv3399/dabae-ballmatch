@@ -2,7 +2,7 @@ import type { CharacterState, PlayableCharacterConfig } from '../character.inter
 import { isEnemy } from '../targeting';
 import { predictBounce } from '../kinetics';
 
-import { scaleSkillDistance, direction, distance, clock, findSkillEnemy, insideArena, line, meter, skillHit, type Point } from '../combatActions';
+import { status, scaleSkillDistance, direction, distance, clock, findSkillEnemy, insideArena, line, meter, skillHit, type Point } from '../combatActions';
 import { chevron, diamond, path, polar, reticle, visualPhase } from '../combatVisuals';
 
 // #region TYPES
@@ -140,6 +140,15 @@ export const junseokConfig: PlayableCharacterConfig = {
     meter(canvas, char, char.intel ?? 0, C.cap, '전술 자료');
     for (let i = 0; i < Math.ceil((char.intel ?? 0) / C.cap * 3); i++) diamond(canvas,
       { x: char.x + (i - 1) * 10, y: char.y - radius - 9 }, 3.7, '#9bedff', 0);
+  },
+  getStatusEffects(char: Junseok, time = 0) {
+    if (!char.lines || char.installedAt === undefined) return [];
+    if (time < char.installedAt) return [status(char, '경계선 예고', char.installedAt - time, C.warning)];
+    return [status(char, '경계선 설치', char.installedAt + C.duration - time, C.duration)];
+  },
+  getStatusEffectsOnTarget(source: Junseok, target, time) {
+    const slow = (source.slow?.[target.id] ?? 0) - time;
+    return slow > 0 ? [status(source, '경계선 감속', slow, C.slowTime, 'debuff')] : [];
   },
   // #endregion
 };

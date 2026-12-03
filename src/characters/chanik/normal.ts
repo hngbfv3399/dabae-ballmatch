@@ -140,8 +140,19 @@ export const chanikConfig: PlayableCharacterConfig = {
       path(canvas, [{ x, y }, { x, y: y + 8 }], shot < barrage.launched ? '#776047' : '#ffcf67', 5);
     }
   },
-  getStatusEffects(char: Chanik) {
-    return char.barrage ? [status(char, char.barrage.reloadUntil ? '재장전' : `포격 ${char.barrage.launched}/${C.shells}`, C.reload)] : [];
+  getStatusEffects(char: Chanik, time = 0) {
+    const barrage = char.barrage;
+    if (!barrage) return [];
+    if (barrage.reloadUntil !== undefined) return [status(char, '재장전', barrage.reloadUntil - time, C.reload)];
+    return [status(char, `포격 ${barrage.launched}/${C.shells}`, barrage.nextShot - time, C.spacing)];
+  },
+  getStatusEffectsOnTarget(source: Chanik, target, time) {
+    const barrage = source.barrage;
+    if (!barrage || (barrage.damage[target.id] ?? 0) >= C.targetCap) return [];
+    const radius = scaleSkillDistance(source, C.radius);
+    const until = barrage.shells.reduce((latest, shell) => shell.impactAt <= time && distance(shell, target) <= radius
+      ? Math.max(latest, shell.fadesAt) : latest, time);
+    return until > time ? [status(source, '잔류 포격 지대', until - time, C.zoneTime, 'debuff')] : [];
   },
   // #endregion
 };

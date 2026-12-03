@@ -601,6 +601,7 @@ body {
   padding: 0.65rem;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
   align-items: center;
   gap: 0.8rem;
   position: relative;
@@ -634,7 +635,13 @@ body {
   font-size: 0.95rem;
 }
 
+.hud-name-row > :first-child { flex-shrink: 0; }
+
 .hud-hp-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 0.8rem;
   color: var(--text-secondary);
 }
@@ -712,36 +719,46 @@ body {
 }
 
 .hud-status-list {
+  grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem;
-  margin-top: 0.05rem;
+  gap: 0.25rem 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .hud-status-chip {
+  --status-color: #d4bbff;
   display: inline-flex;
   align-items: center;
-  gap: 0.18rem;
+  gap: 0.25rem;
   max-width: 100%;
-  padding: 0.14rem 0.34rem;
-  border: 1px solid color-mix(in srgb, var(--status-color) 75%, transparent);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--status-color) 14%, rgba(7, 8, 18, 0.96));
+  padding: 0.18rem 0.32rem;
+  border-inline-start: 2px solid var(--status-color);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--status-color) 12%, #101323);
   color: #f8fafc;
-  font-size: 0.65rem;
+  font-size: 0.7rem;
   font-weight: 700;
-  line-height: 1.1;
-  white-space: nowrap;
-  box-shadow: inset 0 0 8px color-mix(in srgb, var(--status-color) 18%, transparent);
+  line-height: 1.25;
 }
+
+.hud-status-chip[data-category="buff"] { --status-color: #8de6c6; }
+.hud-status-chip[data-category="debuff"] { --status-color: #ffa997; }
+.hud-status-label { min-width: 0; overflow-wrap: anywhere; }
 
 .hud-status-chip strong {
   color: var(--status-color);
-  font-size: 0.6rem;
+  font-size: 0.63rem;
+  font-variant-numeric: tabular-nums;
+  min-inline-size: 3ch;
+  white-space: nowrap;
 }
 
 .hud-status-icon {
-  font-size: 0.72rem;
+  color: var(--status-color);
+  flex-shrink: 0;
 }
 
 .hud-item-details {
@@ -805,7 +822,6 @@ body {
   .hud-name-row { gap: 0.25rem; font-size: 0.75rem; }
   .hud-hp-text { font-size: 0.66rem; white-space: nowrap; }
   .bar-container { height: 6px; }
-  .skill-indicator { right: 0.32rem; top: 0.22rem; font-size: 0.56rem; }
   #countdown-number { font-size: 5rem; }
 }
 
@@ -955,8 +971,6 @@ body {
   #game-view[data-mode="solo"] .hud-avatar .avatar-text,
   #game-view[data-mode="team"] .hud-avatar .avatar-img,
   #game-view[data-mode="team"] .hud-avatar .avatar-text { width: 27px; height: 27px; font-size: 0.62rem; }
-  #game-view[data-mode="solo"] .skill-indicator,
-  #game-view[data-mode="team"] .skill-indicator { right: 0.28rem; top: 0.2rem; font-size: 0.54rem; }
 
   /* 팀전은 상단 목표 정보가 한 줄씩 명확하게 유지된다. */
   #game-view[data-mode="team"] .alive-counter { display: none; }
@@ -1014,17 +1028,6 @@ body {
   #game-view[data-mode="team"] .hud-name-row { font-size: 0.65rem; }
   #game-view[data-mode="solo"] .hud-hp-text,
   #game-view[data-mode="team"] .hud-hp-text { font-size: 0.56rem; }
-}
-
-.skill-indicator {
-  position: absolute;
-  right: 0.5rem;
-  top: 0.5rem;
-  font-size: 0.75rem;
-  color: var(--neon-yellow);
-  text-shadow: 0 0 5px rgba(255, 215, 0, 0.5);
-  font-weight: 800;
-  animation: pulse 1s infinite alternate;
 }
 
 @keyframes pulse {

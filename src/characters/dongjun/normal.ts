@@ -180,6 +180,11 @@ export const dongjunConfig: PlayableCharacterConfig = {
       arc(canvas, char, radius + 8, -Math.PI / 2, Math.PI * 2, (char.shield ?? 0) > 0 ? '#eaffe0' : '#f6cf75', 3);
     }
   },
-  getStatusEffects(char: Dongjun) { return [status(char, C.ranks[char.grade ?? 0], C.shieldTime)]; },
+  getStatusEffects(char: Dongjun) {
+    const rank = char.grade ?? 0;
+    const effects = [status(char, C.ranks[rank])];
+    if (char.skillActive) effects.push(status(char, char.skillName, char.skillDurationLeft, undefined, rank > 0 ? 'buff' : 'effect'));
+    return effects;
+  },
   // #endregion
 };

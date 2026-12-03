@@ -1,7 +1,7 @@
 import type { CharacterState, PlayableCharacterConfig } from '../character.interface';
 import { isEnemy } from '../targeting';
 
-import { scaleSkillDistance, direction, aim, degrees, clock, distance, findSkillEnemy, isInterrupted, meter, percent, ring, skillHit } from '../combatActions';
+import { status, scaleSkillDistance, direction, aim, degrees, clock, distance, findSkillEnemy, isInterrupted, meter, percent, ring, skillHit } from '../combatActions';
 import { arc, aura, beam, path, polar, unitProgress, visualPhase } from '../combatVisuals';
 
 // #region TYPES
@@ -164,6 +164,18 @@ export const youngchanConfig: PlayableCharacterConfig = {
       const intake = polar(char, direction(char, char.victim), radius);
       aura(canvas, intake, 13, '#ffd4d2', 0.50);
     }
+  },
+  getStatusEffects(char: Youngchan) {
+    const effects = char.healRemaining
+      ? [status(char, '체력 회복', char.healRemaining, C.healDuration, 'buff')] : [];
+    if (char.phase === 'drink') effects.push(status(char, '흡혈 연결', 0, 0, 'buff'));
+    if (char.phase === 'warning') effects.push(status(char, '마지막 잔돈 예고', char.skillDurationLeft, C.warning));
+    if (char.phase === 'recover') effects.push(status(char, '재정비', char.skillDurationLeft, C.failedRecovery));
+    return effects;
+  },
+  getStatusEffectsOnTarget(source: Youngchan, target) {
+    return source.phase === 'drink' && source.victim === target
+      ? [status(source, '흡혈 연결', 0, 0, 'debuff')] : [];
   },
   // #endregion
 };

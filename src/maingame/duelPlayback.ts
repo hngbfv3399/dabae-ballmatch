@@ -1,4 +1,5 @@
 import type { CharacterState } from "../characters/character.interface";
+import type { DamageImpact } from "./damageImpact";
 
 export const DUEL_FRAME_RATE = 30;
 
@@ -25,6 +26,7 @@ export interface DuelFrame {
   characters: CharacterState[];
   particles: Particle[];
   floatingTexts: FloatingText[];
+  damageImpacts?: DamageImpact[];
   initialAngles: [string, number][];
   prepSeconds: number;
   roundTimer: number;

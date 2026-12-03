@@ -124,5 +124,14 @@ export const yojiConfig: PlayableCharacterConfig = {
   getStatusEffects(char: Yoji) {
     return char.phase ? [status(char, char.phase === 'ready' ? '침투 준비' : char.success ? '침투 성공' : '재정비', char.skillDurationLeft)] : [];
   },
+  getStatusEffectsOnTarget(source: Yoji, target, time) {
+    const slow = source.slows?.[target.id];
+    const mark = source.whispers?.[target.id];
+    return [
+      ...(slow && slow.expiry > time ? [status(source, '침투 감속', slow.expiry - time, C.slowDuration, 'debuff')] : []),
+      ...(mark && mark.expires > time
+        ? [status(source, `침투 표식 ${mark.count}/${C.cap}`, mark.expires - time, C.life, 'debuff')] : []),
+    ];
+  },
   // #endregion
 };

@@ -123,7 +123,10 @@ export const hyeonkunConfig: PlayableCharacterConfig = {
   },
   onPreRender(char: Hyeonkun, canvas) { if (hidden(char)) canvas.globalAlpha *= 0.5; },
   getStatusEffects(char: Hyeonkun) {
-    return char.smoke ? [status(char, hidden(char) ? '은폐' : '연막', char.smoke.expires - (char.now ?? 0), C.duration)] : [];
+    if (!char.smoke) return [];
+    const concealed = hidden(char);
+    return [status(char, concealed ? '은폐' : '연막', char.smoke.expires - (char.now ?? 0), C.duration,
+      concealed ? 'buff' : 'effect')];
   },
   // #endregion
 };

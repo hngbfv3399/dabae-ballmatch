@@ -1,38 +1,75 @@
 import type { CharacterState, CharacterStatusEffect } from '../characters/character.interface';
+import { status } from '../characters/combatActions';
+import { isEnemy } from '../characters/targeting';
 
-function timed(
-  icon: string,
-  label: string,
-  timeLeft: number | undefined,
-  color: string,
-): CharacterStatusEffect {
-  return {
-    icon,
-    label,
-    timeLeft: Math.max(0, timeLeft ?? 0),
-    duration: Math.max(1, timeLeft ?? 1),
-    color,
-  };
-}
+const categories = {
+  buff: { label: '버프', symbol: '↑' },
+  debuff: { label: '디버프', symbol: '↓' },
+  effect: { label: '효과', symbol: '◇' },
+} as const;
 
-/** 전장 캔버스와 우측 HUD가 같은 순서·정보로 표시하는 현재 상태 목록. */
-export function getCharacterStatusEffects(char: CharacterState, showEquipment = false): CharacterStatusEffect[] {
-  const equipment = showEquipment ? char.battleItems?.equipment.flatMap((item) => {
+export function getCharacterStatusEffects(
+  char: CharacterState,
+  time: number,
+  fighters: readonly CharacterState[],
+): CharacterStatusEffect[] {
+  if (char.isDead) return [];
+  const own = char.getStatusEffects?.(char, time) ?? [];
+  const equipment = char.battleItems?.equipment.flatMap((item) => {
     const state = char.battleItems?.effects?.[item.id];
     const effect = item.effect;
-    return state && state.remaining > 0 && effect && "duration" in effect
-      ? [{ icon: '', label: item.name, timeLeft: state.remaining, duration: effect.duration, color: '#7bd6bb' }]
+    return state && state.remaining > 0 && effect && 'duration' in effect
+      ? [status(char, item.name, state.remaining, effect.duration, 'buff')]
       : [];
-  }) : undefined;
+  }) ?? [];
+  const inflicted = fighters.flatMap((source) => source.getStatusEffectsOnTarget &&
+    !source.isDead && isEnemy(source, char) ? source.getStatusEffectsOnTarget(source, char, time) : []);
   return [
-    ...(char.isStunned ? [timed('💫', '기절', char.stunTimeLeft, '#facc15')] : []),
-    ...(char.isCharmed ? [timed('♡', '매혹', char.charmTimeLeft, '#f9a8d4')] : []),
-    ...(char.restrainedBy ? [timed('⊗', '구속', undefined, '#fdba74')] : []),
-    ...(char.isConfused ? [timed('🌀', '혼란', char.confusedTimeLeft, '#fb7185')] : []),
-    ...(char.isImmune ? [timed('🛡', '무적', char.immuneTimeLeft, '#67e8f9')] : []),
-    ...(char.isSuInvisible ? [timed('◌', '은신', char.skillDurationLeft, '#67e8f9')] : []),
+    ...(char.isStunned ? [status(char, '기절', char.stunTimeLeft, undefined, 'debuff')] : []),
+    ...(char.isCharmed ? [status(char, '매혹', char.charmTimeLeft, undefined, 'debuff')] : []),
+    ...(char.restrainedBy && !char.restrainedBy.isDead ? [status(char, '구속', 0, 0, 'debuff')] : []),
+    ...(char.isConfused ? [status(char, '혼란', char.confusedTimeLeft, undefined, 'debuff')] : []),
+    ...inflicted,
+    ...(char.isImmune ? [status(char, '무적', char.immuneTimeLeft, undefined, 'buff')] : []),
+    ...(char.isCcImmune ? [status(char, '제어 면역', 0, 0, 'buff')] : []),
+    ...(char.isSuInvisible ? [status(char, '은신', char.skillDurationLeft, undefined, 'buff')] : []),
+    ...(char.knockbackInertiaLeft ? [status(char, '충격 관성', char.knockbackInertiaLeft)] : []),
     ...(char.statusIndicators ?? []),
-    ...(char.getStatusEffects?.(char) ?? []),
-    ...(equipment ?? []),
-  ].slice(0, 3);
+    ...own,
+    ...(char.skillActive && !own.length ? [status(char, char.skillName)] : []),
+    ...(!char.skillActive && char.skillGauge >= 100 ? [status(char, '스킬 충전 완료')] : []),
+    ...equipment,
+  ];
+}
+
+export function createStatusList(effects: readonly CharacterStatusEffect[]): HTMLUListElement {
+  const list = document.createElement('ul');
+  list.className = 'hud-status-list';
+  list.setAttribute('aria-label', '현재 상태 효과');
+  for (const effect of effects) {
+    const category = effect.category ?? 'effect';
+    const { label, symbol } = categories[category];
+    const chip = document.createElement('li');
+    chip.className = 'hud-status-chip';
+    chip.dataset.category = category;
+    chip.title = `${label} · ${effect.label}`;
+
+    const marker = document.createElement('span');
+    marker.className = 'hud-status-icon';
+    marker.setAttribute('aria-hidden', 'true');
+    marker.textContent = effect.icon || symbol;
+    const caption = document.createElement('span');
+    caption.className = 'hud-status-label';
+    caption.textContent = effect.label;
+    chip.append(marker, caption);
+    const time = effect.timeLeft > 0 ? `${(Math.ceil(effect.timeLeft * 10 - 1e-9) / 10).toFixed(1)}초` : '';
+    if (time) {
+      const duration = document.createElement('strong');
+      duration.textContent = time;
+      chip.append(duration);
+    }
+    chip.setAttribute('aria-label', [label, effect.label, time].filter(Boolean).join(' '));
+    list.append(chip);
+  }
+  return list;
 }

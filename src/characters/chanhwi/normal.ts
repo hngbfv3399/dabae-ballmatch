@@ -5,7 +5,7 @@ import { arc, arcs, aura, diamond, disc, polar, unitProgress, visualPhase } from
 
 // #region TYPES
 type Chanhwi = CharacterState & {
-  shinra?: { origin: Point; released: boolean };
+  shinra?: { origin: Point; released: boolean; castDuration?: number };
   shinraVoiceUntil?: number;
   phase?: 'warn' | 'exposed';
   spent?: number;
@@ -17,7 +17,7 @@ const SKILL_CONSTANTS = {
   stats: { maxHp: 70, attackPower: 25, defense: 0, criticalChance: 0, baseAttackRange: 45, radius: 35, speed: 1.6 },
   physics: { mass: 1.5, rebound: 0.85, recovery: 0.6, maxSpeedRatio: 2.6 },
   damageTakenPercent: { melee: 100, projectile: 100, precision: 100, impact: 100, area: 100, disruption: 100, attrition: 100 },
-  chargeSeconds: 6, cast: 15, release: 0.4, remainingDamage: 0.03,
+  chargeSeconds: 6, cast: 5, legacyCast: 15, release: 0.4, remainingDamage: 0.03,
   dialogue: [
     '타미오 칸지로',
     '이타미오 칸가에로',
@@ -69,13 +69,13 @@ export const chanhwiConfig: PlayableCharacterConfig = {
   profile: {
     archetype: '폭발', secondary: '중량', trigger: 'gauge',
     movement: '발동한 위치에서 멈춰 척력 장벽을 펼치고 전장 전체에 방출',
-    strength: '가까운 적이 많을수록 큰 체력 압박', weakness: '낮은 기본 체력과 15초의 시전 시간',
+    strength: '가까운 적이 많을수록 큰 체력 압박', weakness: `낮은 기본 체력과 ${C.cast}초의 시전 시간`,
   },
   // #endregion
 
   // #region SKILL_TRIGGER
   onSkillTrigger(char: Chanhwi) {
-    char.shinra = { origin: point(char), released: false };
+    char.shinra = { origin: point(char), released: false, castDuration: C.cast };
     char.skillDurationLeft = C.cast + C.release;
     char.vx = char.vy = 0;
   },
@@ -131,7 +131,8 @@ export const chanhwiConfig: PlayableCharacterConfig = {
       return;
     }
     const origin = cast.origin;
-    const progress = unitProgress(cast.released ? 1 - char.skillDurationLeft / C.release : 1 - (char.skillDurationLeft - C.release) / C.cast);
+    const progress = unitProgress(cast.released ? 1 - char.skillDurationLeft / C.release
+      : 1 - (char.skillDurationLeft - C.release) / (cast.castDuration ?? C.legacyCast));
     if (!cast.released) {
       canvas.save();
       canvas.fillStyle = '#180c2a';
@@ -166,8 +167,9 @@ export const chanhwiConfig: PlayableCharacterConfig = {
     const cast = char.shinra;
     const releasing = cast?.released || (char.shinraVoiceUntil ?? 0) > frame.time;
     if (!cast && !releasing) return;
-    const elapsed = C.cast + C.release - char.skillDurationLeft;
-    const index = Math.min(C.dialogue.length - 1, Math.max(0, Math.floor(elapsed / C.cast * C.dialogue.length)));
+    const castDuration = cast?.castDuration ?? C.legacyCast;
+    const elapsed = castDuration + C.release - char.skillDurationLeft;
+    const index = Math.min(C.dialogue.length - 1, Math.max(0, Math.floor(elapsed / castDuration * C.dialogue.length)));
     const caption = releasing ? C.releaseLine : C.dialogue[index];
     const y = height * 0.145;
     const fontSize = Math.min(releasing ? 30 : 20, width * 0.053);
@@ -193,7 +195,8 @@ export const chanhwiConfig: PlayableCharacterConfig = {
   getStatusEffects(char: Chanhwi) {
     return char.shinra ? [status(char, char.shinra.released ? '신라천정' : '척력 장벽',
       char.shinra.released ? char.skillDurationLeft : char.skillDurationLeft - C.release,
-      char.shinra.released ? C.release : C.cast)] : [];
+      char.shinra.released ? C.release : char.shinra.castDuration ?? C.legacyCast,
+      char.shinra.released ? 'effect' : 'buff')] : [];
   },
   // #endregion
 };

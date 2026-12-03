@@ -29,7 +29,7 @@ import { CHARACTER_EQUIPMENT_FIT } from "./maingame/equipmentFit";
 import { getRemainingTeamHp } from "./maingame/matchResults";
 import { SKILL_TRIGGER_LABELS } from "./characters/characterStats";
 import { rosterId, summonOwnerId } from "./characters/targeting";
-import { getCharacterStatusEffects } from "./maingame/statusEffects";
+import { createStatusList, getCharacterStatusEffects } from "./maingame/statusEffects";
 import { initPatchNotesSubscription, convexClient } from "./convexClient";
 import { api } from "../convex/_generated/api";
 
@@ -1016,7 +1016,7 @@ function getBattleBaseStatCard(fighter: CharacterState) {
 }
 
 // Update HUD lists
-function updateHUD(characters: CharacterState[]) {
+function updateHUD(characters: CharacterState[], combatTime: number) {
   // 분신(eunsu_clone)은 플레이어가 아니므로 생존자 수 카운트에서 제외
   const aliveCount = characters.filter(
     (c) => !c.isDead && !summonOwnerId(c),
@@ -1100,14 +1100,7 @@ function updateHUD(characters: CharacterState[]) {
     const skillPercent = char.skillGauge;
     const profile = registeredCharacters.get(rosterId(char))?.profile;
     const isSkillReady = char.skillGauge >= 100;
-    const statusEffects = char.isDead ? [] : getCharacterStatusEffects(char);
-    const statusBadges = statusEffects.map((effect) => `
-      <span class="hud-status-chip" style="--status-color: ${effect.color}">
-        <span class="hud-status-icon">${effect.icon}</span>
-        <span>${effect.label}</span>
-        <strong>${Math.max(0, effect.timeLeft).toFixed(1)}s</strong>
-      </span>
-    `).join("");
+    const statusEffects = getCharacterStatusEffects(char, combatTime, characters);
     const inventory = char.battleItems;
     const itemDetails = (inventory?.equipment ?? []).map((item) => {
       const effect = item.effect;
@@ -1159,17 +1152,16 @@ function updateHUD(characters: CharacterState[]) {
           <div class="bar bar-skill" style="width: ${skillPercent}%; background: ${char.isDead ? "#333" : isSkillReady ? "#ffd700" : ""};"></div>
         </div>
       </div>
-      ${statusBadges || battleStats || itemDetails ? `<div class="hud-effects">
-        ${statusBadges ? `<div class="hud-status-list">${statusBadges}</div>` : ""}
+      ${battleStats || itemDetails ? `<div class="hud-effects">
         ${battleStats ? `<div class="hud-equipment-stats"><strong>장비 적용</strong> 공격력 ${formatCombatNumber(battleStats.attackPower)} · 방어력 ${formatCombatNumber(getDefense(char))} · 평타 치명타율 ${formatCombatNumber(battleStats.criticalChance * 100)}%</div>` : ""}
         ${itemDetails ? `<dl class="hud-item-details battle-equipment-grid" aria-label="시작 장비">${itemDetails}</dl>` : ""}
       </div>` : ""}
-      ${isSkillReady && !char.isDead ? '<div class="skill-indicator">READY</div>' : ""}
-      ${char.skillActive && !char.isDead ? '<div class="skill-indicator" style="color: #ff3366;">ACTIVE</div>' : ""}
     `;
 
     const baseStatCard = getBattleBaseStatCard(char);
-    if (baseStatCard) item.querySelector(".hud-info")?.after(baseStatCard);
+    const statusList = statusEffects.length ? createStatusList(statusEffects) : null;
+    const details = [statusList, baseStatCard].filter((section) => section != null);
+    item.querySelector(".hud-info")?.after(...details);
     hudList.appendChild(item);
   });
 }

@@ -14,7 +14,7 @@ import { DUEL_FRAME_RATE, encodeDuelFrame } from "./duelPlayback";
 import type { DuelFrame, FloatingText, Particle } from "./duelPlayback";
 import { checkWallCollision, isPositionLocked, keepBodyInsideArena, limitMinSpeed, recoverFlightSpeed, resolveCollision, separateStartingPositions } from "./physics";
 import { finalizeMatchResults, getRemainingTeamHp } from "./matchResults";
-import { getCharacterStatusEffects } from "./statusEffects";
+import { DAMAGE_IMPACT_SECONDS, drawDamageImpact, type DamageImpact } from "./damageImpact";
 import {
   advanceBattleItems, applyEquipmentShield, clearEquipmentOnDeath, equipStartingItems, getBasicAttackStats,
   getDefense, getItemAttackInterval, isItemDamage, itemChargeMultiplier, itemKnockbackMultiplier, itemMovementMultiplier,
@@ -88,6 +88,7 @@ export class GameLounge {
   private characters: CharacterState[] = [];
   private particles: Particle[] = [];
   private floatingTexts: FloatingText[] = [];
+  private damageImpacts: DamageImpact[] = [];
   private recordingDuel = false;
   private reducedEffects = false;
   private playbackEffects = new Map<string, HTMLElement>();
@@ -143,7 +144,7 @@ export class GameLounge {
   private preloadedImages: Map<string, HTMLImageElement> = new Map();
 
   // 이벤트 콜백
-  private onUpdateHUD: (chars: CharacterState[]) => void;
+  private onUpdateHUD: (chars: CharacterState[], time: number) => void;
   private onGameEnd: (
     winner: CharacterState | null,
     allChars: CharacterState[],
@@ -161,7 +162,7 @@ export class GameLounge {
 
   constructor(
     canvas: Pick<HTMLCanvasElement, "width" | "height"> | HTMLCanvasElement,
-    onUpdateHUD: (chars: CharacterState[]) => void,
+    onUpdateHUD: (chars: CharacterState[], time: number) => void,
     onGameEnd: (
       winner: CharacterState | null,
       allChars: CharacterState[],
@@ -363,7 +364,6 @@ export class GameLounge {
     if (isAboveThreshold && !char.wasAboveKnockbackThreshold) {
       char.knockbackInertiaLeft = this.knockbackInertiaDuration;
       this.observe?.({ type: "knockback", fighter: char });
-      this.floatingTexts.push({ x: char.x, y: char.y - 48, text: '💨 충격 관성', color: '#b7fbff', life: 0.55 });
     }
     char.wasAboveKnockbackThreshold = isAboveThreshold;
     if ((char.knockbackInertiaLeft ?? 0) > 0) {
@@ -613,6 +613,7 @@ export class GameLounge {
     this.simulationSpeed = simulationSpeed;
     this.particles = [];
     this.floatingTexts = [];
+    this.damageImpacts = [];
     this.prepTimer = 3.0;
     this.isPrepared = false;
     this.isRunning = true;
@@ -655,7 +656,7 @@ export class GameLounge {
     });
 
     this.onCountdown(3);
-    this.onUpdateHUD(this.characters);
+    this.onUpdateHUD(this.characters, this.combatTime);
 
     if (this.animationFrameId) {
       cancelAnimationFrame(this.animationFrameId);
@@ -685,6 +686,7 @@ export class GameLounge {
             characters: this.characters,
             particles: this.particles,
             floatingTexts: this.floatingTexts,
+            damageImpacts: this.damageImpacts,
             initialAngles,
             prepSeconds: Math.max(0, this.prepTimer),
             roundTimer: this.roundTimer,
@@ -706,14 +708,17 @@ export class GameLounge {
   public stepHeadless(dt: number) {
     if (!this.headless || !Number.isFinite(dt) || dt <= 0) throw new Error("Headless steps require a positive finite duration");
     this.advance(dt, true);
-    if (this.isRunning && this.isPrepared) this.onUpdateHUD(this.characters);
+    if (this.isRunning && this.isPrepared) this.onUpdateHUD(this.characters, this.combatTime);
     return { ended: this.isGameOver, remaining: this.roundTimer, winnerId: this.winnerCharacter?.id ?? null };
   }
 
   public renderDuelFrame(frame: DuelFrame, configs: Map<string, CharacterConfig>) {
     this.characters = frame.characters;
     this.particles = frame.particles;
-    this.floatingTexts = frame.floatingTexts;
+    this.damageImpacts = frame.damageImpacts ?? [];
+    this.floatingTexts = frame.damageImpacts === undefined ? frame.floatingTexts.filter((text) =>
+      !((text.color === "#ffcc00" || text.color === "#ff3366") && /(?:^| )-?\d+(?:\.\d+)?$/.test(text.text)))
+      : frame.floatingTexts;
     this.initialAngles = new Map(frame.initialAngles);
     this.isPrepared = frame.prepSeconds <= 0;
     this.roundTimer = frame.roundTimer;
@@ -726,6 +731,7 @@ export class GameLounge {
       char.onRenderExtra = config?.onRenderExtra;
       char.onRenderOverlay = config?.onRenderOverlay;
       char.getStatusEffects = config?.getStatusEffects;
+      char.getStatusEffectsOnTarget = config?.getStatusEffectsOnTarget;
       this.preloadImage(char.image);
       if (this.arenaEffects && config?.onPlaybackEffects) {
         const effect = config.onPlaybackEffects(char, this.playbackEffects.get(char.id), this.arenaEffects, this.canvas);
@@ -734,6 +740,7 @@ export class GameLounge {
       }
     }
     this.render();
+    this.onUpdateHUD(this.characters, this.combatTime);
   }
 
   /**
@@ -759,7 +766,7 @@ export class GameLounge {
     const elapsed = Math.max(0, Math.min(MAX_BROWSER_FRAME, (timestamp - this.lastTime) / 1000));
     this.lastTime = timestamp;
     this.advance(elapsed * this.simulationSpeed, false);
-    if (this.isRunning && this.isPrepared) this.onUpdateHUD(this.characters);
+    if (this.isRunning && this.isPrepared) this.onUpdateHUD(this.characters, this.combatTime);
     this.render();
 
     if (this.isRunning) this.animationFrameId = requestAnimationFrame(this.loop.bind(this));
@@ -1144,7 +1151,12 @@ export class GameLounge {
       }
     }
 
-    // 5. 데미지 텍스트 팝업 업데이트
+    for (let index = this.damageImpacts.length - 1; index >= 0; index--) {
+      this.damageImpacts[index].life -= dt;
+      if (this.damageImpacts[index].life <= 0) this.damageImpacts.splice(index, 1);
+    }
+
+    // 전투 알림 텍스트 업데이트
     for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
       const ft = this.floatingTexts[i];
       ft.y -= 1.2 * dt * 60;
@@ -1233,7 +1245,7 @@ export class GameLounge {
     if (!this.headless) console.table(stats);
     this.log(`=========================================\n`);
 
-    this.onUpdateHUD(this.characters);
+    this.onUpdateHUD(this.characters, this.combatTime);
     this.onGameEnd(this.winnerCharacter, this.characters, endedByTimeLimit);
   }
 
@@ -1248,10 +1260,10 @@ export class GameLounge {
       attacker.replaceBasicAttack(attacker, target, context);
     } else {
       const { damage, critical } = rollBasicAttack(getBasicAttackStats(attacker), this.combatRandom);
-      const event: DamageEvent | undefined = critical ? { kind: DEFAULT_BASIC_DAMAGE_KIND, text: "✦ 기본 공격 치명타" } : undefined;
+      const event: DamageEvent | undefined = critical ? { kind: DEFAULT_BASIC_DAMAGE_KIND, text: "✦ 기본 공격 치명타", critical: true } : undefined;
       const didDamage = this.dealHpDamage(attacker, target, damage, event) > 0;
       attacker.onBasicAttack?.(attacker, target, context, didDamage);
-      this.renderBasicAttackImpact(attacker, target);
+      if (didDamage) this.renderBasicAttackImpact(attacker, target);
     }
 
     if (!attacker.skillActive && attacker.skillChargeFromCombat !== false) {
@@ -1392,14 +1404,17 @@ export class GameLounge {
         `⚔️ [${customText || "기본공격"}] ${attacker.name} ➡️ ${target.name} | ${shownDamage} 피해${matchupText} (HP: ${shownHp}/${target.maxHp})`,
         "damage",
       );
+    }
 
-      const damageLabel = shownDamage === "0" ? shownDamage : `-${shownDamage}`;
-      this.floatingTexts.push({
-        x: target.x + (this.visualRandom() - 0.5) * 20,
-        y: target.y - 20,
-        text: customText ? `${customText} ${damageLabel}` : damageLabel,
-        color: customText ? "#ffcc00" : "#ff3366",
-        life: 1.0,
+    if (statDamage > 0 && (!this.headless || this.recordingDuel)) {
+      this.damageImpacts.push({
+        x: target.x,
+        y: target.y - (target.airborneHeight ?? 0),
+        radius: target.radius,
+        angle: Math.atan2(target.y - attacker.y, target.x - attacker.x),
+        strength: Math.min(1, statDamage / target.maxHp * 4),
+        life: DAMAGE_IMPACT_SECONDS,
+        kind: kind === "attrition" ? "attrition" : event.critical ? "critical" : fromSkill ? "skill" : "hit",
       });
     }
 
@@ -1556,35 +1571,6 @@ export class GameLounge {
         maxLife: 35,
       });
     }
-  }
-
-  private renderStatusEffects(char: CharacterState, currentRadius: number) {
-    const effects = getCharacterStatusEffects(char, true);
-    if (effects.length === 0) return;
-
-    const width = Math.max(82, currentRadius * 2.7);
-    const height = 23;
-    const baseY = char.y - currentRadius - 35 - effects.length * (height + 5);
-    this.ctx.save();
-    this.ctx.textAlign = 'left';
-    this.ctx.textBaseline = 'middle';
-    effects.forEach((effect, index) => {
-      const y = baseY + index * (height + 5);
-      this.ctx.fillStyle = 'rgba(5, 5, 16, 0.94)';
-      this.ctx.fillRect(char.x - width / 2, y, width, height);
-      this.ctx.fillStyle = effect.color;
-      this.ctx.fillRect(char.x - width / 2, y + height - 5, width * Math.max(0, Math.min(1, effect.timeLeft / Math.max(effect.duration, 0.01))), 5);
-      this.ctx.strokeStyle = `${effect.color}aa`;
-      this.ctx.lineWidth = 2;
-      this.ctx.strokeRect(char.x - width / 2, y, width, height);
-      this.ctx.fillStyle = '#fff';
-      this.ctx.font = 'bold 12px Orbit';
-      this.ctx.fillText([effect.icon, effect.label].filter(Boolean).join(" "), char.x - width / 2 + 6, y + 9);
-      this.ctx.textAlign = 'right';
-      this.ctx.fillText(`${Math.max(0, effect.timeLeft).toFixed(1)}s`, char.x + width / 2 - 6, y + 9);
-      this.ctx.textAlign = 'left';
-    });
-    this.ctx.restore();
   }
 
   private renderArenaTimers() {
@@ -1841,7 +1827,6 @@ export class GameLounge {
 
       // 캐릭터 고유 렌더링 확장 훅 위임 (코딩진행바, 기절별 등)
       char.onRenderExtra?.(char, this.ctx, currentRadius, visuals);
-      this.renderStatusEffects(char, currentRadius);
 
       // 2-B. 팀전 소속 머리 위 텍스트 라벨 렌더링
       if (!char.isDead) {
@@ -1978,6 +1963,8 @@ export class GameLounge {
       this.ctx.restore();
     });
 
+    for (const impact of this.damageImpacts) drawDamageImpact(this.ctx, impact, this.reducedEffects);
+
     // 5. 파티클 렌더링
     if (!this.reducedEffects) this.particles.forEach((p) => {
       this.ctx.save();
@@ -2002,7 +1989,7 @@ export class GameLounge {
     });
 
 
-    // 8. 데미지 플로팅 텍스트 렌더링
+    // 스킬과 전투 알림 텍스트 렌더링
     this.ctx.save();
     this.ctx.font = 'bold 15px "Orbit", sans-serif';
     this.ctx.textAlign = "center";

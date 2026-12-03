@@ -1,7 +1,7 @@
 import type { CharacterBehaviorContext, CharacterState, PlayableCharacterConfig } from '../character.interface';
 
 import { predictBounce } from '../kinetics';
-import { scaleSkillDistance, absorb, degrees, distance, findSkillEnemy, advanceShot, clock, direction, isOrdinary, line, meter, percent, renderShot, shoot, skillHit, type Shot } from '../combatActions';
+import { status, scaleSkillDistance, absorb, degrees, distance, findSkillEnemy, advanceShot, clock, direction, isOrdinary, line, meter, percent, renderShot, shoot, skillHit, type Shot } from '../combatActions';
 import { arcs, aura, diamond, path, polar, visualPhase } from '../combatVisuals';
 
 // #region TYPES
@@ -137,6 +137,10 @@ export const jiwooConfig: PlayableCharacterConfig = {
       diamond(canvas, char.echo, char.echo.radius + 4, '#f0e6ff', heading, 3);
       renderShot(canvas, char.echo, '#d4baff');
     }
+  },
+  getStatusEffects(char: Jiwoo) {
+    if (char.phase === 'guard') return [status(char, '거울 방어', char.skillDurationLeft, C.guard, 'buff')];
+    return char.phase === 'recover' ? [status(char, '재정비', char.skillDurationLeft, C.recovery)] : [];
   },
   // #endregion
 };

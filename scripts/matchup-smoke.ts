@@ -8,7 +8,8 @@ import { summonOwnerId } from '../src/characters/targeting';
 import { formatCombatNumber } from '../src/formatCombatNumber';
 import { BATTLE_STEP, GameLounge } from '../src/maingame/gameLounge';
 import { encodeDuelFrame, restoreDuelReferences, type DuelFrame } from '../src/maingame/duelPlayback';
-import { checkWallCollision, resolveCollision } from '../src/maingame/physics';
+import { checkWallCollision, isPositionLocked, resolveCollision } from '../src/maingame/physics';
+import { getCharacterStatusEffects } from '../src/maingame/statusEffects';
 
 const arena = { width: 800, height: 600 };
 const roster = new Map(availableCharacters.map((config) => [config.id, config]));
@@ -140,6 +141,9 @@ assert.ok(character('yoji').damageSources.every(({ kind }) => kind !== 'gossip')
   close(duel.enemy.hp, 492);
   close(duel.bystander.hp, 500);
   close(duel.enemy.vx, 8);
+  assert.ok(getCharacterStatusEffects(duel.enemy, 0, duel.ctx.characters)
+    .some(({ label, category }) => label === '잔류 포격 지대' && category === 'debuff'));
+  assert.deepEqual(getCharacterStatusEffects(duel.bystander, 0, duel.ctx.characters), []);
   duel.update(0.52);
   close(duel.enemy.hp, 492);
   duel.update(0.27);
@@ -164,15 +168,21 @@ assert.ok(character('yoji').damageSources.every(({ kind }) => kind !== 'gossip')
   assert.equal(duel.canCast(), true);
   duel.cast();
   close(duel.strike(30), 1);
-  caster.x += 10;
-  caster.onAfterPhysics?.(caster, duel.ctx);
+  assert.equal(isPositionLocked(caster), true);
+  const overlappingEnemy = { ...near, x: caster.x + caster.radius, y: caster.y, vx: -6 };
+  assert.ok(resolveCollision(caster, overlappingEnemy, 1, false, () => 0.5, arena, 0, 1));
   close(caster.x, 100);
+  const [barrier] = getCharacterStatusEffects(caster, 0, duel.ctx.characters);
+  assert.equal(barrier.category, 'buff');
+  close(barrier.timeLeft, 5);
   assert.equal(caster.canBasicAttack?.(caster), false);
-  duel.update(14.9);
+  duel.update(5 - BATTLE_STEP);
   assert.ok([near, middle, far, ally].every((target) => target.hp === 500));
-  duel.update(0.12);
+  duel.update(BATTLE_STEP);
   assert.deepEqual([near, middle, far, ally].map((target) => target.hp), [15, 90, 190, 500]);
   assert.ok([near, middle, far].every((target) => target.isStunned && target.stunTimeLeft === 1.8));
+  assert.ok(getCharacterStatusEffects(near, 5, duel.ctx.characters)
+    .some(({ label, category }) => label === '기절' && category === 'debuff'));
   assert.equal(ally.isStunned, false);
   duel.update(0.45);
   assert.equal(caster.skillActive, false);
@@ -457,4 +467,7 @@ const second = recording.recordDuel(input, 20261207);
 assert.equal(first.winnerId, second.winnerId);
 assert.deepEqual(first.frames, second.frames);
 assert.ok(first.frames.length > 90);
+const frames = first.frames.map((frame) => JSON.parse(frame) as DuelFrame);
+assert.ok(frames.some((frame) => frame.damageImpacts?.some((impact) => impact.life > 0)));
+assert.ok(frames.every((frame) => !frame.floatingTexts.some((text) => /(?:^| )-\d+(?:\.\d+)?$/.test(text.text))));
 console.log('Verified all 19 mechanics, damage matchups, team boundaries, collision, 30/60/120 Hz inputs and seeded replays.');

@@ -1,4 +1,4 @@
-import type { CharacterBehaviorContext, CharacterState } from './character.interface';
+import type { CharacterBehaviorContext, CharacterState, CharacterStatusEffect } from './character.interface';
 import type { DamageKind, MatchupDamageKind } from './damageMatchups';
 import { steerVelocity } from './kinetics';
 import { isEnemy } from './targeting';
@@ -74,8 +74,9 @@ export function absorb(damage: number, budget: number, fraction = 1) {
   return { absorbed, finalDamage: damage - absorbed, blocked: damage <= absorbed };
 }
 
-export function status(char: CharacterState, label: string, remaining: number, duration = remaining) {
-  return { label, icon: '', timeLeft: remaining, duration, color: char.color };
+export function status(char: CharacterState, label: string, remaining = 0, duration = remaining,
+  category: CharacterStatusEffect['category'] = 'effect'): CharacterStatusEffect {
+  return { label, icon: '', timeLeft: remaining, duration, color: char.color, category };
 }
 
 export function ring(canvas: CanvasRenderingContext2D, center: Point, radius: number, color: string, warning = false) {

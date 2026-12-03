@@ -1,7 +1,7 @@
 import type { CharacterState, PlayableCharacterConfig } from '../character.interface';
 import { isEnemy } from '../targeting';
 
-import { scaleSkillDistance, clock, distance, findSkillEnemy, label, markTarget, percent, skillHit, updateMarks, type TimedMark } from '../combatActions';
+import { status, scaleSkillDistance, clock, distance, findSkillEnemy, label, markTarget, percent, skillHit, updateMarks, type TimedMark } from '../combatActions';
 import { arc, aura, disc, polar, visualPhase } from '../combatVisuals';
 
 // #region TYPES
@@ -113,6 +113,21 @@ export const seyeonConfig: PlayableCharacterConfig = {
       for (let i = 0; i < mark.count; i++) disc(canvas, { x: mark.point.x + (i - (mark.count - 1) / 2) * 7, y: mark.point.y }, 2.5, '#ffc5ef');
       label(canvas, { x: mark.point.x, y: mark.point.y - 7 }, mark.count === C.marks ? '♥' : '♪', '#ff9fda');
     }
+  },
+  getStatusEffects(char: Seyeon) {
+    if (!char.skillActive) return [];
+    const beats = char.beats ?? 0;
+    return [status(char, `리듬 ${beats}/${C.beats}`), ...(beats % 2 === 1
+      ? [status(char, '리듬 가속', char.beatTimer, C.spacing, 'buff')] : [])];
+  },
+  getStatusEffectsOnTarget(source: Seyeon, target, time) {
+    const slow = (source.slows?.[target.id] ?? 0) - time;
+    const mark = source.marks?.[target.id];
+    return [
+      ...(slow > 0 ? [status(source, '리듬 감속', slow, C.slowTime, 'debuff')] : []),
+      ...(mark && mark.expires > time
+        ? [status(source, `리듬 표식 ${mark.count}/${C.marks}`, mark.expires - time, C.markLife, 'debuff')] : []),
+    ];
   },
   // #endregion
 };

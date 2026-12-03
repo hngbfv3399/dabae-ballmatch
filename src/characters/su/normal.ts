@@ -2,7 +2,7 @@ import type { CharacterBehaviorContext, CharacterState, PlayableCharacterConfig 
 import { predictBounce } from '../kinetics';
 import { isEnemy } from '../targeting';
 
-import { scaleSkillDistance, advanceShot, aim, clock, CRUISE_SPEED, degrees, direction, distance, findSkillEnemy, isInterrupted, line, renderShot, setHeading, shoot, skillHit, type Point, type Shot } from '../combatActions';
+import { status, scaleSkillDistance, advanceShot, aim, clock, CRUISE_SPEED, degrees, direction, distance, findSkillEnemy, isInterrupted, line, renderShot, setHeading, shoot, skillHit, type Point, type Shot } from '../combatActions';
 import { arcs, aura, path, polar, reticle, visualPhase } from '../combatVisuals';
 
 // #region TYPES
@@ -148,6 +148,12 @@ export const suConfig: PlayableCharacterConfig = {
     const angle = char.lockedAngle ?? direction(char, char.aimPoint);
     line(canvas, char, polar(char, angle, scaleSkillDistance(char, C.range)), '#ff628e', char.lockedAngle === undefined ? 1.5 : 3, true);
     reticle(canvas, char.aimPoint, 14, '#ffd2e0', visualPhase(frame, 0.75));
+  },
+  getStatusEffects(char: Su, time = 0) {
+    if (char.phase === 'aim') return [status(char, '데드아이 조준', char.skillDurationLeft, C.windup)];
+    if (char.phase === 'escape') return [status(char, '사격 후 이탈', char.skillDurationLeft, C.escape)];
+    const retry = (char.recoveryUntil ?? 0) - time;
+    return retry > 0 ? [status(char, '재조준 대기', retry, C.retryDelay)] : [];
   },
   // #endregion
 };

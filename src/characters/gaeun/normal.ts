@@ -2,7 +2,7 @@ import type { CharacterBehaviorContext, CharacterState, PlayableCharacterConfig 
 import { isEnemy } from '../targeting';
 import { predictBounce } from '../kinetics';
 
-import { scaleSkillDistance, CRUISE_SPEED, degrees, direction, distance, findSkillEnemy, insideArena, isInterrupted, isOrdinary, line, meter, percent, point, ring, setHeading, skillHit, type Point } from '../combatActions';
+import { status, scaleSkillDistance, CRUISE_SPEED, degrees, direction, distance, findSkillEnemy, insideArena, isInterrupted, isOrdinary, line, meter, percent, point, ring, setHeading, skillHit, type Point } from '../combatActions';
 import { arc, arcs, aura, chevron, path, polar, visualPhase } from '../combatVisuals';
 
 // #region TYPES
@@ -153,6 +153,10 @@ export const gaeunConfig: PlayableCharacterConfig = {
     path(canvas, [left, tail, right], '#d8eefe', 3, 0.78);
     line(canvas, char, char.flight.destination, '#e0d7ff', 1.5, true);
     chevron(canvas, char.flight.destination, heading, 10, '#f4efff');
+  },
+  getStatusEffects(char: Gaeun) {
+    if (char.flight) return [status(char, '공중 회피', char.flight.remaining, C.airtime, 'buff')];
+    return char.exposed ? [status(char, '착지 후 피해 증가', char.exposed, C.recovery, 'debuff')] : [];
   },
   // #endregion
 };

@@ -2,7 +2,7 @@ import type { CharacterBehaviorContext, CharacterState, PlayableCharacterConfig 
 import { isEnemy } from '../targeting';
 import { distanceToSegment } from '../kinetics';
 
-import { scaleSkillDistance, aim, clock, degrees, distance, findSkillEnemy, isInterrupted, line, percent, point, safePosition, skillHit } from '../combatActions';
+import { status, scaleSkillDistance, aim, clock, degrees, distance, findSkillEnemy, isInterrupted, line, percent, point, safePosition, skillHit } from '../combatActions';
 import { arcs, aura, beam, diamond, reticle, visualPhase } from '../combatVisuals';
 
 // #region TYPES
@@ -174,6 +174,12 @@ export const eunsuConfig: PlayableCharacterConfig = {
       reticle(canvas, char, radius + 6, '#ffdcfb');
       reticle(canvas, clone, clone.radius + 6, '#ffdcfb');
     }
+  },
+  getStatusEffects(char: Eunsu, time = 0) {
+    if (!char.clone || char.clone.isDead || !char.expires || char.expires <= time) return [];
+    const swap = (char.swapsAt ?? 0) - time;
+    return [status(char, '분신', char.expires - time, C.lifetime),
+      ...(swap > 0 ? [status(char, '위치 교환 예고', swap, C.swapWarning)] : [])];
   },
   // #endregion
 };

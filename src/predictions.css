@@ -137,3 +137,18 @@
 .prediction-panel .prediction-result { color: #a4f3ce; font-weight: 800; }
 .prediction-panel .prediction-error { color: #ffb3c2; }
 .prediction-error, .prediction-previous { margin-bottom: 0.75rem; }
+.prediction-live-status:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.prediction-live-status > div {
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  font-size: 0.78rem;
+}

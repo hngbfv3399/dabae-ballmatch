@@ -32,6 +32,7 @@ export interface DamageEvent {
   kind: DamageKind;
   text?: string;
   fromSkill?: boolean;
+  critical?: boolean;
   knockback?: boolean;
 }
 

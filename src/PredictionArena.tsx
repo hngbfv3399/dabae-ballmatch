@@ -10,6 +10,7 @@ import { describeRecordedEquipment, ITEM_GRADES } from "./maingame/equipmentCata
 import { DUEL_FRAME_RATE, restoreDuelReferences } from "./maingame/duelPlayback";
 import type { DuelFrame } from "./maingame/duelPlayback";
 import { GameLounge } from "./maingame/gameLounge";
+import { createStatusList, getCharacterStatusEffects } from "./maingame/statusEffects";
 import { defaultArena } from "./maps";
 
 const configs = new Map(availableCharacters.map((character) => [character.id, character]));
@@ -17,6 +18,7 @@ const configs = new Map(availableCharacters.map((character) => [character.id, ch
 export function PredictionArena({ roundId, startsAt }: { roundId: Id<"predictionRounds">; startsAt: number }) {
   const url = useQuery(api.predictions.getPlayback, { roundId });
   const canvas = useRef<HTMLCanvasElement>(null);
+  const statusPanel = useRef<HTMLDivElement>(null);
   const [countdown, setCountdown] = useState<number>();
   const [startingFighters, setStartingFighters] = useState<DuelFrame["characters"]>([]);
   const [error, setError] = useState(false);
@@ -37,7 +39,21 @@ export function PredictionArena({ roundId, startsAt }: { roundId: Id<"prediction
       const frames: DuelFrame[] = JSON.parse(strFromU8(gunzipSync(data)));
       if (!frames.length) throw new Error("The match has no frames");
       setStartingFighters(frames[0].characters.filter((fighter) => !summonOwnerId(fighter)));
-      arena = new GameLounge(surface, () => {}, () => {}, () => {});
+      arena = new GameLounge(surface, (fighters, time) => {
+        const panel = statusPanel.current;
+        if (!panel) return;
+        const visible = fighters.filter((fighter) => !summonOwnerId(fighter)).flatMap((fighter) => {
+          const effects = getCharacterStatusEffects(fighter, time, fighters);
+          if (!effects.length) return [];
+          const card = panel.ownerDocument.createElement("div");
+          const name = panel.ownerDocument.createElement("strong");
+          name.textContent = fighter.name;
+          card.append(name, createStatusList(effects));
+          return [card];
+        });
+        panel.replaceChildren(...visible);
+        panel.hidden = visible.length === 0;
+      }, () => {}, () => {});
       let lastFrame = -1;
       let lastCountdown: number | undefined;
       const restored = new WeakSet<DuelFrame>();
@@ -101,6 +117,7 @@ export function PredictionArena({ roundId, startsAt }: { roundId: Id<"prediction
           </div>
         )}
       </div>
+      {!error && <div className="prediction-live-status" ref={statusPanel} role="group" aria-label="참가자 상태 효과" hidden />}
       {!error && url && startingFighters.length > 0 && (
         <section aria-label="참가자 기본 스탯">
           <h3 className="battle-stat-heading">기본 스탯</h3>

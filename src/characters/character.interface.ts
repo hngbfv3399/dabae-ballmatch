@@ -5,6 +5,7 @@ export type CrowdControlType = 'stun' | 'confusion' | 'charm';
 
 export interface CharacterStatusEffect {
   sourceId?: string;
+  category?: 'buff' | 'debuff' | 'effect';
   icon: string;
   label: string;
   timeLeft: number;
@@ -129,7 +130,8 @@ export interface CharacterConfig {
   onRenderOverlay?: (char: CharacterState, canvasCtx: CanvasRenderingContext2D, canvasWidth: number, canvasHeight: number, frame: BattleVisualFrame) => void;
   onPlaybackEffects?: (char: CharacterState, element: HTMLElement | undefined, layer: HTMLElement,
     arena: { width: number; height: number }) => HTMLElement | null;
-  getStatusEffects?: (char: CharacterState) => CharacterStatusEffect[];
+  getStatusEffects?: (char: CharacterState, time?: number) => CharacterStatusEffect[];
+  getStatusEffectsOnTarget?: (source: CharacterState, target: CharacterState, time: number) => CharacterStatusEffect[];
 
   // === Targeting Hook ===
   // Return false to exclude this character from being targeted by enemies.

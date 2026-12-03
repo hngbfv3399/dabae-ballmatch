@@ -1,7 +1,7 @@
 import type { CharacterBehaviorContext, CharacterState, PlayableCharacterConfig } from '../character.interface';
 
 import { getBasicAttackStats, rollBasicAttack } from '../../maingame/battleItems';
-import { advanceShot, degrees, direction, findSkillEnemy, firstShotContact, label, moveShot, renderShot, shoot, skillHit, type Shot } from '../combatActions';
+import { status, advanceShot, degrees, direction, findSkillEnemy, firstShotContact, label, moveShot, renderShot, shoot, skillHit, type Shot } from '../combatActions';
 import { steerVelocity } from '../kinetics';
 import { arcs, aura, disc, path, polar, visualPhase } from '../combatVisuals';
 
@@ -148,6 +148,9 @@ export const myeongseokConfig: PlayableCharacterConfig = {
       disc(canvas, { x: ball.x + ball.radius * p[0], y: ball.y + ball.radius * p[1] }, 2.3, '#e4ccff');
     }
     label(canvas, { x: ball.x, y: ball.y - ball.radius - 5 }, `반사 ${ball.bounces}`, color);
+  },
+  getStatusEffects(char: Myeongseok) {
+    return char.ball ? [status(char, `볼링공 반사 ${char.ball.bounces}회`, char.skillDurationLeft, C.lifetime)] : [];
   },
   // #endregion
 };

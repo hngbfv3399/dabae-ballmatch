@@ -158,7 +158,10 @@ export const doyunConfig: PlayableCharacterConfig = {
     if ((char.shield ?? 0) > 0) arcs(canvas, char, radius + 11, '#ffe0a3', 5, visualPhase(frame, 1.6), 0.8, 3);
   },
   getStatusEffects(char: Doyun) {
-    return char.phase ? [status(char, { aim: '조준', dash: '돌진', recover: '재정비' }[char.phase], char.skillDurationLeft)] : [];
+    const effects = char.phase ? [status(char, { aim: '조준', dash: '돌진', recover: '재정비' }[char.phase],
+      char.skillDurationLeft, undefined, char.phase === 'recover' ? 'debuff' : 'effect')] : [];
+    if (char.shield && char.shieldLeft) effects.push(status(char, '덩크 보호막', char.shieldLeft, C.shieldTime, 'buff'));
+    return effects;
   },
   // #endregion
 };

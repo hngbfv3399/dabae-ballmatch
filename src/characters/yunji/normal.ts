@@ -2,7 +2,7 @@ import type { CharacterState, PlayableCharacterConfig } from '../character.inter
 import { isEnemy } from '../targeting';
 import { distanceToSegment } from '../kinetics';
 
-import { scaleSkillDistance, direction, aim, clock, CRUISE_SPEED, degrees, findSkillEnemy, isInterrupted, meter, point, setHeading, skillHit, type Point } from '../combatActions';
+import { status, scaleSkillDistance, direction, aim, clock, CRUISE_SPEED, degrees, findSkillEnemy, isInterrupted, meter, point, setHeading, skillHit, type Point } from '../combatActions';
 import { arc, aura, chevron, path, polar, visualPhase } from '../combatVisuals';
 
 // #region TYPES
@@ -151,6 +151,11 @@ export const yunjiConfig: PlayableCharacterConfig = {
       if (!frame.reducedMotion) chevron(canvas, polar(trail.end, heading, visualPhase(frame, 25) % 13), heading, 8, '#ffe0ca');
     }
     if (char.phase === 'slash') aura(canvas, char, radius * 1.45, '#ff8cad', 0.38);
+  },
+  getStatusEffects(char: Yunji) {
+    if (char.phase === 'slash') return [status(char, '월영참', char.skillDurationLeft, C.duration)];
+    if (char.phase === 'recover') return [status(char, '재정비', char.skillDurationLeft, C.recovery)];
+    return char.moonlight ? [status(char, `월광 ${char.moonlight}/${C.cap}`)] : [];
   },
   // #endregion
 };

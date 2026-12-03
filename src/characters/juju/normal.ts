@@ -2,7 +2,7 @@ import type { CharacterBehaviorContext, CharacterState, PlayableCharacterConfig 
 import { isEnemy } from '../targeting';
 import { predictBounce } from '../kinetics';
 
-import { scaleSkillDistance, clock, CRUISE_SPEED, direction, distance, findSkillEnemy, insideArena, isInterrupted, isOrdinary, label, percent, safePosition, skillHit, type Point } from '../combatActions';
+import { status, scaleSkillDistance, clock, CRUISE_SPEED, direction, distance, findSkillEnemy, insideArena, isInterrupted, isOrdinary, label, percent, safePosition, skillHit, type Point } from '../combatActions';
 import { arc, arcs, aura, diamond, disc, path, polar, unitProgress, visualPhase } from '../combatVisuals';
 
 // #region TYPES
@@ -196,6 +196,19 @@ export const jujuConfig: PlayableCharacterConfig = {
       aura(canvas, endpoint, radius * 1.5, '#70ddff', 0.47 * alpha);
       arcs(canvas, endpoint, radius + 6, '#dcf8ff', 4, visualPhase(frame, 1.2), 0.73, 2.6, alpha);
     }
+  },
+  getStatusEffects(char: Juju, time = 0) {
+    const total = C.inward + C.orbit + C.warning;
+    const remaining = char.well ? char.well.started + total - time : 0;
+    if (!char.phase || remaining <= 0) return [];
+    return [status(char, { pull: '블랙홀 인력', orbit: '블랙홀 공전', collapse: '붕괴 예고' }[char.phase], remaining, total)];
+  },
+  getStatusEffectsOnTarget(source: Juju, target, time) {
+    const well = source.well;
+    const total = C.inward + C.orbit + C.warning;
+    if (!well || time >= well.started + total ||
+        distance(well, target) > (well.fieldRadius ?? scaleSkillDistance(source, C.radius))) return [];
+    return [status(source, '블랙홀 범위', well.started + total - time, total, 'debuff')];
   },
   // #endregion
 };

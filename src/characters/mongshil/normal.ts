@@ -2,7 +2,7 @@ import type { CharacterState, PlayableCharacterConfig } from '../character.inter
 import { isEnemy } from '../targeting';
 import { predictBounce } from '../kinetics';
 
-import { scaleSkillDistance, direction, clock, distance, findSkillEnemy, markTarget, point, ring, skillHit, updateMarks, type Point, type TimedMark } from '../combatActions';
+import { status, scaleSkillDistance, direction, clock, distance, findSkillEnemy, markTarget, point, ring, skillHit, updateMarks, type Point, type TimedMark } from '../combatActions';
 import { aura, diamond, disc, path, polar, reticle, visualPhase } from '../combatVisuals';
 
 // #region TYPES
@@ -135,6 +135,23 @@ export const mongshilConfig: PlayableCharacterConfig = {
         path(canvas, [polar(char, angle + offset, 9), polar(char.scissors, angle - offset, 14)], '#f5ffbe', 3);
       }
     }
+  },
+  getStatusEffects(char: Mongshil, time = 0) {
+    const zone = char.toxins;
+    if (!zone || zone.closes <= time) return [];
+    return zone.active ? [status(char, '독성 영역', zone.closes - time, C.duration)]
+      : [status(char, '독성 병 착탄 예고', zone.opens - time, C.warning)];
+  },
+  getStatusEffectsOnTarget(source: Mongshil, target, time) {
+    const mark = source.marks?.[target.id];
+    const zone = source.toxins;
+    const inZone = zone?.active && zone.closes > time && zone.dotBudget > 0 &&
+      zone.centers.some((center) => distance(center, target) <= scaleSkillDistance(source, C.radius));
+    return [
+      ...(mark && mark.expires > time
+        ? [status(source, `촉매 ${mark.count}/${C.markCap}`, mark.expires - time, C.markTime, 'debuff')] : []),
+      ...(inZone ? [status(source, '독성 영역', zone.closes - time, C.duration, 'debuff')] : []),
+    ];
   },
   // #endregion
 };

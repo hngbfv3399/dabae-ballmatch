@@ -182,7 +182,9 @@ export const jihoConfig: PlayableCharacterConfig = {
     label(canvas, { x: char.x, y: char.y - radius - 16 }, char.program ?? (char.phase === 'compile' ? '컴파일' : '디버깅'), color);
   },
   getStatusEffects(char: Jiho) {
-    return char.phase ? [status(char, char.program ?? (char.phase === 'compile' ? '컴파일' : '디버깅'), char.skillDurationLeft)] : [];
+    if (!char.phase) return [];
+    const label = char.program ?? (char.phase === 'compile' ? '컴파일' : '디버깅');
+    return [status(char, label, char.skillDurationLeft, undefined, char.program ? 'buff' : 'effect')];
   },
   // #endregion
 };
