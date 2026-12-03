@@ -36,11 +36,19 @@ export interface CharacterDesignProfile {
   weakness: string;
 }
 
+export type SkillObservation =
+  | { stage: 'opened' }
+  | { stage: 'closed'; reason: 'completed' | 'budget' | 'damage' | 'death' | 'battle-end' }
+  | { stage: 'interrupted'; reason: 'control' | 'death' | 'battle-end' }
+  | { stage: 'pulse'; enemies: number; allocated: number; rawDamage: number };
+
 export interface CharacterBehaviorContext {
   characters: CharacterState[];
   random?: () => number;
   time?: number;
   recordSkillActivation?: (fighter: CharacterState) => void;
+  observeSkill?: (fighter: CharacterState, detail: SkillObservation) => void;
+  captureVisuals?: boolean;
   createParticle: (x: number, y: number, color: string, size?: number, life?: number) => void;
   createExplosion: (x: number, y: number, color: string, count?: number) => void;
   dealDamage: (attacker: CharacterState, target: CharacterState, amount: number, event: DamageEvent) => boolean;
@@ -68,6 +76,7 @@ export interface CharacterConfig {
   physics?: CharacterPhysics;
   id: string;
   name: string;
+  alias?: string;
   image?: string;          // 캐릭터 초상화 이미지 경로 (선택 사항)
   radius?: number;         // 캐릭터별 기본 충돌 반지름
   maxHp: number;
@@ -116,12 +125,13 @@ export interface CharacterConfig {
   onDealDamage?: (attacker: CharacterState, target: CharacterState, damage: number, ctx: CharacterBehaviorContext, event: DamageEvent) => number;
   // Return true to cancel the original CC application.
   onReceiveCrowdControl?: (target: CharacterState, source: CharacterState, type: CrowdControlType, duration: number, ctx: CharacterBehaviorContext) => boolean;
-  onCrowdControlApplied?: (target: CharacterState, type?: CrowdControlType | "restraint") => void;
+  onCrowdControlApplied?: (target: CharacterState, type: CrowdControlType | "restraint", ctx: CharacterBehaviorContext) => void;
   modifyCrowdControlDuration?: (target: CharacterState, duration: number) => number;
 
   // === Death Hook (cleanup when this character dies) ===
   onRevive?: (char: CharacterState) => void;
   onDeath?: (char: CharacterState, killer: CharacterState, ctx: CharacterBehaviorContext) => void;
+  onBattleEnd?: (char: CharacterState, ctx: CharacterBehaviorContext) => void;
 
   // === Render Hooks ===
   // Called before the character circle is drawn (e.g., globalAlpha, glow).

@@ -39,6 +39,9 @@ Convex agent skills for common tasks can be installed by running
 
 ## 캐릭터 설계 및 밸런스 필수 규칙
 
+- 세운의 해·팔·복마어주자를 변경할 때 [세운 상세 설계](docs/game-design/characters/SEUN.md)를 먼저 확인한다.
+- 영역의 경계 연출과 중심 거리 판정을 일치시키고, 필중과 피해 면역을 구분한다. 다중 대상의 개별·전체 원시 피해 예산과 동시 배분을 검증한다.
+- 영역의 준비·유지·종료와 예외 정리를 확인한다. 연출 참격 수는 피해 틱 수와 분리하고, 시전·활성·소진 중 장비와 교전 충전 차단을 검증한다.
 - 캐릭터 추가·수정 전에 [지역 구간 지도](docs/CHARACTERS.md), [전체 로스터](docs/game-design/CHARACTER_ROSTER.md), [공통 전투 표준](docs/game-design/CHARACTER_SYSTEM.md), [신규 생성 절차](docs/game-design/CHARACTER_CREATION_GUIDE.md)를 읽는다.
 - 등록 캐릭터는 `PlayableCharacterConfig`를 사용한다. 피해 유형 7종, 행동·발동·강약점 프로필과 물리 프로필을 제공하고 `CHARACTER_STAT_LIMITS`, `CHARACTER_PHYSICS_LIMITS`의 단위와 범위를 지킨다. UI와 스킬 설명은 런타임 상수와 조건에서 파생시킨다.
 - 캐릭터마다 수치 차이를 넘어 고유 메커니즘, 강점, 약점과 상대가 피하거나 끊을 수 있는 조건을 정의한다. 신규 캐릭터는 전체 로스터와 비교해 유사 동작을 조사하고 테마·행동·물리·스킬이 연결되게 설계한다. [유형 설계 기준](docs/game-design/CHARACTER_ARCHETYPES.md)

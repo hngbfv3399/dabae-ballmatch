@@ -2,6 +2,7 @@ import type {
   CharacterConfig,
   CharacterState,
   CharacterBehaviorContext,
+  SkillObservation,
 } from "../characters/character.interface";
 import { createSeededRandom, deriveBattleSeed } from "./battleRandom";
 import { DEFAULT_BASIC_DAMAGE_KIND, getDamageTakenPercent } from "../characters/damageMatchups";
@@ -40,7 +41,8 @@ const DUEL_APPROACH = {
 export type BattleObservation =
   | { type: "attack" | "skill" | "wall" | "knockback"; fighter: CharacterState }
   | { type: "contact"; first: CharacterState; second: CharacterState }
-  | { type: "damage"; source: CharacterState; target: CharacterState; attempted: number; applied: number; fromSkill: boolean };
+  | { type: "damage"; source: CharacterState; target: CharacterState; attempted: number; applied: number; fromSkill: boolean; event: DamageEvent }
+  | { type: "skill-detail"; fighter: CharacterState; time: number; detail: SkillObservation };
 
 interface RelicGem {
   x: number;
@@ -241,6 +243,7 @@ export class GameLounge {
       this.behaviorContext.arenaWidth = this.canvas.width;
       this.behaviorContext.arenaHeight = this.canvas.height;
       this.behaviorContext.isGameOver = this.isGameOver;
+      this.behaviorContext.captureVisuals = !this.headless || this.recordingDuel;
       return this.behaviorContext;
     }
     return this.behaviorContext = {
@@ -248,6 +251,8 @@ export class GameLounge {
       time: this.combatTime,
       random: this.combatRandom,
       recordSkillActivation: (fighter) => this.observe?.({ type: "skill", fighter }),
+      observeSkill: this.observe ? (fighter, detail) => this.observe?.({ type: "skill-detail", fighter, time: this.combatTime, detail }) : undefined,
+      captureVisuals: !this.headless || this.recordingDuel,
       createParticle: (
         x: number,
         y: number,
@@ -288,7 +293,7 @@ export class GameLounge {
         source.totalCcDuration = (source.totalCcDuration ?? 0) + Math.max(0, duration - previous);
         target.vx = 0;
         target.vy = 0;
-        target.onCrowdControlApplied?.(target, "stun");
+        target.onCrowdControlApplied?.(target, "stun", this.getBehaviorContext());
         return true;
       },
       applyConfusion: (
@@ -308,7 +313,7 @@ export class GameLounge {
         target.confusionRerollTimer = 0;
         target.confusionRerollInterval = rerollInterval;
         source.totalCcDuration = (source.totalCcDuration ?? 0) + Math.max(0, duration - previous);
-        target.onCrowdControlApplied?.(target, "confusion");
+        target.onCrowdControlApplied?.(target, "confusion", this.getBehaviorContext());
         return true;
       },
       applyCharm: (source, target, duration, isReflected = false) => {
@@ -321,14 +326,14 @@ export class GameLounge {
         target.charmedById = source.id;
         target.charmTimeLeft = Math.max(target.charmTimeLeft ?? 0, duration);
         source.totalCcDuration = (source.totalCcDuration ?? 0) + Math.max(0, duration - previous);
-        target.onCrowdControlApplied?.(target, "charm");
+        target.onCrowdControlApplied?.(target, "charm", this.getBehaviorContext());
         return true;
       },
       applyRestraint: (source, target) => {
         if (this.isGameOver || source.isDead || !isEnemy(source, target) || target.airborneHeight ||
           target.isCcImmune || target.restrainedBy) return false;
         target.restrainedBy = source;
-        target.onCrowdControlApplied?.(target, "restraint");
+        target.onCrowdControlApplied?.(target, "restraint", this.getBehaviorContext());
         return true;
       },
       addFloatingText: (
@@ -423,10 +428,17 @@ export class GameLounge {
     this.floatingTexts.push({ x: char.x, y: char.y - 55, text: `💎 보석 ${count}개 드롭`, color: "#c084fc", life: 1.3 });
   }
 
+  private endBattle() {
+    if (this.isGameOver) return;
+    this.isGameOver = true;
+    const context = this.getBehaviorContext();
+    for (const fighter of this.characters) fighter.onBattleEnd?.(fighter, context);
+  }
+
   private finishTeamObjective(winningTeam: 1 | 2) {
     // 목표 판정과 경기 제한시간이 같은 틱에 끝나면 마지막 틱의 HP로 승패를 결정한다.
     if (this.roundTimer === 0) return;
-    this.isGameOver = true;
+    this.endBattle();
     this.gameOverTimer = 2;
     this.winnerCharacter =
       this.characters.find(
@@ -747,6 +759,7 @@ export class GameLounge {
    * 시뮬레이션을 정지합니다.
    */
   public stop() {
+    if (this.isRunning) this.endBattle();
     this.isRunning = false;
     this.arenaEffects?.replaceChildren();
     this.arenaTimers?.panel.remove();
@@ -862,7 +875,7 @@ export class GameLounge {
         const blueTeamAlive = aliveRealPlayers.some((p) => p.teamId === 2);
 
         if (!redTeamAlive || !blueTeamAlive) {
-          this.isGameOver = true;
+          this.endBattle();
           this.gameOverTimer = 2.0;
 
           if (redTeamAlive && !blueTeamAlive) {
@@ -889,7 +902,7 @@ export class GameLounge {
         }
       } else if (!isTeamGame) {
         if (aliveRealPlayers.length <= 1) {
-          this.isGameOver = true;
+          this.endBattle();
           this.gameOverTimer = 2.0; // 2초간 슬로우 모션 및 데스 애니메이션 연출
           this.winnerCharacter = aliveRealPlayers[0] || null;
 
@@ -1200,7 +1213,7 @@ export class GameLounge {
         ? `${this.winnerCharacter.name} 승리 · 남은 체력 ${formatCombatNumber(this.winnerCharacter.hp)} HP`
         : "무승부";
     }
-    this.isGameOver = true;
+    this.endBattle();
     this.onLogMessage?.(`⏱️ [시간초과] ${message}`, this.winnerCharacter ? "skill" : "default");
     this.finishMatch(true);
   }
@@ -1358,7 +1371,7 @@ export class GameLounge {
       );
       finalDamage = result.finalDamage;
       if (result.blocked) {
-        this.observe?.({ type: "damage", source: attacker, target, attempted: attemptedDamage, applied: 0, fromSkill });
+        this.observe?.({ type: "damage", source: attacker, target, attempted: attemptedDamage, applied: 0, fromSkill, event });
         return 0;
       }
     }
@@ -1368,7 +1381,7 @@ export class GameLounge {
     // 가한 피해량/받은 피해량 누적 (즉사 대미지 등으로 인한 전적 인플레이션 방지를 위해 대상의 남은 체력 한도로 제한)
     const statDamage = Math.min(finalDamage, Math.max(0, target.hp));
     recordItemDamage(equipment, equipmentDefense, matchupPercent / 100, statDamage);
-    this.observe?.({ type: "damage", source: attacker, target, attempted: attemptedDamage, applied: statDamage, fromSkill });
+    this.observe?.({ type: "damage", source: attacker, target, attempted: attemptedDamage, applied: statDamage, fromSkill, event });
 
     const ownerId = summonOwnerId(attacker);
     const dmgAttacker = ownerId ? this.characters.find((char) => char.id === ownerId) ?? attacker : attacker;

@@ -1,83 +1,170 @@
-import type { CharacterBehaviorContext, CharacterState, PlayableCharacterConfig } from '../character.interface';
-import { clock, degrees, direction, distance, findSkillEnemy, point, ring, scaleSkillDistance, skillHit, status, type Point } from '../combatActions';
-import { arc, disc, path, polar, unitProgress } from '../combatVisuals';
-import { predictBounce } from '../kinetics';
+import type { CharacterBehaviorContext, CharacterState, PlayableCharacterConfig, SkillObservation } from '../character.interface';
+import { advanceShot, clock, degrees, direction, distance, findSkillEnemy, percent, point, ring, scaleSkillDistance, shoot, skillHit, status, type Point, type Shot } from '../combatActions';
+import { arc, disc, path, polar, unitProgress, visualPhase } from '../combatVisuals';
 import { isEnemy } from '../targeting';
+import { getBasicAttackStats, rollBasicAttack } from '../../maingame/battleItems';
 
 // #region TYPES
-type Crosscut = Point & {
-  heading: number;
-  fired: number;
-  nextAt: number;
-  lastAt?: number;
-  damage: Record<string, number>;
+type Domain = Point & {
+  phase: 'active'; startedAt: number; radius: number; pulses: number;
+  remaining: number; received: number; spent: Record<string, number>;
 };
-type Seun = CharacterState & { crosscut?: Crosscut };
+type Technique = { phase: 'casting'; until: number } | Domain | { phase: 'burnout'; until: number };
+type SlashShot = Shot & { critical: boolean };
+type SlashFlash = Point & { until: number };
+type Collapse = Point & { radius: number; until: number; broken: boolean };
+type LegacyCrosscut = Point & { heading: number; fired: number; nextAt: number; lastAt?: number };
+type Seun = CharacterState & {
+  technique?: Technique; cleaveReadyAt?: number; slashShots?: SlashShot[];
+  slashFlashes?: SlashFlash[]; collapse?: Collapse;
+  crosscut?: LegacyCrosscut;
+};
+type CloseReason = Extract<SkillObservation, { stage: 'closed' }>['reason'];
 // #endregion
 
 // #region CONSTANTS
 const SKILL_CONSTANTS = {
-  stats: { maxHp: 144, attackPower: 14, defense: 0, criticalChance: 0, baseAttackRange: 46, radius: 34, speed: 1.44 },
-  chargeSeconds: 8.5,
-  physics: { mass: 1.04, rebound: 0.98, recovery: 0.98, maxSpeedRatio: 3.15 },
-  damageTakenPercent: { melee: 100, projectile: 102, precision: 105, impact: 100, area: 96, disruption: 100, attrition: 100 },
-  radius: 185, sectorDegrees: 70, turn: degrees(90),
-  windup: 0.65, interval: 0.6, waves: 4, waveDamage: 6, damageCap: 18, flashTime: 0.18,
-  clockEpsilon: 1e-9,
+  stats: { maxHp: 138, attackPower: 12, defense: 0, criticalChance: 0, criticalMultiplier: 1.5, baseAttackRange: 160, radius: 35, speed: 1.32 },
+  physics: { mass: 1.08, rebound: 0.96, recovery: 0.95, maxSpeedRatio: 3.1 },
+  damageTakenPercent: { melee: 95, projectile: 105, precision: 110, impact: 100, area: 95, disruption: 110, attrition: 100 },
+  chargeRate: 10,
+  slash: { name: '해(解)', attackScale: 1, reach: 200, speed: 800, radius: 5, maxRangeScale: 1.08 },
+  cleave: { name: '팔(捌)', attackScale: 0.65, cooldown: 3, hpBase: 130, perHp: 0.04, maxBonus: 2 },
+  cast: { range: 200, time: 0.6, speed: 0.4 },
+  domain: { radius: 220, duration: 4.5, interval: 0.45, maxPulses: 10, damage: 3, hpBase: 130, perHp: 0.025,
+    maxBonus: 1, targetBudget: 40, budget: 90, breakDamage: 22 },
+  burnout: 2, epsilon: 1e-9,
+  visual: { hitTime: 0.16, maxFlashes: 20, slashTrails: 7, collapseTime: 0.42 },
+  legacy: { radius: 185, halfAngle: degrees(35), waveCount: 4, flashTime: 0.18 },
 } as const;
 const C = SKILL_CONSTANTS;
-const HALF_SECTOR = degrees(C.sectorDegrees / 2);
 // #endregion
 
 // #region HELPERS
-function findAimPoint(char: Seun, ctx: CharacterBehaviorContext) {
-  const target = findSkillEnemy(char, ctx, C.radius);
-  if (!target) return;
-  const predicted = predictBounce(target, C.windup, ctx);
-  if (distance(char, predicted) <= scaleSkillDistance(char, C.radius)) return predicted;
+function adaptiveDamage(target: CharacterState, hpBase: number, perHp: number, limit: number) {
+  return Math.min(limit, Math.max(0, (target.maxHp - hpBase) * perHp));
 }
 
-function axis(field: Crosscut, wave: number) {
-  return field.heading + wave % 2 * C.turn;
+function slashRangeFactor(char: CharacterState) {
+  return Math.min(1, C.slash.maxRangeScale / (char.combatScale ?? 1));
 }
 
-function inSectors(field: Crosscut, target: Point, radius: number, heading: number) {
-  const range = distance(field, target);
-  if (range > radius) return false;
-  const projection = (target.x - field.x) * Math.cos(heading) + (target.y - field.y) * Math.sin(heading);
-  return Math.abs(projection) >= range * Math.cos(HALF_SECTOR);
+function flashHit(char: Seun, target: CharacterState, ctx: CharacterBehaviorContext) {
+  if (!ctx.captureVisuals) return;
+  const flashes = char.slashFlashes ??= [];
+  if (flashes.length >= C.visual.maxFlashes) flashes.shift();
+  flashes.push({ x: target.x, y: target.y - (target.airborneHeight ?? 0), until: clock(ctx) + C.visual.hitTime });
 }
 
-function release(char: Seun, field: Crosscut, ctx: CharacterBehaviorContext) {
-  const radius = scaleSkillDistance(char, C.radius);
-  const heading = axis(field, field.fired);
-  for (const target of ctx.characters) {
-    if (char.isDead || ctx.isGameOver) break;
-    if (!isEnemy(char, target) || !inSectors(field, target, radius, heading)) continue;
-    const used = field.damage[target.id] ?? 0;
-    const amount = Math.min(C.waveDamage, C.damageCap - used);
-    if (amount <= 0) continue;
-    field.damage[target.id] = used + amount;
-    skillHit(ctx, char, target, amount, 'area');
+function burnout(char: Seun, ctx: CharacterBehaviorContext, reason: Exclude<CloseReason, 'death' | 'battle-end'> | 'control') {
+  const previous = char.technique;
+  const now = clock(ctx);
+  char.technique = { phase: 'burnout', until: now + C.burnout };
+  if (previous?.phase === 'active') {
+    if (ctx.captureVisuals) char.collapse = { ...point(previous), radius: previous.radius,
+      until: now + C.visual.collapseTime, broken: reason === 'damage' };
+    if (reason !== 'control') ctx.observeSkill?.(char, { stage: 'closed', reason });
+  } else if (reason === 'control') {
+    ctx.observeSkill?.(char, { stage: 'interrupted', reason });
   }
 }
 
-function drawSector(canvas: CanvasRenderingContext2D, center: Point, radius: number,
-  heading: number, color: string, fillOpacity: number, lineOpacity: number) {
-  const start = heading - HALF_SECTOR;
-  const end = heading + HALF_SECTOR;
+function clearTechnique(char: Seun, ctx: CharacterBehaviorContext, reason: 'death' | 'battle-end') {
+  const previous = char.technique;
+  char.technique = char.slashShots = char.slashFlashes = char.collapse = undefined;
+  char.cleaveReadyAt = undefined;
+  char.skillActive = false;
+  if (previous?.phase === 'active') ctx.observeSkill?.(char, { stage: 'closed', reason });
+  if (previous?.phase === 'casting') ctx.observeSkill?.(char, { stage: 'interrupted', reason });
+}
+
+function strikeDomain(char: Seun, field: Domain, ctx: CharacterBehaviorContext) {
+  const requests: { target: CharacterState; amount: number }[] = [];
+  let wanted = 0;
+  let enemies = 0;
+  for (const target of ctx.characters) {
+    if (!isEnemy(char, target)) continue;
+    enemies++;
+    if (target.isImmune || distance(field, target) > field.radius) continue;
+    const used = field.spent[target.id] ?? 0;
+    const amount = Math.min(C.domain.targetBudget - used,
+      C.domain.damage + adaptiveDamage(target, C.domain.hpBase, C.domain.perHp, C.domain.maxBonus));
+    if (amount <= C.epsilon) continue;
+    requests.push({ target, amount });
+    wanted += amount;
+  }
+
+  const share = wanted > field.remaining ? field.remaining / wanted : 1;
+  const before = field.remaining;
+  let allocated = 0;
+  for (const { target, amount: request } of requests) {
+    if (char.technique !== field || char.isDead || ctx.isGameOver) break;
+    if (target.isDead) continue;
+    const amount = Math.min(field.remaining, request * share);
+    if (amount <= C.epsilon) continue;
+    field.spent[target.id] = (field.spent[target.id] ?? 0) + amount;
+    field.remaining = Math.max(0, field.remaining - amount);
+    allocated++;
+    if (skillHit(ctx, char, target, amount, 'attrition') > 0 && !char.isDead) flashHit(char, target, ctx);
+  }
+  field.pulses++;
+  ctx.observeSkill?.(char, { stage: 'pulse', enemies, allocated, rawDamage: before - field.remaining });
+}
+
+function drawGate(canvas: CanvasRenderingContext2D, origin: Point, radius: number, opacity = 1) {
+  const unit = radius * 0.14;
   canvas.save();
-  canvas.globalAlpha *= fillOpacity;
-  canvas.fillStyle = color;
+  canvas.translate(origin.x, origin.y);
+  canvas.scale(unit, unit);
+  canvas.globalAlpha *= opacity;
+  canvas.fillStyle = '#42121f';
+  canvas.strokeStyle = '#f56d81';
+  canvas.lineWidth = 0.045;
+  canvas.lineJoin = 'round';
   canvas.beginPath();
-  canvas.moveTo(center.x, center.y);
-  canvas.arc(center.x, center.y, radius, start, end);
+  canvas.moveTo(-1, -0.25);
+  canvas.lineTo(-0.52, -0.67);
+  canvas.lineTo(0.52, -0.67);
+  canvas.lineTo(1, -0.25);
+  canvas.lineTo(0.71, -0.2);
+  canvas.lineTo(0.56, 0.61);
+  canvas.lineTo(0.17, 0.61);
+  canvas.lineTo(0.17, 0.02);
+  canvas.lineTo(-0.17, 0.02);
+  canvas.lineTo(-0.17, 0.61);
+  canvas.lineTo(-0.56, 0.61);
+  canvas.lineTo(-0.71, -0.2);
   canvas.closePath();
   canvas.fill();
+  canvas.stroke();
+  path(canvas, [{ x: -0.48, y: -0.37 }, { x: 0.48, y: -0.37 }], '#ffb2ae', 0.05, 0.75);
   canvas.restore();
+}
 
-  path(canvas, [polar(center, start, radius), center, polar(center, end, radius)], color, 1.4, lineOpacity);
-  arc(canvas, center, radius, start, end - start, color, 2.4, lineOpacity);
+function drawLegacyCrosscut(char: Seun, field: LegacyCrosscut, canvas: CanvasRenderingContext2D, time: number) {
+  const radius = scaleSkillDistance(char, C.legacy.radius);
+  ring(canvas, field, radius, '#c14659');
+  const sectors = (wave: number, color: string, opacity: number) => {
+    const heading = field.heading + wave % 2 * Math.PI / 2;
+    for (const axis of [heading, heading + Math.PI]) {
+      const start = axis - C.legacy.halfAngle;
+      const end = axis + C.legacy.halfAngle;
+      canvas.save();
+      canvas.globalAlpha *= opacity * 0.15;
+      canvas.fillStyle = color;
+      canvas.beginPath();
+      canvas.moveTo(field.x, field.y);
+      canvas.arc(field.x, field.y, radius, start, end);
+      canvas.closePath();
+      canvas.fill();
+      canvas.restore();
+      arc(canvas, field, radius, start, end - start, color, 2, opacity);
+    }
+  };
+  if (field.fired < C.legacy.waveCount) sectors(field.fired, '#ff526a', 0.8);
+  if (field.lastAt !== undefined && time - field.lastAt < C.legacy.flashTime) {
+    sectors(field.fired - 1, '#fff0eb', unitProgress(1 - (time - field.lastAt) / C.legacy.flashTime));
+  }
 }
 // #endregion
 
@@ -85,102 +172,244 @@ export const seunConfig: PlayableCharacterConfig = {
   // #region CONFIG
   id: 'seun',
   name: '세운',
-  color: '#ed6577',
+  alias: '저주의 왕',
+  color: '#ad364c',
   role: 'Nuker',
   ...C.stats,
   physics: C.physics,
-  skillChargeRate: 100 / C.chargeSeconds,
-  damageSources: [{ label: '교차 참격', kind: 'area' }],
+  skillChargeRate: C.chargeRate,
+  damageSources: [
+    { label: C.slash.name, kind: 'projectile' },
+    { label: C.cleave.name, kind: 'melee' },
+    { label: '복마어주자', kind: 'attrition' },
+  ],
   damageTakenPercent: C.damageTakenPercent,
-  skillName: '교차 참격',
-  detailedDescription: '같은 자리에서 참격 방향을 번갈아 바꿔 적의 이동 경로를 압박한다.',
-  passiveDescription: '가장 가까운 적이 첫 참격 때 영역에 남을 것으로 예상되면 시전한다. 첫 참격 방향은 적의 예상 위치로 고정된다.',
-  skillDescription: `충전 후 ${C.radius}px 안의 적을 향해 열린 영역을 설치한다. ${C.windup}초 예고 후 마주 보는 ${C.sectorDegrees}도 부채꼴 두 곳을 베고, ${C.interval}초마다 직각 방향으로 번갈아 총 ${C.waves}회 참격한다. 적에게 회당 광역 피해 ${C.waveDamage}, 시전당 대상별 기본 피해 상한 ${C.damageCap}.`,
+  skillName: '영역전개 · 복마어주자',
+  detailedDescription: '직선 참격과 접촉 참격을 섞어 싸우고, 열린 영역 안의 적을 지속적으로 벤다.',
+  passiveDescription: `${C.slash.name}는 평타를 공격력 × ${C.slash.attackScale}의 직선 참격으로 바꾼다. 사거리 ${C.stats.baseAttackRange}px, 최대 비행 ${C.slash.reach}px, 속도 ${C.slash.speed}px/s, 판정 반경 ${C.slash.radius}px. 확장 전장의 사거리와 비행 거리는 최대 ${C.slash.maxRangeScale}배다. ${C.cleave.name}은 적과 실제 몸통 충격이 생기면 ${C.cleave.cooldown}초마다 공격력의 ${percent(C.cleave.attackScale)}%와 적 최대 HP(${C.cleave.hpBase} 초과분)의 ${percent(C.cleave.perHp)}%를 근접 피해로 준다. 추가분은 최대 ${C.cleave.maxBonus}다.`,
+  skillDescription: `충전 후 ${C.cast.range}px 안에 표적이 있으면 ${C.cast.time}초간 평상시의 ${percent(C.cast.speed)}% 속도로 시전한다. 기절·구속에 끊길 수 있다. 시전 완료 위치에 반경 ${C.domain.radius}px의 영역을 ${C.domain.duration}초간 펼치고 ${C.domain.interval}초마다 최대 ${C.domain.maxPulses}회 참격한다. 적 최대 HP에 따라 회당 기본 지속 피해 ${C.domain.damage}~${C.domain.damage + C.domain.maxBonus}, 대상당 ${C.domain.targetBudget}, 전체 ${C.domain.budget}의 기본 피해 예산을 사용한다. 활성 중 적에게 실제 HP 피해 ${C.domain.breakDamage}를 받으면 붕괴한다. 준비부터 종료·취소 후 ${C.burnout}초간의 술식 소진이 끝날 때까지 공격과 게이지 충전이 멈춘다.`,
   profile: {
     archetype: '영역', secondary: '지속', trigger: 'gauge-in-range',
-    movement: '참격 영역은 시전 지점에 남고 세운은 계속 이동한다.',
-    strength: '벽에 막혀 오래 머무는 적과 좁게 모인 적',
-    weakness: '측면 안전 구간으로 빠르게 튕기거나 바깥에서 견제하는 적',
+    movement: '시전 중 감속하며 영역이 열린 뒤에는 자유롭게 움직인다.',
+    strength: '영역에 오래 남거나 한곳에 모이는 적',
+    weakness: '사거리 밖 원거리 견제, 시전 중 제어, 영역의 피해 누적 붕괴와 술식 소진',
   },
   // #endregion
 
   // #region SKILL_TRIGGER
-  canStartSkill(char: Seun, ctx) { return !!findAimPoint(char, ctx); },
+  canStartSkill(char: Seun, ctx) {
+    return !char.technique && !char.isStunned && !char.restrainedBy && !!findSkillEnemy(char, ctx, C.cast.range);
+  },
   onSkillTrigger(char: Seun, ctx) {
-    const aimPoint = findAimPoint(char, ctx);
-    if (!aimPoint) {
-      char.skillActive = false;
-      return;
-    }
-    char.crosscut = { ...point(char), heading: direction(char, aimPoint), fired: 0,
-      nextAt: clock(ctx) + C.windup, damage: {} };
+    char.technique = { phase: 'casting', until: clock(ctx) + C.cast.time };
   },
   // #endregion
 
   // #region UPDATE
-  onUpdate(char: Seun, _dt, ctx) {
-    const field = char.crosscut;
-    if (!field) return;
+  onUpdate(char: Seun, dt, ctx) {
     const now = clock(ctx);
-    if (field.fired < C.waves && now + C.clockEpsilon >= field.nextAt) {
-      release(char, field, ctx);
-      if (char.isDead) return;
-      field.fired++;
-      field.lastAt = now;
-      field.nextAt = field.fired === C.waves ? now + C.flashTime : field.nextAt + C.interval;
+    if (char.slashFlashes) char.slashFlashes = char.slashFlashes.filter((flash) => flash.until > now);
+    if (char.collapse && char.collapse.until <= now) char.collapse = undefined;
+    if (char.slashShots?.length) {
+      const remaining: SlashShot[] = [];
+      for (const shot of char.slashShots) {
+        const { target, ended } = advanceShot(char, shot, dt, ctx);
+        if (target && !target.isImmune) {
+          const damage = ctx.dealHpDamage(char, target, shot.damage, { kind: 'projectile', text: C.slash.name, critical: shot.critical });
+          if (damage > 0 && !char.isDead) flashHit(char, target, ctx);
+        }
+        if (char.isDead || ctx.isGameOver) return;
+        if (!ended) remaining.push(shot);
+      }
+      char.slashShots = remaining;
     }
-    if (field.fired === C.waves && now + C.clockEpsilon >= field.nextAt) {
-      char.crosscut = undefined;
-      char.skillActive = false;
+
+    const technique = char.technique;
+    if (!technique) return;
+    if (technique.phase === 'casting') {
+      if (char.isStunned || char.restrainedBy) {
+        burnout(char, ctx, 'control');
+      } else if (now + C.epsilon >= technique.until) {
+        char.technique = { phase: 'active', ...point(char), startedAt: now, radius: scaleSkillDistance(char, C.domain.radius),
+          pulses: 0, remaining: C.domain.budget, received: 0, spent: {} };
+        ctx.observeSkill?.(char, { stage: 'opened' });
+      }
+      return;
     }
+    if (technique.phase === 'burnout') {
+      if (now + C.epsilon >= technique.until) {
+        char.technique = undefined;
+        char.skillActive = false;
+      }
+      return;
+    }
+    if (now + C.epsilon >= technique.startedAt + (technique.pulses + 1) * C.domain.interval) {
+      strikeDomain(char, technique, ctx);
+      if (char.technique !== technique || char.isDead) return;
+    }
+    if (technique.remaining <= C.epsilon) burnout(char, ctx, 'budget');
+    else if (technique.pulses >= C.domain.maxPulses || now + C.epsilon >= technique.startedAt + C.domain.duration) {
+      burnout(char, ctx, 'completed');
+    }
+  },
+  getMovementMultiplier(char: Seun, target) { return char === target && char.technique?.phase === 'casting' ? C.cast.speed : 1; },
+  onCrowdControlApplied(char: Seun, type, ctx) {
+    if ((type === 'stun' || type === 'restraint') && char.technique?.phase === 'casting') {
+      burnout(char, ctx, 'control');
+    }
+  },
+  // #endregion
+
+  // #region BASIC_ATTACK
+  canBasicAttack(char: Seun) { return !char.technique; },
+  getBasicAttackRange(char: Seun) { return C.stats.baseAttackRange * slashRangeFactor(char); },
+  replaceBasicAttack(char: Seun, target, ctx) {
+    if (char.technique) return;
+    const { damage, critical } = rollBasicAttack(getBasicAttackStats(char), ctx.random);
+    (char.slashShots ??= []).push({ ...shoot(char, direction(char, target), C.slash.speed, C.slash.reach * slashRangeFactor(char), C.slash.radius,
+      damage * C.slash.attackScale), critical });
+  },
+  // #endregion
+
+  // #region COLLISION
+  onBodyImpact(char: Seun, target, impact, ctx) {
+    const now = clock(ctx);
+    if (char.technique || char.isDead || ctx.isGameOver || target.isImmune || !isEnemy(char, target) ||
+        impact.closingSpeed <= 0 || impact.impulse <= 0 || now + C.epsilon < (char.cleaveReadyAt ?? 0)) return;
+    char.cleaveReadyAt = now + C.cleave.cooldown;
+    const amount = getBasicAttackStats(char).attackPower * C.cleave.attackScale +
+      adaptiveDamage(target, C.cleave.hpBase, C.cleave.perHp, C.cleave.maxBonus);
+    if (ctx.dealHpDamage(char, target, amount, { kind: 'melee', text: C.cleave.name, knockback: false }) > 0 && !char.isDead) {
+      flashHit(char, target, ctx);
+    }
+  },
+  // #endregion
+
+  // #region DAMAGE
+  onHealthDamage(char: Seun, ctx, attacker, damage) {
+    const technique = char.technique;
+    if (technique?.phase !== 'active' || !isEnemy(attacker, char)) return;
+    technique.received += damage;
+    if (technique.received >= C.domain.breakDamage) burnout(char, ctx, 'damage');
   },
   // #endregion
 
   // #region DEATH
-  onDeath(char: Seun) { char.crosscut = undefined; },
+  onDeath(char: Seun, _killer, ctx) { clearTechnique(char, ctx, 'death'); },
+  onBattleEnd(char: Seun, ctx) { clearTechnique(char, ctx, 'battle-end'); },
   // #endregion
 
   // #region RENDER
   onRenderBackground(char: Seun, canvas, _width, _height, frame) {
-    const field = char.crosscut;
-    if (!field) return;
-    const radius = scaleSkillDistance(char, C.radius);
-    ring(canvas, field, radius, '#c14659');
-    disc(canvas, field, 3.5, '#fb8190');
-
-    if (field.fired < C.waves) {
-      const heading = axis(field, field.fired);
-      const interval = field.fired === 0 ? C.windup : C.interval;
-      const progress = unitProgress(1 - (field.nextAt - frame.time) / interval);
-      const intensity = frame.reducedMotion ? 0.16 : 0.10 + progress * 0.12;
-      for (const angle of [heading, heading + Math.PI]) {
-        drawSector(canvas, field, radius, angle, '#ff526a', intensity, 0.84);
+    if (char.crosscut) drawLegacyCrosscut(char, char.crosscut, canvas, frame.time);
+    const technique = char.technique;
+    if (technique?.phase === 'casting') {
+      const radius = scaleSkillDistance(char, C.domain.radius);
+      ring(canvas, char, radius, '#fc516d', true);
+      for (let i = 0; i < C.visual.slashTrails; i++) {
+        const angle = i * Math.PI * 2 / C.visual.slashTrails;
+        const phase = frame.reducedMotion ? 0.55 : ((frame.time * 2 + i * 0.17) % 1);
+        disc(canvas, polar(char, angle, radius * (0.86 - phase * 0.55)), 2.2, '#ff91a0', 0.78);
       }
     }
-    if (field.lastAt !== undefined) {
-      const remaining = unitProgress(1 - (frame.time - field.lastAt) / C.flashTime);
-      if (remaining <= 0) return;
-      const heading = axis(field, field.fired - 1);
-      for (const angle of [heading, heading + Math.PI]) {
-        drawSector(canvas, field, radius, angle, '#fff0eb', remaining * 0.23, remaining);
+    if (technique?.phase === 'active') {
+      const { radius } = technique;
+      disc(canvas, technique, radius, '#7b243c', 0.12);
+      ring(canvas, technique, radius, '#ec5f77');
+      drawGate(canvas, technique, radius);
+
+      const age = frame.time - (technique.startedAt + technique.pulses * C.domain.interval);
+      if (technique.pulses > 0 && age < C.visual.hitTime) {
+        const progress = unitProgress(age / C.visual.hitTime);
+        arc(canvas, technique, radius * (frame.reducedMotion ? 0.96 : 0.82 + progress * 0.14),
+          0, Math.PI * 2, '#f8496c', 2, 0.65 * (1 - progress));
         if (!frame.reducedMotion) {
-          path(canvas, [field, polar(field, angle, radius)], '#fff4ef', 3.2, remaining);
-          path(canvas, [polar(field, angle, radius * 0.33), polar(field, angle + HALF_SECTOR * 0.46, radius * 0.84)],
-            '#ffb2b5', 1.4, remaining);
+          for (let i = 0; i < C.visual.slashTrails; i++) {
+            const angle = i * Math.PI * 2 / C.visual.slashTrails + technique.pulses * 0.71;
+            const start = polar(technique, angle, radius * 0.31);
+            const end = polar(technique, angle + 0.35, radius * 0.88);
+            path(canvas, [start, end], i % 2 ? '#ff8291' : '#fff2ec', 1.7, 0.76 * (1 - progress));
+          }
         }
       }
     }
+    if (char.collapse) {
+      const { radius, until, broken } = char.collapse;
+      const remaining = unitProgress((until - frame.time) / C.visual.collapseTime);
+      if (remaining > 0) {
+        const tint = broken ? '#ff5563' : '#bd8191';
+        for (let i = 0; i < C.visual.slashTrails; i++) {
+          const angle = i * Math.PI * 2 / C.visual.slashTrails;
+          arc(canvas, char.collapse, radius, angle, 0.66, tint, broken ? 3 : 1.7, remaining);
+          if (!frame.reducedMotion) {
+            disc(canvas, polar(char.collapse, angle + 0.16, radius * (0.12 + (1 - remaining) * 0.52)),
+              3.2 * remaining, tint, remaining);
+          }
+        }
+        drawGate(canvas, char.collapse, radius, remaining * 0.68);
+      }
+    }
+    for (const shot of char.slashShots ?? []) {
+      const heading = Math.atan2(shot.vy, shot.vx);
+      const tail = polar(shot, heading + Math.PI, scaleSkillDistance(char, 24));
+      if (!frame.reducedMotion) path(canvas, [tail, shot], '#e64f6c', shot.radius, 0.42);
+      path(canvas, [tail, shot], '#fff0ed', Math.max(1, shot.radius * 0.35));
+      disc(canvas, shot, shot.radius * 0.45, '#fff5ef');
+    }
+    for (const flash of char.slashFlashes ?? []) {
+      const remaining = unitProgress((flash.until - frame.time) / C.visual.hitTime);
+      if (remaining <= 0) continue;
+      const length = scaleSkillDistance(char, 13);
+      for (const angle of [Math.PI / 4, -Math.PI / 4]) {
+        path(canvas, [polar(flash, angle + Math.PI, length), polar(flash, angle, length)], '#fff0ec', 2.1, remaining);
+      }
+    }
+  },
+  onRenderExtra(char: Seun, canvas, radius, frame) {
+    const phase = char.technique?.phase;
+    const edge = phase === 'burnout' ? '#99939e' : char.skillGauge >= 100 ? '#ffd381' : '#ff7288';
+    const offset = visualPhase(frame, 1.2);
+    for (const angle of [-Math.PI / 2, Math.PI / 2]) {
+      arc(canvas, char, radius + 3, angle - 0.48, 0.96, edge, phase === 'active' ? 3 : 1.7, 0.85);
+      for (const side of [-1, 1]) {
+        const crest = polar(char, angle + side * 0.28, radius * 0.83);
+        path(canvas, [polar(crest, angle, radius * 0.09), crest, polar(crest, angle + side * 1.25, radius * 0.16)], edge, 1.65, 0.85);
+      }
+    }
+    if (phase === 'active' || char.skillGauge >= 100) {
+      arc(canvas, char, radius + 7, offset, Math.PI / 2, edge, 1.25, 0.67);
+    }
+  },
+  onRenderOverlay(char: Seun, canvas, width, height) {
+    if (char.technique?.phase !== 'casting') return;
+    canvas.save();
+    canvas.fillStyle = 'rgba(26, 4, 15, 0.20)';
+    canvas.fillRect(0, 0, width, height);
+    canvas.textAlign = 'center';
+    canvas.textBaseline = 'middle';
+    canvas.font = `750 ${Math.min(24, width / 27)}px "Noto Sans KR", sans-serif`;
+    canvas.lineWidth = 4;
+    canvas.strokeStyle = '#240914';
+    canvas.fillStyle = '#ffe0df';
+    canvas.strokeText(char.skillName, width / 2, height * 0.14);
+    canvas.fillText(char.skillName, width / 2, height * 0.14);
+    canvas.restore();
   },
   getStatusEffects(char: Seun, time = 0) {
-    const field = char.crosscut;
-    if (!field) return [];
-    return [status(char, `${char.skillName} · ${field.fired}/${C.waves}`, field.nextAt - time)];
+    const technique = char.technique;
+    if (technique?.phase === 'casting') return [status(char, '영역전개 준비', technique.until - time, C.cast.time)];
+    if (technique?.phase === 'active') return [status(char, `복마어주자 · ${technique.pulses}/${C.domain.maxPulses}`,
+      technique.startedAt + C.domain.duration - time, C.domain.duration)];
+    if (technique?.phase === 'burnout') return [status(char, '술식 소진', technique.until - time, C.burnout, 'debuff')];
+    if (char.crosscut) return [status(char, `교차 참격 · ${char.crosscut.fired}/${C.legacy.waveCount}`,
+      char.crosscut.nextAt - time)];
+    return [];
   },
-  getStatusEffectsOnTarget(source: Seun, target, time) {
-    const field = source.crosscut;
-    if (!field || field.fired >= C.waves || (field.damage[target.id] ?? 0) >= C.damageCap ||
-        !inSectors(field, target, scaleSkillDistance(source, C.radius), axis(field, field.fired))) return [];
-    return [status(source, '참격 예고', field.nextAt - time, undefined, 'debuff')];
+  getStatusEffectsOnTarget(char: Seun, target, time) {
+    const field = char.technique;
+    if (field?.phase !== 'active' || target.isImmune || distance(field, target) > field.radius ||
+        (field.spent[target.id] ?? 0) >= C.domain.targetBudget - C.epsilon) return [];
+    return [status(char, '복마어주자 · 영역 내부', field.startedAt + C.domain.duration - time, C.domain.duration, 'debuff')];
   },
   // #endregion
 };

@@ -8,7 +8,7 @@ import { describeEquipment, EQUIPMENT_CATEGORIES, EQUIPMENT_ITEMS, ITEM_GRADES }
 import { CHARACTER_EQUIPMENT_FIT } from "../src/maingame/equipmentFit";
 
 const { values } = parseArgs({
-  options: { catalog: { type: "boolean" }, matrix: { type: "boolean" }, rounds: { type: "string" }, seed: { type: "string" }, output: { type: "string" } },
+  options: { catalog: { type: "boolean" }, matrix: { type: "boolean" }, fighter: { type: "string" }, rounds: { type: "string" }, seed: { type: "string" }, output: { type: "string" } },
 });
 const odds = availableCharacters.map((character) => getEquipmentAllocationOdds(character));
 function table(rows: string[][]) {
@@ -83,7 +83,10 @@ const riskLoadouts = riskLoadoutIds.map((ids) => ids.map((id) => entriesById.get
 assert.ok(riskLoadouts.every(isLegalLoadout));
 let games = 0;
 
-const results = availableCharacters.map((fighter, index) => {
+const fighters = values.fighter ? availableCharacters.filter(({ id }) => id === values.fighter) : availableCharacters;
+assert.ok(fighters.length > 0, "--fighter must name a registered character ID");
+const results = fighters.map((fighter) => {
+  const index = availableCharacters.indexOf(fighter);
   const opponents = [1, 5, 9, 13].map((offset) => availableCharacters[(index + offset) % availableCharacters.length]);
   const roster = [fighter, ...opponents];
   const options = { seed, roundsPerPair: rounds, onlyPairsWith: fighter.id };

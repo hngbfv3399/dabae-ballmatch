@@ -4,6 +4,7 @@ import { parseArgs } from "node:util";
 import { availableCharacters } from "../src/characterManager";
 import { getBaseCharacterPhysics, getBaseCharacterStats } from "../src/characters/characterStats";
 import { BALANCE_ARENAS, runBalanceSimulation, type Scenario } from "../src/balance/simulator";
+import { collectSeunMetrics } from "./seun-metrics";
 
 const { values } = parseArgs({
   options: {
@@ -12,6 +13,7 @@ const { values } = parseArgs({
     fighters: { type: "string" }, unconstrained: { type: "boolean" }, roster: { type: "boolean" }, hz: { type: "string" },
     "only-pairs-with": { type: "string" }, players: { type: "string" },
     compare: { type: "string" }, matrix: { type: "string" },
+    "seun-metrics": { type: "boolean" },
   },
 });
 if (values.roster) {
@@ -43,7 +45,8 @@ assert.ok(!options.onlyPairsWith || (!values.smoke && !values.matrix), "Focused 
 const requestedIds = values.fighters?.split(",");
 const roster = requestedIds ? availableCharacters.filter(({ id }) => requestedIds.includes(id)) : availableCharacters;
 assert.ok(!requestedIds || roster.length === requestedIds.length, "Use distinct roster IDs in --fighters");
-const report = runBalanceSimulation(roster, options);
+const diagnostics = values["seun-metrics"] ? collectSeunMetrics() : undefined;
+const report = runBalanceSimulation(roster, { ...options, observe: diagnostics?.observe });
 if (values.smoke) {
   assert.deepEqual(report, runBalanceSimulation(availableCharacters, options), "Seed and inputs must reproduce the full report");
   const expected = availableCharacters.length * (availableCharacters.length - 1) / 2 * options.roundsPerPair;
@@ -51,7 +54,9 @@ if (values.smoke) {
   assert.equal(report.results.length, availableCharacters.length);
   assert.ok(report.pairs.every((pair) => pair.leftWins + pair.rightWins + pair.draws === options.roundsPerPair));
 }
-if (values.output) writeFileSync(values.output, JSON.stringify(report, null, 2) + "\n");
+if (values.output) writeFileSync(values.output, JSON.stringify({ ...report,
+  ...(diagnostics ? { seun: diagnostics.summarize(report.results.find(({ id }) => id === "seun")?.games ?? 0) } : {}),
+}, null, 2) + "\n");
 if (values.matrix) {
   assert.equal(scenario, "duel", "A matchup matrix requires the duel scenario");
   const wins = new Map<string, number>();

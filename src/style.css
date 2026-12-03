@@ -2074,6 +2074,7 @@ body {
 .row-identity { min-width: 0; gap: 0.55rem; }
 .row-identity-text { min-width: 0; }
 .row-name { display: flex; align-items: center; flex-wrap: wrap; gap: 0.25rem 0.4rem; }
+.row-alias { color: var(--text-secondary); font-size: 0.7rem; }
 .character-row .avatar-img, .character-row .avatar-text { width: 38px; height: 38px; flex: 0 0 38px; margin: 0; font-size: 0.68rem; }
 .character-row .char-name { min-width: 0; margin: 0; font-size: 1rem; line-height: 1.1; overflow-wrap: anywhere; }
 .row-archetype { color: var(--neon-cyan); margin-inline-end: 0.25rem; }

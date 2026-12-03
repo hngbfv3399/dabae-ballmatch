@@ -1,6 +1,6 @@
 # 장착형 전투 장비 시스템
 
-[전체 카탈로그](ITEM_CATALOG.md) · [추첨 규칙](ITEM_RANDOMIZATION.md) · [캐릭터 19명 × 장비 24종](CHARACTER_ITEM_MATRIX.md) · [조합 관계](ITEM_SYNERGY_MATRIX.md) · [검증 결과](ITEM_BALANCE_TESTING.md) · [이전 65종 처리 기록](ITEM_CHANGELOG.md)
+[전체 카탈로그](ITEM_CATALOG.md) · [캐릭터별 장비 매트릭스](CHARACTER_ITEM_MATRIX.md) · [추첨 규칙](ITEM_RANDOMIZATION.md) · [조합 관계](ITEM_SYNERGY_MATRIX.md) · [검증 결과](ITEM_BALANCE_TESTING.md) · [이전 65종 처리 기록](ITEM_CHANGELOG.md)
 
 ## 라이프사이클
 

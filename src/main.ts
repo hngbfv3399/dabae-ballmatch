@@ -694,7 +694,7 @@ function initLobby(preserveSelections = false) {
       <div class="row-identity">
         ${getAvatarHTML(char.name, char.image)}
         <div class="row-identity-text">
-          <div class="row-name"><div class="char-name">${char.name}</div>${modeBadgeHTML}</div>
+          <div class="row-name"><div class="char-name">${char.name}</div>${char.alias ? `<small class="row-alias">${char.alias}</small>` : ""}${modeBadgeHTML}</div>
           <div class="row-skill-name"><span class="row-archetype">${char.profile.archetype}</span> ${char.skillName}</div>
         </div>
       </div>
@@ -1754,7 +1754,7 @@ function openCharacterDetail(charId: string, trigger: HTMLButtonElement) {
   setDetailText("detail-char-desc", char.detailedDescription);
   setDetailText("detail-skill-name", char.skillName);
   setDetailText("detail-skill-desc", char.skillDescription);
-  setDetailText("detail-arena-scaling", `${soloLargeArena.name}에서는 볼 크기와 스킬·평타의 거리가 ${formatCombatNumber(soloLargeArena.combatScale ?? 1)}배로 적용됩니다.`);
+  setDetailText("detail-arena-scaling", `${soloLargeArena.name}의 기본 크기·거리 배율은 ${formatCombatNumber(soloLargeArena.combatScale ?? 1)}배입니다. 기술별 거리 상한은 기술 설명에 표시됩니다.`);
 
   const passive = document.getElementById("detail-passive");
   if (passive) passive.hidden = !char.passiveDescription;
@@ -1770,6 +1770,7 @@ function openCharacterDetail(charId: string, trigger: HTMLButtonElement) {
 
   const { archetype, secondary, movement, trigger: skillTrigger, strength, weakness } = char.profile;
   renderDetailEntries("detail-character-profile", [
+    ...(char.alias ? [["별칭", char.alias] as const] : []),
     ["전투 유형", [archetype, secondary].filter(Boolean).join(" · ")],
     ["이동 방식", movement],
     ["스킬 발동", SKILL_TRIGGER_LABELS[skillTrigger]],

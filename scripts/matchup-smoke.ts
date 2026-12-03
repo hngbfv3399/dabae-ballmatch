@@ -10,6 +10,8 @@ import { BATTLE_STEP, GameLounge } from '../src/maingame/gameLounge';
 import { encodeDuelFrame, restoreDuelReferences, type DuelFrame } from '../src/maingame/duelPlayback';
 import { checkWallCollision, isPositionLocked, resolveCollision } from '../src/maingame/physics';
 import { getCharacterStatusEffects } from '../src/maingame/statusEffects';
+import { onEquipmentWall, setEquipment } from '../src/maingame/battleItems';
+import { EQUIPMENT_ITEMS } from '../src/maingame/equipmentCatalog';
 
 const arena = { width: 800, height: 600 };
 const roster = new Map(availableCharacters.map((config) => [config.id, config]));
@@ -157,83 +159,199 @@ assert.ok(character('yoji').damageSources.every(({ kind }) => kind !== 'gossip')
   assert.equal(duel.actor.skillActive, false);
 }
 
-{
-  const duel = setup(character('seun'), [dummy, ...['west', 'north', 'safe', 'outside', 'ally', 'summon']
-    .map((id) => ({ ...dummy, id }))]);
-  const [caster, east, west, north, safe, outside, ally, summon] = duel.ctx.characters;
-  Object.assign(caster, { teamId: 1 });
-  Object.assign(east, { x: 400, y: 300, vx: 4 });
-  Object.assign(west, { x: 230, y: 300 });
-  Object.assign(north, { x: 330, y: 200 });
-  Object.assign(safe, { x: 415, y: 385 });
-  Object.assign(outside, { x: 516, y: 300 });
-  Object.assign(ally, { x: 400, y: 320, teamId: 1 });
-  Object.assign(summon, { x: 290, y: 300, ownerId: caster.id });
-
-  assert.equal(duel.canCast(), false);
-  east.vx = -4;
-  assert.equal(duel.canCast(), true);
-  duel.cast();
-  assert.equal(isPositionLocked(caster), false);
-  assert.equal(getCharacterStatusEffects(caster, 0, duel.ctx.characters)[0].label, '교차 참격 · 0/4');
-  assert.equal(getCharacterStatusEffects(east, 0, duel.ctx.characters)[0].label, '참격 예고');
-  assert.deepEqual(getCharacterStatusEffects(ally, 0, duel.ctx.characters), []);
-  const checked = [east, west, north, safe, outside, ally, summon];
-  const health = () => checked.map(({ hp }) => hp);
-
-  caster.x += 150;
-  duel.update(0.65 - BATTLE_STEP);
-  assert.deepEqual(health(), [500, 500, 500, 500, 500, 500, 500]);
-  duel.update(BATTLE_STEP);
-  assert.deepEqual(health(), [494, 494, 500, 500, 500, 500, 500]);
-  close(east.vx, -4);
-  assert.equal(getCharacterStatusEffects(north, 0.65, duel.ctx.characters)[0].label, '참격 예고');
-
-  Object.assign(east, { x: 330, y: 180 });
-  duel.update(0.6);
-  assert.deepEqual(health(), [488, 494, 494, 500, 500, 500, 500]);
-  Object.assign(east, { x: 400, y: 300 });
-  duel.update(0.6);
-  assert.deepEqual(health(), [482, 488, 494, 500, 500, 500, 500]);
-  Object.assign(east, { x: 330, y: 180 });
-  duel.update(0.6);
-  assert.deepEqual(health(), [482, 488, 488, 500, 500, 500, 500]);
-  duel.update(0.18);
-  assert.equal(caster.skillActive, false);
-  assert.deepEqual(getCharacterStatusEffects(caster, 2.65, duel.ctx.characters), []);
+function giveItems(fighter: CharacterState, ...ids: string[]) {
+  setEquipment(fighter, ids.map((id) => {
+    const item = EQUIPMENT_ITEMS.find((entry) => entry.id === id);
+    assert.ok(item, id);
+    return item;
+  }));
 }
 
 {
-  const duel = setup(character('seun'), [dummy, { ...dummy, id: 'opposite' }]);
-  duel.enemy.x = duel.actor.x + 240;
-  duel.bystander.x = duel.actor.x - 245;
-  duel.bystander.y = duel.actor.y;
-  assert.equal(duel.canCast(), false);
+  const duel = setup(character('seun'), [dummy, { ...dummy, id: 'interceptor' }]);
+  Object.assign(duel.enemy, { x: 505, y: 300 });
+  Object.assign(duel.bystander, { x: 425, y: 300 });
+  giveItems(duel.actor, 'precision-sight', 'iron-knuckle', 'duel-hilt');
+  duel.actor.criticalChance = 1;
+  duel.attack();
+  close(duel.actor.baseAttackCooldown, 1.2 * 0.96);
+  close(duel.enemy.hp, 500);
+  close(duel.bystander.hp, 500);
+  duel.update(0.2);
+  close(duel.bystander.hp, 500 - Math.round(13 * 1.5) * 1.06);
+  close(duel.enemy.hp, 500);
+
+  Object.assign(duel.enemy, { x: 600, y: 300, maxHp: 190 });
+  duel.bystander.y = 440;
+  duel.attack();
+  duel.update(0.4);
+  close(duel.enemy.hp, 500);
+  duel.actor.onBodyImpact?.(duel.actor, duel.enemy, { ...impact, closingSpeed: 0 }, duel.ctx);
+  close(duel.enemy.hp, 500);
+  duel.contact();
+  close(duel.enemy.hp, 500 - (13 * 0.65 + 2));
+  close(duel.enemy.vx, 0);
+  duel.contact();
+  close(duel.enemy.hp, 500 - (13 * 0.65 + 2));
+  duel.update(3);
+  duel.contact();
+  close(duel.enemy.hp, 500 - 2 * (13 * 0.65 + 2));
+}
+
+{
+  const duel = setup(character('seun'));
   duel.actor.combatScale = 1.5;
+  close((duel.actor.getBasicAttackRange?.(duel.actor) ?? 0) * 1.5, 172.8);
+  duel.enemy.x = duel.actor.x + 260;
+  duel.attack();
+  duel.update(0.4);
+  close(duel.enemy.hp, 500);
+}
+
+{
+  const duel = setup(character('seun'), [dummy, ...['outside', 'ally', 'summon', 'immune']
+    .map((id) => ({ ...dummy, id }))]);
+  const [caster, target, outside, ally, summon, immune] = duel.ctx.characters;
+  caster.teamId = ally.teamId = 1;
+  Object.assign(summon, { x: 405, y: 315, ownerId: caster.id });
+  Object.assign(immune, { x: 600, y: 300, isImmune: true });
+  Object.assign(ally, { x: 405, y: 300 });
+  Object.assign(outside, { x: 601, y: 300 });
+  target.x = 531;
+  assert.equal(duel.canCast(), false);
+  target.x = 500;
   assert.equal(duel.canCast(), true);
+  giveItems(caster, 'wall-generator', 'reactor-heart', 'charge-coil');
+  caster.skillGauge = 100;
   duel.cast();
-  duel.update(0.65);
-  close(duel.enemy.hp, 494);
-  close(duel.bystander.hp, 494);
-  duel.strike(300);
-  assert.equal(duel.actor.isDead, true);
-  assert.deepEqual(duel.actor.getStatusEffects?.(duel.actor, 0.65), []);
+  close(caster.skillGauge, 0);
+  onEquipmentWall(caster, () => {});
+  duel.strike(6, 'impact');
+  close(caster.skillGauge, 0);
+  close(caster.getMovementMultiplier?.(caster, caster) ?? 1, 0.4);
+  assert.equal(caster.canBasicAttack?.(caster), false);
+  duel.update(0.6 - BATTLE_STEP);
+  assert.equal(caster.getStatusEffects?.(caster, 0)?.[0].label, '영역전개 준비');
+  caster.x = 380;
+  duel.update(BATTLE_STEP);
+  close(caster.getMovementMultiplier?.(caster, caster) ?? 0, 1);
+  onEquipmentWall(caster, () => {});
+  duel.strike(6, 'impact');
+  close(caster.skillGauge, 0);
+  target.x = 600;
+  target.airborneHeight = 15;
+  target.isTargetable = () => false;
+  caster.x = 90;
+  duel.update(0.45 - BATTLE_STEP);
+  close(target.hp, 500);
+  duel.update(BATTLE_STEP);
+  close(target.hp, 496);
+  close(target.vx, 0);
+  assert.ok(getCharacterStatusEffects(target, 1.05, duel.ctx.characters).some((effect) => effect.label === '복마어주자 · 영역 내부'));
+  duel.update(0.45 * 8);
+  close(target.hp, 464);
+  duel.update(0.45);
+  close(target.hp, 460);
+  for (const fighter of [outside, ally, summon, immune]) close(fighter.hp, 500);
+  assert.equal(caster.getStatusEffects?.(caster, 5.1)?.[0].label, '술식 소진');
+  assert.equal(caster.canBasicAttack?.(caster), false);
+  assert.equal(duel.canCast(), false);
+
+  onEquipmentWall(caster, () => {});
+  duel.strike(6, 'impact');
+  duel.attack();
+  duel.contact();
+  close(caster.skillGauge, 0);
+  duel.update(2 - BATTLE_STEP);
+  assert.equal(caster.canBasicAttack?.(caster), false);
+  duel.update(BATTLE_STEP);
+  assert.equal(caster.canBasicAttack?.(caster), true);
+  assert.equal(caster.skillActive, false);
+  onEquipmentWall(caster, () => {});
+  close(caster.skillGauge, 3);
+}
+
+for (const reversed of [false, true]) {
+  const four = ['one', 'two', 'three', 'four'];
+  const duel = setup(character('seun'), (reversed ? four.reverse() : four).map((id) => ({ ...dummy, id })));
+  duel.ctx.characters.slice(1).forEach((target, index) => Object.assign(target, { x: 395, y: 280 + index * 15 }));
+  duel.cast();
+  duel.update(0.6 + 0.45 * 6);
+  const applied = duel.ctx.characters.slice(1).map((target) => 500 - target.hp);
+  for (const amount of applied) close(amount, 22.5);
+  close(applied.reduce((sum, amount) => sum + amount, 0), 90);
+  assert.equal(duel.actor.getStatusEffects?.(duel.actor, 3.3)?.[0].label, '술식 소진');
+}
+
+for (const control of ['stun', 'restraint'] as const) {
+  const duel = setup(character('seun'));
+  duel.cast();
+  duel.update(0.3);
+  if (control === 'stun') assert.equal(duel.ctx.applyStun(duel.enemy, duel.actor, 0.05), true);
+  else assert.equal(duel.ctx.applyRestraint(duel.enemy, duel.actor), true);
+  assert.equal(duel.actor.getStatusEffects?.(duel.actor, 0.3)?.[0].label, '술식 소진');
+  duel.update(0.75);
+  close(duel.enemy.hp, 500);
+}
+
+{
+  const duel = setup(character('seun'), [dummy, { ...dummy, id: 'ally' }]);
+  duel.actor.teamId = duel.bystander.teamId = 1;
+  giveItems(duel.actor, 'barrier-crest');
+  duel.cast();
+  duel.update(0.6);
+  close(duel.strike(12, 'impact'), 6);
+  close(duel.strike(15, 'impact'), 15);
+  close(duel.ctx.dealHpDamage(duel.bystander, duel.actor, 100, { kind: 'impact' }), 0);
+  close(duel.ctx.dealHpDamage(duel.actor, duel.actor, 4, { kind: 'self' }), 4);
+  assert.ok(duel.actor.getStatusEffects?.(duel.actor)?.[0].label.startsWith('복마어주자'));
+  close(duel.strike(1, 'impact'), 1);
+  assert.equal(duel.actor.getStatusEffects?.(duel.actor, 0.6)?.[0].label, '술식 소진');
+  duel.update(0.45);
+  close(duel.enemy.hp, 500);
+  duel.game.stop();
+  assert.deepEqual(duel.actor.getStatusEffects?.(duel.actor), []);
 }
 
 {
   const duel = setup(character('seun'), [dummy, { ...dummy, id: 'opposite' }]);
-  duel.bystander.x = 230;
-  duel.bystander.y = 300;
+  duel.actor.combatScale = 1.5;
+  Object.assign(duel.enemy, { x: 600, y: 300 });
+  Object.assign(duel.bystander, { x: 630, y: 300 });
+  assert.equal(duel.canCast(), true);
   duel.actor.hp = 1;
   duel.enemy.onTakeDamage = (target, attacker, _damage, ctx) => {
     ctx.dealHpDamage(target, attacker, 1, { kind: 'reflection' });
     return { finalDamage: 0, blocked: true };
   };
+  duel.actor.teamId = 1;
+  duel.enemy.teamId = duel.bystander.teamId = 2;
+  duel.game['teamGameType'] = 'control';
   duel.cast();
-  duel.update(0.65);
+  duel.update(0.6 + 0.45);
   assert.equal(duel.actor.isDead, true);
+  assert.deepEqual(duel.actor.getStatusEffects?.(duel.actor), []);
   close(duel.enemy.hp, 500);
   close(duel.bystander.hp, 500);
+  duel.game['respawnObjectivePlayers'](30);
+  assert.equal(duel.actor.isDead, false);
+  assert.equal(duel.actor.skillActive, false);
+  assert.equal(duel.actor.canBasicAttack?.(duel.actor), true);
+  close(duel.actor.skillGauge, 0);
+}
+
+{
+  const duel = setup(character('seun'));
+  const [caster, target] = duel.ctx.characters;
+  duel.cast();
+  duel.update(0.6 + 0.45);
+  close(target.hp, 496);
+  target.x = caster.x + 221;
+  duel.update(0.45);
+  close(target.hp, 496);
+  target.x = caster.x + 219;
+  duel.update(0.45);
+  close(target.hp, 492);
 }
 
 {
@@ -549,4 +667,23 @@ assert.ok(first.frames.length > 90);
 const frames = first.frames.map((frame) => JSON.parse(frame) as DuelFrame);
 assert.ok(frames.some((frame) => frame.damageImpacts?.some((impact) => impact.life > 0)));
 assert.ok(frames.every((frame) => !frame.floatingTexts.some((text) => /(?:^| )-\d+(?:\.\d+)?$/.test(text.text))));
+
+const seunDuel = [createCharacterState(character('seun'), 0, 2, arena.width, arena.height),
+  createCharacterState({ ...dummy, isPhysicsAnchored: () => true }, 1, 2, arena.width, arena.height)] as const;
+Object.assign(seunDuel[0], { x: 315, y: 300 });
+Object.assign(seunDuel[1], { x: 435, y: 300 });
+const seunFrames = recording.recordDuel([...seunDuel], 20261207).frames;
+const phaseLabels = new Set<string>();
+for (const snapshot of seunFrames) {
+  const frame = restoreDuelReferences(JSON.parse(snapshot) as DuelFrame);
+  const activeSeun = frame.characters.find((fighter) => fighter.id === 'seun');
+  if (!activeSeun) continue;
+  for (const entry of character('seun').getStatusEffects?.(activeSeun, 90 - frame.roundTimer) ?? []) {
+    phaseLabels.add(entry.label);
+  }
+}
+assert.ok(phaseLabels.has('영역전개 준비') && phaseLabels.has('술식 소진'));
+assert.ok([...phaseLabels].some((label) => /^복마어주자 · [1-9]\/10$/.test(label)));
+const legacySeun = Object.assign({ ...seunDuel[0] }, { crosscut: { x: 300, y: 300, heading: 0, fired: 2, nextAt: 2.5 } });
+assert.equal(character('seun').getStatusEffects?.(legacySeun, 2)?.[0].label, '교차 참격 · 2/4');
 console.log(`Verified ${roster.size} registered characters, damage matchups, team boundaries, collision, 30/60/120 Hz inputs and seeded replays.`);

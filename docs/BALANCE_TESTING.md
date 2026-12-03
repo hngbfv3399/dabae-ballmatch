@@ -19,6 +19,8 @@ npm run balance:report -- --scenario ffa --players 20 --rounds 50 --seed 2026120
 npm run balance:report -- --fighters doyun,seunghwan,yoji --rounds 1000 --seed 20261213
 npm run balance:report -- --fighters doyun,junseok,yoji --hz 30 --rounds 100
 npm run balance:report -- --only-pairs-with youngchan --rounds 100
+npm run balance:report -- --only-pairs-with seun --rounds 100 --seun-metrics --output /tmp/seun.json
+npm run equipment:report -- --fighter seun --rounds 12 --output /tmp/seun-equipment.json
 npm run balance:report -- --no-gear --rounds 100
 npm run balance:report -- --legacy-gear --rounds 100
 npm run balance:report -- --unconstrained --rounds 10

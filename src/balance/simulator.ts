@@ -25,6 +25,7 @@ export interface BalanceOptions {
   scenario?: Scenario;
   stepHz?: number;
   playerCount?: number;
+  observe?: (event: BattleObservation) => void;
 }
 
 function counters() {
@@ -144,7 +145,10 @@ export function runBalanceSimulation(configs: readonly CharacterConfig[], option
   let tick = 0;
   let players: CharacterState[] = [];
   let counts = new Map<string, Totals>();
-  const match = new GameLounge(arenaSize, (fighters) => { players = fighters; }, () => {}, () => {}, undefined, undefined, (event) => observeBattle(event, counts));
+  const match = new GameLounge(arenaSize, (fighters) => { players = fighters; }, () => {}, () => {}, undefined, undefined, (event) => {
+    observeBattle(event, counts);
+    options.observe?.(event);
+  });
 
   function runMatch(entries: { config: CharacterConfig; side: number }[], matchSeed: number) {
     tick = 0;
