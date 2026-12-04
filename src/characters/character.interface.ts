@@ -40,7 +40,7 @@ export type SkillObservation =
   | { stage: 'opened' }
   | { stage: 'closed'; reason: 'completed' | 'budget' | 'damage' | 'death' | 'battle-end' }
   | { stage: 'interrupted'; reason: 'control' | 'death' | 'battle-end' }
-  | { stage: 'pulse'; enemies: number; allocated: number; rawDamage: number };
+  | { stage: 'pulse' | 'strike'; enemies: number; allocated: number; rawDamage: number };
 
 export interface CharacterBehaviorContext {
   characters: CharacterState[];

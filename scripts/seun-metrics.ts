@@ -68,9 +68,11 @@ export function collectSeunMetrics() {
       counters.cancelled++;
       state.exhausted = detail.reason === 'control';
     } else {
-      counters.pulses++;
-      counters.enemyPulseSlots += detail.enemies;
-      counters.allocatedPulseSlots += detail.allocated;
+      if (detail.stage === 'pulse') {
+        counters.pulses++;
+        counters.enemyPulseSlots += detail.enemies;
+        counters.allocatedPulseSlots += detail.allocated;
+      }
       counters.rawDamage += detail.rawDamage;
     }
   }

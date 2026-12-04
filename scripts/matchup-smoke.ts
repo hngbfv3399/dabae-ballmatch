@@ -42,6 +42,7 @@ function setup(config: CharacterConfig, others = [dummy]) {
       ctx.time = (ctx.time ?? 0) + BATTLE_STEP;
       game["combatTime"] = ctx.time;
       if (!actor.isDead) actor.onUpdate?.(actor, BATTLE_STEP, ctx);
+      if (!actor.isDead && !ctx.isGameOver) actor.onAfterPhysics?.(actor, ctx);
     }
   }
   const cast = () => game['triggerSkill'](actor);
@@ -484,8 +485,32 @@ for (const control of ['stun', 'restraint'] as const) {
   duel.update(0.45);
   close(target.hp, 496);
   target.x = caster.x + 234;
-  duel.update(0.45);
+  duel.update(BATTLE_STEP);
   close(target.hp, 492);
+  target.x = caster.x + 236;
+  duel.update(BATTLE_STEP);
+  target.x = caster.x + 235;
+  duel.update(BATTLE_STEP);
+  close(target.hp, 492);
+  duel.update(0.45 - 2 * BATTLE_STEP);
+  close(target.hp, 488);
+}
+
+{
+  const duel = setup(character('seun'));
+  const { actor, enemy, game } = duel;
+  const edge = actor.x + 235;
+  duel.cast();
+  duel.update(0.6);
+  actor.x = 90;
+  enemy.x = edge + 1;
+  duel.update(BATTLE_STEP);
+  close(enemy.hp, 500);
+  Object.assign(enemy, { vx: -4, vy: 0, isTargetable: () => false });
+  game['isPrepared'] = true;
+  game.stepHeadless(BATTLE_STEP);
+  assert.ok(enemy.x < edge, 'The enemy crosses the edge during this physics step');
+  close(enemy.hp, 496);
 }
 
 {
@@ -705,11 +730,39 @@ for (const scale of [1, 53 / 35]) {
   duel.cast();
   const hp = duel.enemy.hp;
   close(duel.strike(20), 13.72);
+  duel.update(2.5 - BATTLE_STEP);
   close(duel.enemy.hp, hp);
-  duel.update(3.1);
-  assert.ok(duel.enemy.hp < hp);
-  duel.update(0.5);
+  duel.update(BATTLE_STEP);
+  close(duel.enemy.hp, hp - 26);
+  duel.update(0.8);
   assert.equal(duel.actor.skillActive, false);
+}
+
+for (const scale of [1, 1.51]) {
+  const duel = setup(character('jiwoo'), [dummy, ...['rear', 'outside', 'ally', 'summon', 'immune', 'dead']
+    .map((id) => ({ ...dummy, id }))]);
+  const { actor, ctx } = duel;
+  const [front, rear, outside, ally, summon, immune, dead] = ctx.characters.slice(1);
+  Object.assign(actor, { combatScale: scale, teamId: 1 });
+  Object.assign(front, { x: actor.x + 120, y: actor.y });
+  Object.assign(rear, { x: actor.x - 225 * scale, y: actor.y, isTargetable: () => false, airborneHeight: 20 });
+  Object.assign(outside, { x: actor.x - 225 * scale - 1, y: actor.y });
+  Object.assign(ally, { teamId: 1 });
+  Object.assign(summon, { ownerId: actor.id });
+  Object.assign(immune, { isImmune: true });
+  Object.assign(dead, { isDead: true, hp: 0 });
+  duel.strike(20);
+  duel.cast();
+  duel.update(2.5);
+  close(front.hp, 490.12);
+  close(rear.hp, 490.12);
+  for (const excluded of [outside, ally, summon, immune]) close(excluded.hp, 500);
+  close(dead.hp, 0);
+  duel.update(0.8);
+  close(rear.hp, 490.12);
+  duel.cast();
+  duel.update(2.5);
+  close(rear.hp, 490.12);
 }
 
 {
