@@ -171,7 +171,7 @@ All code modifications and contributions must strictly follow these coding guide
 Once the new feature/character is verified and TypeScript compilation succeeds, the agent must perform the following post-development steps:
 
 ### 5.1. Update Patch Notes
-- **Document Changes**: Add a brief entry in the repository-root [`PATCH_NOTES.md`](../PATCH_NOTES.md) outlining the changes (e.g., version, date, and description of the new character or balance numbers).
+- **Document Changes**: Add a brief entry in the repository-root [`PATCHNOTE.md`](../PATCHNOTE.md) with a production version number such as `v3.0.7` and the character or balance changes included in that version. Keep interim experiments in the balance changelog.
 - **Format**: Use standard bullet points describing the balance ratios, skill adjustments, or bugs squashed.
 
 ### 5.1.1. Balance Regression Check

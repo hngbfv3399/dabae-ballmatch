@@ -129,5 +129,5 @@
 | 새 파일 | `docs/game-design/characters/SEUN.md`, `docs/game-design/SKILL_SYSTEM.md`, `scripts/seun-metrics.ts` |
 | 구현 | `src/characters/seun/normal.ts`, `src/characters/character.interface.ts`, `src/maingame/gameLounge.ts`, `src/maingame/equipmentFit.ts`, `src/balance/simulator.ts`, `src/main.ts`, `src/style.css` |
 | 테스트·보고 | `scripts/matchup-smoke.ts`, `scripts/balance-smoke.ts`, `scripts/equipment-report.ts` |
-| 문서 | `AGENTS.md`, `PATCH_NOTES.md`, `docs/CHARACTERS.md`, `docs/MATCHUPS.md`, `docs/BALANCE_TESTING.md` |
+| 문서 | `AGENTS.md`, `PATCHNOTE.md`, `docs/CHARACTERS.md`, `docs/MATCHUPS.md`, `docs/BALANCE_TESTING.md` |
 | 설계 문서 | `docs/game-design/` 아래 `CHARACTER_ROSTER.md`, `CHARACTER_MECHANICS.md`, `CHARACTER_ARCHETYPES.md`, `SKILL_EFFECTS.md`, `TARGET_MATCHUP_MATRIX.md`, `MATCHUP_MATRIX.md`, `CHARACTER_ITEM_MATRIX.md`, `ITEM_CATALOG.md`, `ITEM_SYSTEM.md`, `BALANCE_CHANGELOG.md` |

@@ -1,5 +1,13 @@
 # 캐릭터 밸런스 변경 이력
 
+## 찬휘 압력 방출 리워크 복원
+
+- 19명 전투 리워크 커밋 `b4b9678`의 찬휘를 복원했다. 기본 체력 70 → 155, 공격력 25 → 14, 방어력 0 → 1, 평타 거리 45 → 46px, 자연 충전 6 → 7.5초다. 반격·중량 물리와 일반 피해 상성을 복원했다.
+- 충돌은 속도에 따라 압력 8~15를 준다. 적에게 받은 일반 HP 피해의 40%를 0.25초 간격으로 얻고 압력은 최대 100이다. 압력 27 이상과 155px 이내 적이 발동 조건이다. 0.55초 동안 절반 속도로 이동한 뒤 현재 위치를 중심으로 압력에 따른 반경 112~155px에 광역 충격파를 방출한다. 반경의 안쪽 60%는 기본 피해 17 + 압력 × 0.17, 외곽은 그 피해의 60%다. 방출 후 1.5초 동안 받는 일반 피해가 10% 증가한다.
+- 맞은 적은 밀려나고 아군과 동일 소유자의 소환물은 피해 대상에서 제외된다. 표준과 확장 전장에서 예고 원과 피해 경계가 일치하며, 피해 면역에 막히면 밀어내기가 발생하지 않는다. 이전 승부예측 녹화에는 원래 시전 시간과 장벽·자막을 표시한다.
+- 표준 1대1 시작 장비의 두 시드 승률은 94.50% / 94.44% → 39.67% / 39.78%로 목표 하한 47% 아래다. 주 시드 초당 피해는 3.56 → 2.45, 평균 생존 시간은 41.38 → 53.13초다. 경기당 유효 적중은 4.68 → 9.55회, 스킬 피해 비중은 66.1% → 6.0%였다. [상대·전장·장비별 실측](MATCHUP_MATRIX.md#찬휘-압력-방출-리워크-복원)
+- 전후 버전당 32,800판을 실행했다. 빌드, 상성·장비·결정성 회귀와 압력 상한, 발동·피해 경계, 방출 중 반사 사망·부활, 일반 피해 취약과 장비 증폭을 검증했다. 브라우저에서 스킬 상세와 연습전 상태를 확인했다. Convex 개발 함수와 v3.0.7 패치노트를 확인했다.
+
 ## 찬휘 신라천정 복원과 윤지 피해 면역
 
 - 찬휘의 신라천정 시전은 5초에서 15초로 복원했다. 상대는 방출 전에 더 먼 피해 구간으로 이동하거나 시전 중 남은 체력을 압박할 시간이 늘었다. 6초 자연 충전, 97% 피해 감소, 거리별 잔존 HP와 1.8초 기절을 적용한다. 이전 리플레이의 시전 자막은 당시 길이로 표시한다.
@@ -224,7 +232,7 @@
 
 ## 파일 목록
 
-- 규칙·화면·배포 기록: `AGENTS.md`, `README.md`, `PATCH_NOTES.md`, `index.html`, `src/main.ts`, `package.json`, `package-lock.json`.
+- 규칙·화면·배포 기록: `AGENTS.md`, `README.md`, `PATCHNOTE.md`, `index.html`, `src/main.ts`, `package.json`, `package-lock.json`.
 - 전투·데이터: `src/characterManager.ts`, `src/characters/character.interface.ts`, `src/characters/characterStats.ts`, `src/characters/targeting.ts`, `src/maingame/gameLounge.ts`, `src/maingame/physics.ts`, `src/maingame/matchResults.ts` 및 위 로스터에 기재된 18개의 `src/characters/<id>/normal.ts`.
 - 시뮬레이션·검증: `src/balance/simulator.ts`, `scripts/balance-smoke.ts`, `scripts/matchup-smoke.ts`.
 - 기존 문서 갱신: `docs/BALANCE_TESTING.md`, `docs/CHARACTERS.md`, `docs/MATCHUPS.md`.
