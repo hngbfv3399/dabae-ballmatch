@@ -243,6 +243,6 @@ HP 피해 전환은 스킬 발동 뒤 다음 발동 또는 경기 종료 전까�
 - 백엔드는 [stats.ts](../../convex/stats.ts), [predictionPlayback.ts](../../convex/predictionPlayback.ts)다. 실행 및 검증은 [package.json](../../package.json), [simulator.ts](../../src/balance/simulator.ts), [balance-smoke.ts](../../scripts/balance-smoke.ts), [mechanics-report.ts](../../scripts/mechanics-report.ts), [matchup-smoke.ts](../../scripts/matchup-smoke.ts), [items-smoke.ts](../../scripts/items-smoke.ts)다.
 - 지침과 패치노트는 [AGENTS.md](../../AGENTS.md), [PATCHNOTE.md](../../PATCHNOTE.md)다. 현행 전투·로스터·행동·상성·장비 문서는 [캐릭터 시스템](CHARACTER_SYSTEM.md), [전투 장비](../BATTLE_ITEMS.md), [밸런스 변경 이력](BALANCE_CHANGELOG.md)에서 연결한다. [실행별 JSON 목록](results/combat-renewal/README.md)
 
-## v3.0.7 찬휘 리워크 복원
+## v3.0.8 찬휘 리워크 복원
 
 당시 조정 빌드의 찬휘를 현재 19명 로스터와 공통 전투 엔진에 복원했다. 충돌·피격으로 압력을 모아 0.55초 예고 후 근거리 충격파를 방출하고 1.5초간 취약해진다. 확장 전장에서는 거리 규칙에 맞춰 예고와 판정을 함께 확대한다. 시드 20261201·20261207의 표준 시작 장비 승률은 39.67%·39.78%였다. [구현과 검증](BALANCE_CHANGELOG.md#찬휘-압력-방출-리워크-복원) · [상대별 결과](MATCHUP_MATRIX.md#찬휘-압력-방출-리워크-복원)
