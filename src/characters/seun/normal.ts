@@ -35,7 +35,7 @@ const SKILL_CONSTANTS = {
   cleave: { name: '팔(捌)', attackScale: 0.65, cooldown: 3, hpBase: 130, perHp: 0.04, maxBonus: 2 },
   cast: { time: 0.6, speed: 0.4, approachRange: 220, approachTurn: degrees(55), approachInterval: 1.5, readyAttackDelay: 6 },
   domain: { radius: 235, duration: 4.5, interval: 0.45, maxPulses: 10, damage: 3, hpBase: 130, perHp: 0.025,
-    maxBonus: 1, targetBudget: 40, budget: 90, breakDamage: 22 },
+    maxBonus: 1, heldDamageRatio: 0.08, targetBudget: 40, budget: 90, breakDamage: 22 },
   burnout: 2, epsilon: 1e-9,
   visual: { hitTime: 0.16, maxFlashes: 20, slashTrails: 7, collapseTime: 0.42, graspPadding: 5 },
   legacy: { radius: 185, domainRadius: 220, halfAngle: degrees(35), waveCount: 4, flashTime: 0.18 },
@@ -68,9 +68,10 @@ function releaseGrasp(char: Seun, technique: Technique | undefined, ctx: Charact
   const { target, vx, vy, startedAt } = technique.grasp;
   technique.grasp = undefined;
   char.totalCcDuration = (char.totalCcDuration ?? 0) + Math.max(0, clock(ctx) - startedAt);
-  if (target.restrainedBy !== char) return;
-  target.restrainedBy = undefined;
-  if (target.isDead || target.isStunned) return;
+  if (target.stunHeldBy !== char) return;
+  target.stunHeldBy = undefined;
+  target.isStunned = target.stunTimeLeft > 0;
+  if (target.isDead || target.isStunned || target.restrainedBy) return;
   if (vx || vy) Object.assign(target, { vx, vy });
   else setHeading(target, direction(char, target), CRUISE_SPEED * target.speed);
 }
@@ -108,8 +109,8 @@ function strikeDomain(char: Seun, field: Domain, ctx: CharacterBehaviorContext) 
     enemies++;
     if (target.isImmune || distance(field, target) > field.radius) continue;
     const used = field.spent[target.id] ?? 0;
-    const amount = Math.min(C.domain.targetBudget - used,
-      C.domain.damage + adaptiveDamage(target, C.domain.hpBase, C.domain.perHp, C.domain.maxBonus));
+    const base = C.domain.damage + adaptiveDamage(target, C.domain.hpBase, C.domain.perHp, C.domain.maxBonus);
+    const amount = Math.min(C.domain.targetBudget - used, target.stunHeldBy === char ? base * C.domain.heldDamageRatio : base);
     if (amount <= C.epsilon) continue;
     requests.push({ target, amount });
     wanted += amount;
@@ -208,7 +209,7 @@ export const seunConfig: PlayableCharacterConfig = {
   skillName: '영역전개 · 복마어주자',
   detailedDescription: '직선 참격과 접촉 참격을 섞어 싸우고, 열린 영역 안의 적을 지속적으로 벤다.',
   passiveDescription: `${C.slash.name}는 평타를 공격력 × ${C.slash.attackScale}의 직선 참격으로 바꾼다. 사거리 ${C.stats.baseAttackRange}px, 최대 비행 ${C.slash.reach}px, 속도 ${C.slash.speed}px/s, 판정 반경 ${C.slash.radius}px. 확장 전장의 사거리와 비행 거리는 최대 ${C.slash.maxRangeScale}배다. ${C.cleave.name}은 적과 실제 몸통 충격이 생기면 ${C.cleave.cooldown}초마다 공격력의 ${percent(C.cleave.attackScale)}%와 적 최대 HP(${C.cleave.hpBase} 초과분)의 ${percent(C.cleave.perHp)}%를 근접 피해로 준다. 추가분은 최대 ${C.cleave.maxBonus}다.`,
-  skillDescription: `게이지가 가득 차면 가까운 적 쪽으로 방향을 틀고, 접촉을 기다리는 처음 ${C.cast.readyAttackDelay}초 동안 해를 쉰다. 적과 몸통이 부딪히면 발동해 첫 유효 표적 하나를 첫 참격까지 최대 ${C.cast.time + C.domain.interval}초 구속한다. 제어 면역인 적은 구속할 수 없다. ${C.cast.time}초 준비 후 충돌 지점에 반경 ${C.domain.radius}px의 영역을 ${C.domain.duration}초간 펼치고 ${C.domain.interval}초마다 최대 ${C.domain.maxPulses}회 참격한다. 회당 기본 지속 피해 ${C.domain.damage}~${C.domain.damage + C.domain.maxBonus}, 대상당 ${C.domain.targetBudget}, 전체 ${C.domain.budget}의 기본 피해 예산을 사용한다. 기절·구속은 준비를 끊으며, 활성 중 적에게 실제 HP 피해 ${C.domain.breakDamage}를 받으면 붕괴한다. 준비부터 종료·취소 후 ${C.burnout}초간의 술식 소진까지 공격과 게이지 충전이 멈춘다.`,
+  skillDescription: `게이지가 가득 차면 가까운 적 쪽으로 방향을 틀고, 접촉을 기다리는 처음 ${C.cast.readyAttackDelay}초 동안 해를 쉰다. 적과 몸통이 부딪히면 발동해 접촉한 적 한 명을 영역 종료까지 최대 ${C.cast.time + C.domain.duration}초 기절시킨다. 제어 면역인 적은 기절 대상에서 제외된다. ${C.cast.time}초 준비 후 충돌 지점에 반경 ${C.domain.radius}px의 영역을 ${C.domain.duration}초간 펼치고 ${C.domain.interval}초마다 최대 ${C.domain.maxPulses}회 참격한다. 회당 기본 지속 피해 ${C.domain.damage}~${C.domain.damage + C.domain.maxBonus}의 ${percent(C.domain.heldDamageRatio)}%가 세운에게 기절한 적에게 적용된다. 대상당 ${C.domain.targetBudget}, 전체 ${C.domain.budget}의 기본 피해 예산을 사용한다. 기절·구속은 준비를 끊으며, 활성 중 적에게 실제 HP 피해 ${C.domain.breakDamage}를 받으면 붕괴한다. 준비부터 종료·취소 후 ${C.burnout}초간의 술식 소진까지 공격과 게이지 충전이 멈춘다.`,
   profile: {
     archetype: '영역', secondary: '지속', trigger: 'gauge-contact',
     movement: '시전 중 감속하며 영역이 열린 뒤에는 자유롭게 움직인다.',
@@ -226,10 +227,7 @@ export const seunConfig: PlayableCharacterConfig = {
     if (!target) return;
     casting.origin = point(char);
     const grasp = { target, vx: target.vx, vy: target.vy, startedAt: clock(ctx) };
-    if (ctx.applyRestraint(char, target)) {
-      casting.grasp = grasp;
-      target.vx = target.vy = 0;
-    }
+    if (ctx.applyStun(char, target, C.cast.time + C.domain.duration, false, 'held')) casting.grasp = grasp;
   },
   // #endregion
 
@@ -271,7 +269,7 @@ export const seunConfig: PlayableCharacterConfig = {
       return;
     }
     const target = technique.phase === 'burnout' ? undefined : technique.grasp?.target;
-    if (target && (target.isDead || target.restrainedBy !== char || !ctx.characters.includes(target))) releaseGrasp(char, technique, ctx);
+    if (target && (target.isDead || target.stunHeldBy !== char || !ctx.characters.includes(target))) releaseGrasp(char, technique, ctx);
     if (technique.phase === 'casting') {
       if (char.isStunned || char.restrainedBy) {
         burnout(char, ctx, 'control');
@@ -291,7 +289,6 @@ export const seunConfig: PlayableCharacterConfig = {
     }
     if (now + C.epsilon >= technique.startedAt + (technique.pulses + 1) * C.domain.interval) {
       strikeDomain(char, technique, ctx);
-      releaseGrasp(char, technique, ctx);
       if (char.technique !== technique || char.isDead) return;
     }
     if (technique.remaining <= C.epsilon) burnout(char, ctx, 'budget');
@@ -324,7 +321,7 @@ export const seunConfig: PlayableCharacterConfig = {
     if (char.technique || char.isDead || ctx.isGameOver || !isEnemy(char, target) ||
         impact.closingSpeed <= 0 || impact.impulse <= 0) return;
     if (char.skillGauge >= 100 && !char.skillActive && !char.isTyping && !isInterrupted(char) &&
-        !target.airborneHeight && !target.isCcImmune && !target.restrainedBy) {
+        !target.airborneHeight && !target.isCcImmune && !target.restrainedBy && !target.stunHeldBy) {
       ctx.triggerSkill(char, target);
       return;
     }
@@ -357,7 +354,7 @@ export const seunConfig: PlayableCharacterConfig = {
     if (char.crosscut) drawLegacyCrosscut(char, char.crosscut, canvas, frame.time);
     const technique = char.technique;
     const target = technique?.phase === 'burnout' ? undefined : technique?.grasp?.target;
-    if (target?.restrainedBy === char) ring(canvas, target, target.radius + C.visual.graspPadding, '#ffd381');
+    if (target && (target.stunHeldBy === char || target.restrainedBy === char)) ring(canvas, target, target.radius + C.visual.graspPadding, '#ffd381');
     if (technique?.phase === 'casting') {
       const radius = scaleSkillDistance(char, technique.origin ? C.domain.radius : C.legacy.domainRadius);
       const origin = technique.origin ?? char;
@@ -464,6 +461,10 @@ export const seunConfig: PlayableCharacterConfig = {
   },
   getStatusEffectsOnTarget(char: Seun, target, time) {
     const field = char.technique;
+    if (field?.phase !== 'burnout' && field?.grasp?.target === target && target.stunHeldBy === char) {
+      const remaining = (field.phase === 'casting' ? field.until : field.startedAt) + C.domain.duration - time;
+      return [status(char, '복마어주자 · 기절', remaining, C.cast.time + C.domain.duration, 'debuff')];
+    }
     if (field?.phase !== 'burnout' && field?.grasp?.target === target && target.restrainedBy === char) {
       const remaining = (field.phase === 'casting' ? field.until : field.startedAt) + C.domain.interval - time;
       return [status(char, '복마어주자 · 첫 참격 구속', remaining, C.cast.time + C.domain.interval, 'debuff')];

@@ -25,7 +25,7 @@ export function getCharacterStatusEffects(
   const inflicted = fighters.flatMap((source) => source.getStatusEffectsOnTarget &&
     !source.isDead && isEnemy(source, char) ? source.getStatusEffectsOnTarget(source, char, time) : []);
   return [
-    ...(char.isStunned ? [status(char, '기절', char.stunTimeLeft, undefined, 'debuff')] : []),
+    ...(char.isStunned && (!char.stunHeldBy || char.stunTimeLeft > 0) ? [status(char, '기절', char.stunTimeLeft, undefined, 'debuff')] : []),
     ...(char.isCharmed ? [status(char, '매혹', char.charmTimeLeft, undefined, 'debuff')] : []),
     ...(char.restrainedBy && !char.restrainedBy.isDead ? [status(char, '구속', 0, 0, 'debuff')] : []),
     ...(char.isConfused ? [status(char, '혼란', char.confusedTimeLeft, undefined, 'debuff')] : []),

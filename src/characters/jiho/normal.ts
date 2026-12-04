@@ -88,7 +88,7 @@ export const jihoConfig: PlayableCharacterConfig = {
       char.firewallKind = [...totals].sort((a, b) => b[1] - a[1])[0]?.[0];
       char.budget = char.program === 'Firewall' ? C.firewallBudget : C.shield;
       if (char.program === 'Debugger') {
-        if (char.isStunned) { char.isStunned = false; char.stunTimeLeft = 0; }
+        if (char.isStunned) { char.isStunned = !!char.stunHeldBy; char.stunTimeLeft = 0; }
         else if (char.isConfused) { char.isConfused = false; char.confusedTimeLeft = 0; }
         else if (char.isCharmed) { char.isCharmed = false; char.charmTimeLeft = 0; char.charmedById = undefined; }
         char.ccGuard = true;

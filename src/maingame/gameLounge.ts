@@ -283,15 +283,19 @@ export class GameLounge {
       defeatSelf: (fighter) => {
         if (!this.isGameOver && !fighter.isDead) this.finishDefeat(fighter, fighter, this.getBehaviorContext());
       },
-      applyStun: (source, target, duration, isReflected = false) => {
+      applyStun: (source, target, duration, isReflected = false, lifetime = 'timed') => {
         if (this.isGameOver || source.isDead || !isEnemy(source, target) || !Number.isFinite(duration) || duration <= 0) return false;
         if (!isReflected && target.onReceiveCrowdControl?.(target, source, 'stun', duration, this.getBehaviorContext())) return false;
-        if (target.isCcImmune) return false;
-        duration = target.modifyCrowdControlDuration?.(target, duration) ?? duration;
-        const previous = target.isStunned ? target.stunTimeLeft : 0;
+        if (target.isCcImmune || (lifetime === 'held' && target.stunHeldBy)) return false;
+        if (lifetime === 'held') {
+          target.stunHeldBy = source;
+        } else {
+          duration = target.modifyCrowdControlDuration?.(target, duration) ?? duration;
+          const previous = target.isStunned ? target.stunTimeLeft : 0;
+          target.stunTimeLeft = Math.max(target.stunTimeLeft ?? 0, duration);
+          source.totalCcDuration = (source.totalCcDuration ?? 0) + Math.max(0, duration - previous);
+        }
         target.isStunned = true;
-        target.stunTimeLeft = Math.max(target.stunTimeLeft ?? 0, duration);
-        source.totalCcDuration = (source.totalCcDuration ?? 0) + Math.max(0, duration - previous);
         target.vx = 0;
         target.vy = 0;
         target.onCrowdControlApplied?.(target, "stun", this.getBehaviorContext());
@@ -962,17 +966,13 @@ export class GameLounge {
       }
 
       // 2-C. 기절 지속 시간 차감 및 속도 복원 (신규 캐릭터 포함 공통 엔진화)
-      if (
-        char.isStunned &&
-        char.stunTimeLeft !== undefined &&
-        char.stunTimeLeft > 0
-      ) {
-        char.stunTimeLeft -= dt;
+      if (char.isStunned && (char.stunHeldBy || char.stunTimeLeft > 0)) {
+        char.stunTimeLeft = Math.max(0, char.stunTimeLeft - dt);
         // 기절은 공격만 막는 상태가 아니라 완전한 이동 정지다.
         // 캐릭터 고유 업데이트가 속도를 다시 넣어도 공통 엔진에서 매 프레임 제거한다.
         char.vx = 0;
         char.vy = 0;
-        if (char.stunTimeLeft <= 0) {
+        if (!char.stunHeldBy && char.stunTimeLeft === 0) {
           char.isStunned = false;
           char.stunTimeLeft = 0;
 
@@ -996,7 +996,7 @@ export class GameLounge {
       }
 
       // 구속·타이핑 중에는 이동과 공격을 건너뛴다.
-      if (char.restrainedBy && !char.restrainedBy.isDead) {
+      if (char.stunHeldBy || (char.restrainedBy && !char.restrainedBy.isDead)) {
         char.vx = 0;
         char.vy = 0;
         return;
@@ -1111,7 +1111,7 @@ export class GameLounge {
             if (
               !this.isGameOver && isEnemy(c1, c2) && !c1.skillActive && c1.skillChargeFromCombat !== false &&
               (!c1.isStunned || c1.canUseSkillWhileCc) &&
-              !c1.isTyping && !c1.restrainedBy
+              !c1.isTyping && !c1.restrainedBy && !c1.stunHeldBy
             ) {
               const mult =
                 c1.cooldownMultiplier !== undefined
@@ -1122,7 +1122,7 @@ export class GameLounge {
             if (
               !this.isGameOver && isEnemy(c2, c1) && !c2.skillActive && c2.skillChargeFromCombat !== false &&
               (!c2.isStunned || c2.canUseSkillWhileCc) &&
-              !c2.isTyping && !c2.restrainedBy
+              !c2.isTyping && !c2.restrainedBy && !c2.stunHeldBy
             ) {
               const mult =
                 c2.cooldownMultiplier !== undefined
@@ -1449,7 +1449,7 @@ export class GameLounge {
     target.hp = 0;
     target.isDead = true;
     clearEquipmentOnDeath(target);
-    target.restrainedBy = undefined;
+    target.restrainedBy = target.stunHeldBy = undefined;
     target.isStunned = target.isConfused = target.isCharmed = target.isTyping = target.skillActive = false;
     target.stunTimeLeft = target.confusedTimeLeft = target.charmTimeLeft = 0;
     target.charmedById = undefined;

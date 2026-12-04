@@ -55,7 +55,7 @@ export interface CharacterBehaviorContext {
   dealDamage: (attacker: CharacterState, target: CharacterState, amount: number, event: DamageEvent) => boolean;
   dealHpDamage: (attacker: CharacterState, target: CharacterState, amount: number, event: DamageEvent) => number;
   defeatSelf: (fighter: CharacterState) => void;
-  applyStun: (source: CharacterState, target: CharacterState, duration: number, isReflected?: boolean) => boolean;
+  applyStun: (source: CharacterState, target: CharacterState, duration: number, isReflected?: boolean, lifetime?: 'timed' | 'held') => boolean;
   applyConfusion: (source: CharacterState, target: CharacterState, duration: number, rerollInterval: number, isReflected?: boolean) => boolean;
   applyCharm: (source: CharacterState, target: CharacterState, duration: number, isReflected?: boolean) => boolean;
   applyRestraint: (source: CharacterState, target: CharacterState) => boolean | void;
@@ -186,6 +186,7 @@ export interface CharacterState extends CharacterConfig {
   scaleMultiplier: number;    // 도윤 덩크 슬램 도약 시 렌더링 크기 스케일 배율
   airborneHeight?: number;    // 양수일 때 지상 공과의 충돌을 건너뛰고 위에 그린다.
   restrainedBy?: CharacterState;
+  stunHeldBy?: CharacterState;
   doyunShield?: number; // 도윤 덩크슛 실드 양
   doyunShieldTimeLeft?: number; // 도윤 실드 지속 시간
   isSuInvisible?: boolean; // 수 정밀 저격 은신 및 무적 여부

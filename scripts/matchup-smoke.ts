@@ -241,26 +241,39 @@ function giveItems(fighter: CharacterState, ...ids: string[]) {
   Object.assign(actor, { x: enemy.x - actor.radius - enemy.radius - 1, y: enemy.y, vx: 6, vy: 0 });
   game.stepHeadless(BATTLE_STEP);
   assert.equal(actor.skillActive, true);
-  assert.equal(enemy.restrainedBy, actor);
+  assert.equal(enemy.stunHeldBy, actor);
+  assert.equal(enemy.isStunned, true);
   close(actor.skillGauge, 0);
   close(enemy.vx, 0);
   close(enemy.vy, 0);
   const position = { x: enemy.x, y: enemy.y };
   game.stepHeadless(0.6);
-  assert.equal(enemy.restrainedBy, actor);
+  assert.equal(enemy.stunHeldBy, actor);
   close(enemy.x, position.x);
   close(enemy.y, position.y);
   assert.ok(getCharacterStatusEffects(enemy, duel.ctx.time ?? 0, duel.ctx.characters)
-    .some((effect) => effect.label === '복마어주자 · 첫 참격 구속'));
+    .some((effect) => effect.label === '복마어주자 · 기절'));
   actor.x = 100;
   duel.update(0.45 - BATTLE_STEP);
   close(enemy.hp, 500);
-  assert.equal(enemy.restrainedBy, actor);
+  assert.equal(enemy.stunHeldBy, actor);
   duel.update(BATTLE_STEP);
-  close(enemy.hp, 496);
-  assert.equal(enemy.restrainedBy, undefined);
+  close(enemy.hp, 499.68);
+  assert.equal(enemy.stunHeldBy, actor);
+  assert.equal(enemy.isStunned, true);
+  game.stepHeadless(0.45);
+  close(enemy.hp, 499.36);
+  close(enemy.x, position.x);
+  close(enemy.y, position.y);
+  duel.update(0.45 * 8 - BATTLE_STEP);
+  close(enemy.hp, 497.12);
+  assert.equal(enemy.isStunned, true);
+  duel.update(BATTLE_STEP);
+  close(enemy.hp, 496.8);
+  assert.equal(enemy.stunHeldBy, undefined);
+  assert.equal(enemy.isStunned, false);
   assert.ok(Math.hypot(enemy.vx, enemy.vy) > 0);
-  close(actor.totalCcDuration ?? 0, 1.05);
+  close(actor.totalCcDuration ?? 0, 5.1);
 }
 
 {
@@ -270,18 +283,18 @@ function giveItems(fighter: CharacterState, ...ids: string[]) {
   enemy.isCcImmune = true;
   enemy.isImmune = true;
   duel.contact();
-  assert.equal(enemy.restrainedBy, undefined);
+  assert.equal(enemy.stunHeldBy, undefined);
   assert.equal(actor.skillActive, false);
   close(actor.skillGauge, 100);
   enemy.isCcImmune = false;
   duel.contact();
   actor.onBodyImpact?.(actor, bystander, impact, duel.ctx);
-  assert.equal(enemy.restrainedBy, actor);
-  assert.equal(bystander.restrainedBy, undefined);
+  assert.equal(enemy.stunHeldBy, actor);
+  assert.equal(bystander.stunHeldBy, undefined);
   duel.update(1.05);
   close(enemy.hp, 500);
   close(bystander.hp, 496);
-  assert.equal(enemy.restrainedBy, undefined);
+  assert.equal(enemy.stunHeldBy, actor);
 }
 
 {
@@ -293,7 +306,7 @@ function giveItems(fighter: CharacterState, ...ids: string[]) {
   assert.equal(duel.actor.canBasicAttack?.(duel.actor), true);
   close(duel.actor.skillGauge, 100);
   duel.contact();
-  assert.equal(duel.enemy.restrainedBy, duel.actor);
+  assert.equal(duel.enemy.stunHeldBy, duel.actor);
 }
 
 for (const reason of ['control', 'collapse', 'death', 'stop'] as const) {
@@ -302,17 +315,31 @@ for (const reason of ['control', 'collapse', 'death', 'stop'] as const) {
   actor.skillGauge = 100;
   enemy.vx = 5;
   duel.contact();
-  assert.equal(enemy.restrainedBy, actor);
+  assert.equal(enemy.stunHeldBy, actor);
   if (reason === 'control') duel.ctx.applyStun(enemy, actor, 0.3);
   else if (reason === 'collapse') {
     duel.update(0.6);
     duel.strike(25, 'area');
   } else if (reason === 'death') duel.strike(500);
   else game.stop();
-  assert.equal(enemy.restrainedBy, undefined);
+  assert.equal(enemy.stunHeldBy, undefined);
+  assert.equal(enemy.isStunned, false);
   close(enemy.vx, 5);
   duel.update(1.05);
   close(enemy.hp, 500);
+}
+
+{
+  const duel = setup(character('seun'), [dummy, { ...dummy, id: 'other-stun' }]);
+  const { actor, enemy, bystander } = duel;
+  actor.skillGauge = 100;
+  duel.contact();
+  duel.update(0.6);
+  assert.equal(duel.ctx.applyStun(bystander, enemy, 0.3), true);
+  duel.strike(25, 'area');
+  assert.equal(enemy.stunHeldBy, undefined);
+  assert.equal(enemy.isStunned, true);
+  close(enemy.stunTimeLeft, 0.3);
 }
 
 {
@@ -904,10 +931,10 @@ for (const snapshot of seunFrames) {
   const frame = restoreDuelReferences(JSON.parse(snapshot) as DuelFrame);
   const activeSeun = frame.characters.find((fighter) => fighter.id === 'seun');
   if (!activeSeun) continue;
-  const target = frame.characters.find((fighter) => fighter.restrainedBy === activeSeun);
+  const target = frame.characters.find((fighter) => fighter.stunHeldBy === activeSeun);
   if (target) {
     recordedGrasp ||= character('seun').getStatusEffectsOnTarget?.(activeSeun, target, 90 - frame.roundTimer)
-      .some((effect) => effect.label === '복마어주자 · 첫 참격 구속') ?? false;
+      .some((effect) => effect.label === '복마어주자 · 기절') ?? false;
   }
   for (const entry of character('seun').getStatusEffects?.(activeSeun, 90 - frame.roundTimer) ?? []) {
     phaseLabels.add(entry.label);
