@@ -259,18 +259,18 @@ function giveItems(fighter: CharacterState, ...ids: string[]) {
   close(enemy.hp, 500);
   assert.equal(enemy.stunHeldBy, actor);
   duel.update(BATTLE_STEP);
-  close(enemy.hp, 499.68);
+  close(enemy.hp, 496);
   assert.equal(enemy.stunHeldBy, actor);
   assert.equal(enemy.isStunned, true);
   game.stepHeadless(0.45);
-  close(enemy.hp, 499.36);
+  close(enemy.hp, 492);
   close(enemy.x, position.x);
   close(enemy.y, position.y);
   duel.update(0.45 * 8 - BATTLE_STEP);
-  close(enemy.hp, 497.12);
+  close(enemy.hp, 464);
   assert.equal(enemy.isStunned, true);
   duel.update(BATTLE_STEP);
-  close(enemy.hp, 496.8);
+  close(enemy.hp, 460);
   assert.equal(enemy.stunHeldBy, undefined);
   assert.equal(enemy.isStunned, false);
   assert.ok(Math.hypot(enemy.vx, enemy.vy) > 0);
@@ -280,6 +280,7 @@ function giveItems(fighter: CharacterState, ...ids: string[]) {
 {
   const duel = setup(character('seun'), [dummy, { ...dummy, id: 'other-enemy' }]);
   const { actor, enemy, bystander } = duel;
+  for (const target of [enemy, bystander]) Object.assign(target, { maxHp: 130, hp: 130 });
   actor.skillGauge = 100;
   enemy.isCcImmune = true;
   enemy.isImmune = true;
@@ -293,8 +294,12 @@ function giveItems(fighter: CharacterState, ...ids: string[]) {
   assert.equal(enemy.stunHeldBy, actor);
   assert.equal(bystander.stunHeldBy, undefined);
   duel.update(1.05);
-  close(enemy.hp, 500);
-  close(bystander.hp, 496);
+  close(enemy.hp, 130);
+  close(bystander.hp, 127);
+  enemy.isImmune = false;
+  duel.update(0.45);
+  close(enemy.hp, 127);
+  close(bystander.hp, 124);
   assert.equal(enemy.stunHeldBy, actor);
 }
 

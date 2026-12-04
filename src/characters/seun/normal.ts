@@ -37,7 +37,7 @@ const SKILL_CONSTANTS = {
   cleave: { name: '팔(捌)', attackScale: 0.65, cooldown: 3, hpBase: 130, perHp: 0.04, maxBonus: 2 },
   cast: { time: 0.6, speed: 0.4, approachRange: 220, approachTurn: degrees(55), approachInterval: 1.5, readyAttackDelay: 6 },
   domain: { radius: 235, duration: 4.5, interval: 0.45, maxPulses: 10, damage: 3, hpBase: 130, perHp: 0.025,
-    maxBonus: 1, heldDamageRatio: 0.08, targetBudget: 40, budget: 90, breakDamage: 22 },
+    maxBonus: 1, targetBudget: 40, budget: 90, breakDamage: 22 },
   burnout: 2, epsilon: 1e-9,
   visual: { hitTime: 0.16, maxFlashes: 20, slashTrails: 7, collapseTime: 0.42, graspPadding: 5 },
   legacy: { radius: 185, domainRadius: 220, halfAngle: degrees(35), waveCount: 4, flashTime: 0.18 },
@@ -117,7 +117,7 @@ function strikeDomain(char: Seun, field: Domain, ctx: CharacterBehaviorContext, 
     const ticks = field.targets[target.id] ??= { nextAt: now, hits: 0, spent: 0 };
     if (ticks.hits >= C.domain.maxPulses || now + C.epsilon < ticks.nextAt) continue;
     const base = C.domain.damage + adaptiveDamage(target, C.domain.hpBase, C.domain.perHp, C.domain.maxBonus);
-    const amount = Math.min(C.domain.targetBudget - ticks.spent, target.stunHeldBy === char ? base * C.domain.heldDamageRatio : base);
+    const amount = Math.min(C.domain.targetBudget - ticks.spent, base);
     if (amount <= C.epsilon) continue;
     requests.push({ target, amount, ticks });
     wanted += amount;
@@ -217,7 +217,7 @@ export const seunConfig: PlayableCharacterConfig = {
   skillName: '영역전개 · 복마어주자',
   detailedDescription: '직선 참격과 접촉 참격을 섞어 싸우고, 열린 영역 안의 적을 지속적으로 벤다.',
   passiveDescription: `${C.slash.name}는 평타를 공격력 × ${C.slash.attackScale}의 직선 참격으로 바꾼다. 사거리 ${C.stats.baseAttackRange}px, 최대 비행 ${C.slash.reach}px, 속도 ${C.slash.speed}px/s, 판정 반경 ${C.slash.radius}px. 확장 전장의 사거리와 비행 거리는 최대 ${C.slash.maxRangeScale}배다. ${C.cleave.name}은 적과 실제 몸통 충격이 생기면 ${C.cleave.cooldown}초마다 공격력의 ${percent(C.cleave.attackScale)}%와 적 최대 HP(${C.cleave.hpBase} 초과분)의 ${percent(C.cleave.perHp)}%를 근접 피해로 준다. 추가분은 최대 ${C.cleave.maxBonus}다.`,
-  skillDescription: `게이지가 가득 차면 가까운 적 쪽으로 방향을 틀고, 접촉을 기다리는 처음 ${C.cast.readyAttackDelay}초 동안 해를 쉰다. 적과 몸통이 부딪히면 발동해 접촉한 적 한 명을 영역 종료까지 최대 ${C.cast.time + C.domain.duration}초 기절시킨다. 제어 면역인 적은 기절 대상에서 제외된다. ${C.cast.time}초 준비 후 충돌 지점에 반경 ${C.domain.radius}px의 영역을 ${C.domain.duration}초간 펼친다. 새로 들어온 적은 즉시 참격에 맞고, 같은 적은 ${C.domain.interval}초 간격으로 최대 ${C.domain.maxPulses}회 맞는다. 회당 기본 지속 피해 ${C.domain.damage}~${C.domain.damage + C.domain.maxBonus}의 ${percent(C.domain.heldDamageRatio)}%가 세운에게 기절한 적에게 적용된다. 대상당 ${C.domain.targetBudget}, 전체 ${C.domain.budget}의 기본 피해 예산을 사용한다. 기절·구속은 준비를 끊으며, 활성 중 적에게 실제 HP 피해 ${C.domain.breakDamage}를 받으면 붕괴한다. 준비부터 종료·취소 후 ${C.burnout}초간의 술식 소진까지 공격과 게이지 충전이 멈춘다.`,
+  skillDescription: `게이지가 가득 차면 가까운 적 쪽으로 방향을 틀고, 접촉을 기다리는 처음 ${C.cast.readyAttackDelay}초 동안 해를 쉰다. 적과 몸통이 부딪히면 발동해 접촉한 적 한 명을 영역 종료까지 최대 ${C.cast.time + C.domain.duration}초 기절시킨다. 제어 면역인 적은 기절 대상에서 제외된다. ${C.cast.time}초 준비 후 충돌 지점에 반경 ${C.domain.radius}px의 영역을 ${C.domain.duration}초간 펼친다. 새로 들어온 적은 즉시 참격에 맞고, 같은 적은 ${C.domain.interval}초 간격으로 최대 ${C.domain.maxPulses}회 맞는다. 기절한 적을 포함해 회당 기본 지속 피해 ${C.domain.damage}~${C.domain.damage + C.domain.maxBonus}를 적용한다. 대상당 ${C.domain.targetBudget}, 전체 ${C.domain.budget}의 기본 피해 예산을 사용한다. 기절·구속은 준비를 끊으며, 활성 중 적에게 실제 HP 피해 ${C.domain.breakDamage}를 받으면 붕괴한다. 준비부터 종료·취소 후 ${C.burnout}초간의 술식 소진까지 공격과 게이지 충전이 멈춘다.`,
   profile: {
     archetype: '영역', secondary: '지속', trigger: 'gauge-contact',
     movement: '시전 중 감속하며 영역이 열린 뒤에는 자유롭게 움직인다.',
