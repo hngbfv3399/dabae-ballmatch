@@ -17,7 +17,7 @@ const SKILL_CONSTANTS = {
   stats: { maxHp: 70, attackPower: 25, defense: 0, criticalChance: 0, baseAttackRange: 45, radius: 35, speed: 1.6 },
   physics: { mass: 1.5, rebound: 0.85, recovery: 0.6, maxSpeedRatio: 2.6 },
   damageTakenPercent: { melee: 100, projectile: 100, precision: 100, impact: 100, area: 100, disruption: 100, attrition: 100 },
-  chargeSeconds: 6, cast: 5, legacyCast: 15, release: 0.4, remainingDamage: 0.03,
+  chargeSeconds: 6, cast: 15, legacyCast: 15, release: 0.4, remainingDamage: 0.03,
   dialogue: [
     '타미오 칸지로',
     '이타미오 칸가에로',

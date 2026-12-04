@@ -394,14 +394,14 @@ for (const control of ['stun', 'restraint'] as const) {
   close(caster.x, 100);
   const [barrier] = getCharacterStatusEffects(caster, 0, duel.ctx.characters);
   assert.equal(barrier.category, 'buff');
-  close(barrier.timeLeft, 5);
+  close(barrier.timeLeft, 15);
   assert.equal(caster.canBasicAttack?.(caster), false);
-  duel.update(5 - BATTLE_STEP);
+  duel.update(15 - BATTLE_STEP);
   assert.ok([near, middle, far, ally].every((target) => target.hp === 500));
   duel.update(BATTLE_STEP);
   assert.deepEqual([near, middle, far, ally].map((target) => target.hp), [15, 90, 190, 500]);
   assert.ok([near, middle, far].every((target) => target.isStunned && target.stunTimeLeft === 1.8));
-  assert.ok(getCharacterStatusEffects(near, 5, duel.ctx.characters)
+  assert.ok(getCharacterStatusEffects(near, 15, duel.ctx.characters)
     .some(({ label, category }) => label === '기절' && category === 'debuff'));
   assert.equal(ally.isStunned, false);
   duel.update(0.45);
@@ -576,12 +576,67 @@ for (const scale of [1, 53 / 35]) {
   duel.actor.onWallCollision?.(duel.actor, duel.ctx);
   duel.contact();
   assert.equal(duel.canCast(), true);
+  giveItems(duel.actor, 'barrier-crest');
   duel.cast();
+  const [immunity] = getCharacterStatusEffects(duel.actor, 0, duel.ctx.characters);
+  assert.equal(immunity.label, '월영참 · 피해 면역');
+  assert.equal(immunity.category, 'buff');
+  close(immunity.timeLeft, 1.8);
+  const legacyReplayActor = { ...duel.actor, slashDamageImmune: undefined };
+  assert.equal(duel.actor.getStatusEffects?.(legacyReplayActor)[0].label, '월영참');
+  const hp = duel.actor.hp;
+  for (const kind of kinds) close(duel.strike(20, kind), 0);
+  for (const kind of ['fixedHp', 'reflection', 'gossip'] as const) {
+    close(duel.ctx.dealHpDamage(duel.enemy, duel.actor, 10, { kind }), 0);
+  }
+  close(duel.ctx.dealHpDamage(duel.actor, duel.actor, 10, { kind: 'self' }), 0);
+  close(duel.actor.hp, hp);
+  assert.equal(duel.actor.battleItems?.effects['barrier-crest'].activations, 0);
   duel.actor.x = 385;
   duel.actor.onAfterPhysics?.(duel.actor, duel.ctx);
   close(duel.enemy.hp, 490);
   duel.actor.onAfterPhysics?.(duel.actor, duel.ctx);
   close(duel.enemy.hp, 490);
+  duel.update(1.8 - BATTLE_STEP);
+  close(duel.strike(10), 0);
+  duel.update(BATTLE_STEP);
+  assert.equal(duel.actor.skillActive, true);
+  assert.equal(duel.actor.getStatusEffects?.(duel.actor)[0].label, '재정비');
+  close(duel.strike(20), 14);
+  close(duel.strike(10), 10);
+  duel.update(0.65);
+  assert.equal(duel.actor.skillActive, false);
+}
+
+{
+  const duel = setup(character('yunji'));
+  duel.cast();
+  duel.contact();
+  duel.contact();
+  close(duel.strike(10), 0);
+  duel.contact();
+  close(duel.strike(10), 10);
+
+  duel.update(0.65);
+  duel.cast();
+  duel.ctx.applyStun(duel.enemy, duel.actor, 1);
+  assert.equal(duel.actor.isStunned, true);
+  duel.update(BATTLE_STEP);
+  close(duel.strike(10), 10);
+}
+
+{
+  const duel = setup(character('yunji'));
+  duel.actor.teamId = 1;
+  duel.enemy.teamId = 2;
+  duel.game['teamGameType'] = 'control';
+  duel.cast();
+  duel.game['finishDefeat'](duel.actor, duel.enemy, duel.ctx);
+  assert.deepEqual(getCharacterStatusEffects(duel.actor, 0, duel.ctx.characters), []);
+  duel.game['respawnObjectivePlayers'](30);
+  assert.equal(duel.actor.isDead, false);
+  assert.equal(duel.actor.skillActive, false);
+  close(duel.strike(10), 10);
 }
 
 {

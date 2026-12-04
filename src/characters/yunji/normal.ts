@@ -8,7 +8,7 @@ import { arc, aura, chevron, path, polar, visualPhase } from '../combatVisuals';
 // #region TYPES
 type BladeTrail = { start: Point; end: Point };
 type Yunji = CharacterState & { moonlight?: number; wallAt?: number; bumpAt?: number;
-  phase?: 'slash' | 'recover'; spent?: number; trails?: BladeTrail[];
+  phase?: 'slash' | 'recover'; slashDamageImmune?: true; spent?: number; trails?: BladeTrail[];
   startAt?: number; dir?: number; hits?: number; targets?: Record<string, { count: number; ready: number }>;
 };
 // #endregion
@@ -55,7 +55,7 @@ export const yunjiConfig: PlayableCharacterConfig = {
   skillName: '월영참',
   detailedDescription: '벽과 적의 반동으로 월광을 모아 현재 이동 방향을 검격으로 남긴다.',
   passiveDescription: `벽 반사와 적 충돌마다 월광 1, 최대 ${C.cap}. 획득 간격은 각각 ${C.wallDelay}초와 ${C.contactDelay}초다.`,
-  skillDescription: `월광 ${C.minimum}부터 ${C.aimRange}px 안으로 제한 조향해 순항 속도 ${C.speed}배로 ${C.duration}초 이동한다. 폭 ${C.width}px 검격 최대 ${C.paths}개, 피해 ${C.flat} + 월광 × ${C.perMoonlight}. 대상당 ${C.maxPerTarget}회, 전체 ${C.allHits}회, 재정비 ${C.recovery}초.`,
+  skillDescription: `월광 ${C.minimum}부터 ${C.aimRange}px 안으로 제한 조향해 순항 속도 ${C.speed}배로 최대 ${C.duration}초 이동한다. 검격 중에는 모든 피해에 면역이다. 폭 ${C.width}px 검격 최대 ${C.paths}개, 피해 ${C.flat} + 월광 × ${C.perMoonlight}. 대상당 ${C.maxPerTarget}회, 전체 ${C.allHits}회, 재정비 ${C.recovery}초.`,
   profile: {
     archetype: '반발', secondary: '돌진', trigger: 'gauge-in-range',
     movement: '벽과 적의 반동으로 월광을 모아 현재 이동 방향을 검격으로 남긴다.', strength: '고정 위치를 선호하는 원거리 상대', weakness: '이동 방향을 흔들거나 검격 자리를 비우는 제어',
@@ -73,6 +73,7 @@ export const yunjiConfig: PlayableCharacterConfig = {
     char.spent = char.moonlight;
     char.moonlight = 0;
     char.phase = 'slash';
+    char.slashDamageImmune = true;
     char.startAt = clock(ctx);
     char.skillDurationLeft = C.duration;
     char.trails = [{ start: point(char), end: point(char) }];
@@ -86,7 +87,7 @@ export const yunjiConfig: PlayableCharacterConfig = {
     if (!char.phase) return;
     char.skillDurationLeft -= dt;
     if (char.phase === 'slash') {
-      if (char.skillDurationLeft <= 0 || isInterrupted(char)) {
+      if (char.skillDurationLeft <= 1e-9 || isInterrupted(char)) {
         char.phase = 'recover';
         char.trails = undefined;
         char.skillDurationLeft = C.recovery;
@@ -131,6 +132,13 @@ export const yunjiConfig: PlayableCharacterConfig = {
   },
   // #endregion
 
+  // #region DAMAGE
+  onTakeDamage(char: Yunji, _attacker, damage) {
+    if (char.phase === 'slash' && char.slashDamageImmune) return { finalDamage: 0, blocked: true };
+    return { finalDamage: damage, blocked: false };
+  },
+  // #endregion
+
   // #region DEATH
   onDeath(char: Yunji) { char.moonlight = char.wallAt = char.bumpAt = 0; char.phase = char.trails = undefined; },
   // #endregion
@@ -153,7 +161,9 @@ export const yunjiConfig: PlayableCharacterConfig = {
     if (char.phase === 'slash') aura(canvas, char, radius * 1.45, '#ff8cad', 0.38);
   },
   getStatusEffects(char: Yunji) {
-    if (char.phase === 'slash') return [status(char, '월영참', char.skillDurationLeft, C.duration)];
+    if (char.phase === 'slash') return [char.slashDamageImmune
+      ? status(char, '월영참 · 피해 면역', char.skillDurationLeft, C.duration, 'buff')
+      : status(char, '월영참', char.skillDurationLeft, C.duration)];
     if (char.phase === 'recover') return [status(char, '재정비', char.skillDurationLeft, C.recovery)];
     return char.moonlight ? [status(char, `월광 ${char.moonlight}/${C.cap}`)] : [];
   },
