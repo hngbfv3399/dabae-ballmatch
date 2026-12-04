@@ -35,7 +35,7 @@ Convex agent skills for common tasks can be installed by running
    - `DEATH` (if any)
    - `RENDER`
 4. All balance parameters and skill tuning magic numbers must be grouped under `SKILL_CONSTANTS` in `#region CONSTANTS`. Do NOT use inline magic numbers.
-5. 테스트 및 밸런스 패치 완료 후 패치노트 추가 시, 로컬 마크다운 문서(`PATCHNOTE.md`)에 운영 버전 번호(예: `v3.0.7`)로 상세 내역을 기록해야 하며, 버전 번호에는 개발 접미사를 붙이지 않습니다. 패치노트 작성 후 추가로 Git 버전 관리 반영 및 Convex DB 백엔드 연동/배포(`npx convex dev` 또는 `deploy` 등을 통한 스키마 및 실시간 데이터 갱신) 프로세스를 수행하여 변경 사항이 데이터베이스 및 백엔드 서비스와 실시간 동기화되도록 조치해야 합니다.
+5. 테스트와 밸런스 패치가 끝나면 `PATCHNOTE.md`에 상세 내역을 기록하고 Git에 반영합니다. 운영 배포 시 `PATCHNOTE.md`, 패키지 버전, Convex 운영 패치노트에 같은 새 운영 버전 번호를 사용합니다. 버전 번호에는 `-dev`를 붙이지 않습니다. Convex와 프런트엔드가 운영에 반영되면 같은 버전의 패치노트를 운영 DB에 등록하고 최신 항목으로 조회되는지 확인합니다.
 
 ## 캐릭터 설계 및 밸런스 필수 규칙
 

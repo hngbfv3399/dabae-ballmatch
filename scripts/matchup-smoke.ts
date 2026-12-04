@@ -232,6 +232,90 @@ function giveItems(fighter: CharacterState, ...ids: string[]) {
 }
 
 {
+  const duel = setup(character('seun'));
+  const { actor, enemy, game } = duel;
+  game['isPrepared'] = true;
+  actor.skillGauge = 100;
+  game.stepHeadless(BATTLE_STEP);
+  assert.equal(actor.skillActive, false, 'A nearby enemy alone does not open the domain');
+  Object.assign(actor, { x: enemy.x - actor.radius - enemy.radius - 1, y: enemy.y, vx: 6, vy: 0 });
+  game.stepHeadless(BATTLE_STEP);
+  assert.equal(actor.skillActive, true);
+  assert.equal(enemy.restrainedBy, actor);
+  close(actor.skillGauge, 0);
+  close(enemy.vx, 0);
+  close(enemy.vy, 0);
+  const position = { x: enemy.x, y: enemy.y };
+  game.stepHeadless(0.6);
+  assert.equal(enemy.restrainedBy, actor);
+  close(enemy.x, position.x);
+  close(enemy.y, position.y);
+  assert.ok(getCharacterStatusEffects(enemy, duel.ctx.time ?? 0, duel.ctx.characters)
+    .some((effect) => effect.label === '복마어주자 · 첫 참격 구속'));
+  actor.x = 100;
+  duel.update(0.45 - BATTLE_STEP);
+  close(enemy.hp, 500);
+  assert.equal(enemy.restrainedBy, actor);
+  duel.update(BATTLE_STEP);
+  close(enemy.hp, 496);
+  assert.equal(enemy.restrainedBy, undefined);
+  assert.ok(Math.hypot(enemy.vx, enemy.vy) > 0);
+  close(actor.totalCcDuration ?? 0, 1.05);
+}
+
+{
+  const duel = setup(character('seun'), [dummy, { ...dummy, id: 'other-enemy' }]);
+  const { actor, enemy, bystander } = duel;
+  actor.skillGauge = 100;
+  enemy.isCcImmune = true;
+  enemy.isImmune = true;
+  duel.contact();
+  assert.equal(enemy.restrainedBy, undefined);
+  assert.equal(actor.skillActive, false);
+  close(actor.skillGauge, 100);
+  enemy.isCcImmune = false;
+  duel.contact();
+  actor.onBodyImpact?.(actor, bystander, impact, duel.ctx);
+  assert.equal(enemy.restrainedBy, actor);
+  assert.equal(bystander.restrainedBy, undefined);
+  duel.update(1.05);
+  close(enemy.hp, 500);
+  close(bystander.hp, 496);
+  assert.equal(enemy.restrainedBy, undefined);
+}
+
+{
+  const duel = setup(character('seun'));
+  duel.actor.skillGauge = 100;
+  duel.update(6 - BATTLE_STEP);
+  assert.equal(duel.actor.canBasicAttack?.(duel.actor), false);
+  duel.update(BATTLE_STEP);
+  assert.equal(duel.actor.canBasicAttack?.(duel.actor), true);
+  close(duel.actor.skillGauge, 100);
+  duel.contact();
+  assert.equal(duel.enemy.restrainedBy, duel.actor);
+}
+
+for (const reason of ['control', 'collapse', 'death', 'stop'] as const) {
+  const duel = setup(character('seun'));
+  const { actor, enemy, game } = duel;
+  actor.skillGauge = 100;
+  enemy.vx = 5;
+  duel.contact();
+  assert.equal(enemy.restrainedBy, actor);
+  if (reason === 'control') duel.ctx.applyStun(enemy, actor, 0.3);
+  else if (reason === 'collapse') {
+    duel.update(0.6);
+    duel.strike(25, 'area');
+  } else if (reason === 'death') duel.strike(500);
+  else game.stop();
+  assert.equal(enemy.restrainedBy, undefined);
+  close(enemy.vx, 5);
+  duel.update(1.05);
+  close(enemy.hp, 500);
+}
+
+{
   const duel = setup(character('seun'), [dummy, ...['outside', 'ally', 'summon', 'immune']
     .map((id) => ({ ...dummy, id }))]);
   const [caster, target, outside, ally, summon, immune] = duel.ctx.characters;
@@ -239,11 +323,11 @@ function giveItems(fighter: CharacterState, ...ids: string[]) {
   Object.assign(summon, { x: 405, y: 315, ownerId: caster.id });
   Object.assign(immune, { x: 600, y: 300, isImmune: true });
   Object.assign(ally, { x: 405, y: 300 });
-  Object.assign(outside, { x: 601, y: 300 });
+  Object.assign(outside, { x: 616, y: 300 });
   target.x = 531;
   assert.equal(duel.canCast(), false);
   target.x = 500;
-  assert.equal(duel.canCast(), true);
+  assert.equal(duel.canCast(), false);
   giveItems(caster, 'wall-generator', 'reactor-heart', 'charge-coil');
   caster.skillGauge = 100;
   duel.cast();
@@ -261,7 +345,7 @@ function giveItems(fighter: CharacterState, ...ids: string[]) {
   onEquipmentWall(caster, () => {});
   duel.strike(6, 'impact');
   close(caster.skillGauge, 0);
-  target.x = 600;
+  target.x = 615;
   target.airborneHeight = 15;
   target.isTargetable = () => false;
   caster.x = 90;
@@ -341,7 +425,7 @@ for (const control of ['stun', 'restraint'] as const) {
   duel.actor.combatScale = 1.5;
   Object.assign(duel.enemy, { x: 600, y: 300 });
   Object.assign(duel.bystander, { x: 630, y: 300 });
-  assert.equal(duel.canCast(), true);
+  assert.equal(duel.canCast(), false);
   duel.actor.hp = 1;
   duel.enemy.onTakeDamage = (target, attacker, _damage, ctx) => {
     ctx.dealHpDamage(target, attacker, 1, { kind: 'reflection' });
@@ -369,10 +453,10 @@ for (const control of ['stun', 'restraint'] as const) {
   duel.cast();
   duel.update(0.6 + 0.45);
   close(target.hp, 496);
-  target.x = caster.x + 221;
+  target.x = caster.x + 236;
   duel.update(0.45);
   close(target.hp, 496);
-  target.x = caster.x + 219;
+  target.x = caster.x + 234;
   duel.update(0.45);
   close(target.hp, 492);
 }
@@ -815,15 +899,22 @@ Object.assign(seunDuel[0], { x: 315, y: 300 });
 Object.assign(seunDuel[1], { x: 435, y: 300 });
 const seunFrames = recording.recordDuel([...seunDuel], 20261207).frames;
 const phaseLabels = new Set<string>();
+let recordedGrasp = false;
 for (const snapshot of seunFrames) {
   const frame = restoreDuelReferences(JSON.parse(snapshot) as DuelFrame);
   const activeSeun = frame.characters.find((fighter) => fighter.id === 'seun');
   if (!activeSeun) continue;
+  const target = frame.characters.find((fighter) => fighter.restrainedBy === activeSeun);
+  if (target) {
+    recordedGrasp ||= character('seun').getStatusEffectsOnTarget?.(activeSeun, target, 90 - frame.roundTimer)
+      .some((effect) => effect.label === '복마어주자 · 첫 참격 구속') ?? false;
+  }
   for (const entry of character('seun').getStatusEffects?.(activeSeun, 90 - frame.roundTimer) ?? []) {
     phaseLabels.add(entry.label);
   }
 }
 assert.ok(phaseLabels.has('영역전개 준비') && phaseLabels.has('술식 소진'));
+assert.ok(recordedGrasp);
 assert.ok([...phaseLabels].some((label) => /^복마어주자 · [1-9]\/10$/.test(label)));
 const legacySeun = Object.assign({ ...seunDuel[0] }, { crosscut: { x: 300, y: 300, heading: 0, fired: 2, nextAt: 2.5 } });
 assert.equal(character('seun').getStatusEffects?.(legacySeun, 2)?.[0].label, '교차 참격 · 2/4');

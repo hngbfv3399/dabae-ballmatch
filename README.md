@@ -77,6 +77,8 @@ VITE_CONVEX_URL=https://your-convex-app-subdomain.convex.cloud
 
 ## 🚀 배포 (Deployment)
 
+배포 전에 `PATCHNOTE.md`의 변경 내역과 패키지 버전을 같은 운영 번호로 맞춥니다. 버전 번호에는 `-dev`를 붙이지 않습니다.
+
 ### 1. Convex 백엔드 운영 배포
 ```bash
 npx convex deploy
@@ -87,5 +89,9 @@ npx convex deploy
 Vercel에 GitHub 레포지토리를 연동하여 배포할 때, 환경 변수(Environment Variables) 탭에 다음 설정을 반드시 추가해 줍니다:
 - **Key**: `VITE_CONVEX_URL`
 - **Value**: `npx convex deploy`에서 획득한 운영계 Convex API 주소
+
+### 3. 운영 패치노트 반영
+
+Vercel 운영 주소에서 새 빌드를 확인한 뒤 Convex 운영 DB에 같은 버전의 패치노트를 등록합니다. `npx convex run --prod patchNotes:getLatest`로 최신 운영 버전과 내용을 확인합니다.
 
 [전투 장비 및 캐릭터 장비 궁합](docs/BATTLE_ITEMS.md)

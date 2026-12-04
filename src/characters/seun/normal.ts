@@ -1,21 +1,24 @@
 import type { CharacterBehaviorContext, CharacterState, PlayableCharacterConfig, SkillObservation } from '../character.interface';
-import { advanceShot, clock, degrees, direction, distance, findSkillEnemy, percent, point, ring, scaleSkillDistance, shoot, skillHit, status, type Point, type Shot } from '../combatActions';
+import { advanceShot, aim, clock, CRUISE_SPEED, degrees, direction, distance, findSkillEnemy, isInterrupted, percent, point, ring,
+  scaleSkillDistance, setHeading, shoot, skillHit, status, type Point, type Shot } from '../combatActions';
 import { arc, disc, path, polar, unitProgress, visualPhase } from '../combatVisuals';
 import { isEnemy } from '../targeting';
 import { getBasicAttackStats, rollBasicAttack } from '../../maingame/battleItems';
 
 // #region TYPES
+type Grasp = { target: CharacterState; vx: number; vy: number; startedAt: number };
+type Casting = { phase: 'casting'; until: number; origin?: Point; grasp?: Grasp };
 type Domain = Point & {
   phase: 'active'; startedAt: number; radius: number; pulses: number;
-  remaining: number; received: number; spent: Record<string, number>;
+  remaining: number; received: number; spent: Record<string, number>; grasp?: Grasp;
 };
-type Technique = { phase: 'casting'; until: number } | Domain | { phase: 'burnout'; until: number };
+type Technique = Casting | Domain | { phase: 'burnout'; until: number };
 type SlashShot = Shot & { critical: boolean };
 type SlashFlash = Point & { until: number };
 type Collapse = Point & { radius: number; until: number; broken: boolean };
 type LegacyCrosscut = Point & { heading: number; fired: number; nextAt: number; lastAt?: number };
 type Seun = CharacterState & {
-  technique?: Technique; cleaveReadyAt?: number; slashShots?: SlashShot[];
+  technique?: Technique; cleaveReadyAt?: number; approachReadyAt?: number; readyShotDelay?: number; slashShots?: SlashShot[];
   slashFlashes?: SlashFlash[]; collapse?: Collapse;
   crosscut?: LegacyCrosscut;
 };
@@ -30,12 +33,12 @@ const SKILL_CONSTANTS = {
   chargeRate: 10,
   slash: { name: '해(解)', attackScale: 1, reach: 200, speed: 800, radius: 5, maxRangeScale: 1.08 },
   cleave: { name: '팔(捌)', attackScale: 0.65, cooldown: 3, hpBase: 130, perHp: 0.04, maxBonus: 2 },
-  cast: { range: 200, time: 0.6, speed: 0.4 },
-  domain: { radius: 220, duration: 4.5, interval: 0.45, maxPulses: 10, damage: 3, hpBase: 130, perHp: 0.025,
+  cast: { time: 0.6, speed: 0.4, approachRange: 220, approachTurn: degrees(55), approachInterval: 1.5, readyAttackDelay: 6 },
+  domain: { radius: 235, duration: 4.5, interval: 0.45, maxPulses: 10, damage: 3, hpBase: 130, perHp: 0.025,
     maxBonus: 1, targetBudget: 40, budget: 90, breakDamage: 22 },
   burnout: 2, epsilon: 1e-9,
-  visual: { hitTime: 0.16, maxFlashes: 20, slashTrails: 7, collapseTime: 0.42 },
-  legacy: { radius: 185, halfAngle: degrees(35), waveCount: 4, flashTime: 0.18 },
+  visual: { hitTime: 0.16, maxFlashes: 20, slashTrails: 7, collapseTime: 0.42, graspPadding: 5 },
+  legacy: { radius: 185, domainRadius: 220, halfAngle: degrees(35), waveCount: 4, flashTime: 0.18 },
 } as const;
 const C = SKILL_CONSTANTS;
 // #endregion
@@ -49,6 +52,10 @@ function slashRangeFactor(char: CharacterState) {
   return Math.min(1, C.slash.maxRangeScale / (char.combatScale ?? 1));
 }
 
+function canUseSlash(char: Seun) {
+  return !char.technique && (char.skillGauge < 100 || char.readyShotDelay === 0);
+}
+
 function flashHit(char: Seun, target: CharacterState, ctx: CharacterBehaviorContext) {
   if (!ctx.captureVisuals) return;
   const flashes = char.slashFlashes ??= [];
@@ -56,8 +63,21 @@ function flashHit(char: Seun, target: CharacterState, ctx: CharacterBehaviorCont
   flashes.push({ x: target.x, y: target.y - (target.airborneHeight ?? 0), until: clock(ctx) + C.visual.hitTime });
 }
 
+function releaseGrasp(char: Seun, technique: Technique | undefined, ctx: CharacterBehaviorContext) {
+  if (!technique || technique.phase === 'burnout' || !technique.grasp) return;
+  const { target, vx, vy, startedAt } = technique.grasp;
+  technique.grasp = undefined;
+  char.totalCcDuration = (char.totalCcDuration ?? 0) + Math.max(0, clock(ctx) - startedAt);
+  if (target.restrainedBy !== char) return;
+  target.restrainedBy = undefined;
+  if (target.isDead || target.isStunned) return;
+  if (vx || vy) Object.assign(target, { vx, vy });
+  else setHeading(target, direction(char, target), CRUISE_SPEED * target.speed);
+}
+
 function burnout(char: Seun, ctx: CharacterBehaviorContext, reason: Exclude<CloseReason, 'death' | 'battle-end'> | 'control') {
   const previous = char.technique;
+  releaseGrasp(char, previous, ctx);
   const now = clock(ctx);
   char.technique = { phase: 'burnout', until: now + C.burnout };
   if (previous?.phase === 'active') {
@@ -71,8 +91,9 @@ function burnout(char: Seun, ctx: CharacterBehaviorContext, reason: Exclude<Clos
 
 function clearTechnique(char: Seun, ctx: CharacterBehaviorContext, reason: 'death' | 'battle-end') {
   const previous = char.technique;
+  releaseGrasp(char, previous, ctx);
   char.technique = char.slashShots = char.slashFlashes = char.collapse = undefined;
-  char.cleaveReadyAt = undefined;
+  char.cleaveReadyAt = char.approachReadyAt = char.readyShotDelay = undefined;
   char.skillActive = false;
   if (previous?.phase === 'active') ctx.observeSkill?.(char, { stage: 'closed', reason });
   if (previous?.phase === 'casting') ctx.observeSkill?.(char, { stage: 'interrupted', reason });
@@ -187,21 +208,28 @@ export const seunConfig: PlayableCharacterConfig = {
   skillName: '영역전개 · 복마어주자',
   detailedDescription: '직선 참격과 접촉 참격을 섞어 싸우고, 열린 영역 안의 적을 지속적으로 벤다.',
   passiveDescription: `${C.slash.name}는 평타를 공격력 × ${C.slash.attackScale}의 직선 참격으로 바꾼다. 사거리 ${C.stats.baseAttackRange}px, 최대 비행 ${C.slash.reach}px, 속도 ${C.slash.speed}px/s, 판정 반경 ${C.slash.radius}px. 확장 전장의 사거리와 비행 거리는 최대 ${C.slash.maxRangeScale}배다. ${C.cleave.name}은 적과 실제 몸통 충격이 생기면 ${C.cleave.cooldown}초마다 공격력의 ${percent(C.cleave.attackScale)}%와 적 최대 HP(${C.cleave.hpBase} 초과분)의 ${percent(C.cleave.perHp)}%를 근접 피해로 준다. 추가분은 최대 ${C.cleave.maxBonus}다.`,
-  skillDescription: `충전 후 ${C.cast.range}px 안에 표적이 있으면 ${C.cast.time}초간 평상시의 ${percent(C.cast.speed)}% 속도로 시전한다. 기절·구속에 끊길 수 있다. 시전 완료 위치에 반경 ${C.domain.radius}px의 영역을 ${C.domain.duration}초간 펼치고 ${C.domain.interval}초마다 최대 ${C.domain.maxPulses}회 참격한다. 적 최대 HP에 따라 회당 기본 지속 피해 ${C.domain.damage}~${C.domain.damage + C.domain.maxBonus}, 대상당 ${C.domain.targetBudget}, 전체 ${C.domain.budget}의 기본 피해 예산을 사용한다. 활성 중 적에게 실제 HP 피해 ${C.domain.breakDamage}를 받으면 붕괴한다. 준비부터 종료·취소 후 ${C.burnout}초간의 술식 소진이 끝날 때까지 공격과 게이지 충전이 멈춘다.`,
+  skillDescription: `게이지가 가득 차면 가까운 적 쪽으로 방향을 틀고, 접촉을 기다리는 처음 ${C.cast.readyAttackDelay}초 동안 해를 쉰다. 적과 몸통이 부딪히면 발동해 첫 유효 표적 하나를 첫 참격까지 최대 ${C.cast.time + C.domain.interval}초 구속한다. 제어 면역인 적은 구속할 수 없다. ${C.cast.time}초 준비 후 충돌 지점에 반경 ${C.domain.radius}px의 영역을 ${C.domain.duration}초간 펼치고 ${C.domain.interval}초마다 최대 ${C.domain.maxPulses}회 참격한다. 회당 기본 지속 피해 ${C.domain.damage}~${C.domain.damage + C.domain.maxBonus}, 대상당 ${C.domain.targetBudget}, 전체 ${C.domain.budget}의 기본 피해 예산을 사용한다. 기절·구속은 준비를 끊으며, 활성 중 적에게 실제 HP 피해 ${C.domain.breakDamage}를 받으면 붕괴한다. 준비부터 종료·취소 후 ${C.burnout}초간의 술식 소진까지 공격과 게이지 충전이 멈춘다.`,
   profile: {
-    archetype: '영역', secondary: '지속', trigger: 'gauge-in-range',
+    archetype: '영역', secondary: '지속', trigger: 'gauge-contact',
     movement: '시전 중 감속하며 영역이 열린 뒤에는 자유롭게 움직인다.',
-    strength: '영역에 오래 남거나 한곳에 모이는 적',
-    weakness: '사거리 밖 원거리 견제, 시전 중 제어, 영역의 피해 누적 붕괴와 술식 소진',
+    strength: '충돌을 허용하거나 영역에 오래 남는 적',
+    weakness: '접촉을 피하는 원거리 적, 시전 중 제어, 영역의 피해 누적 붕괴와 술식 소진',
   },
   // #endregion
 
   // #region SKILL_TRIGGER
-  canStartSkill(char: Seun, ctx) {
-    return !char.technique && !char.isStunned && !char.restrainedBy && !!findSkillEnemy(char, ctx, C.cast.range);
-  },
-  onSkillTrigger(char: Seun, ctx) {
-    char.technique = { phase: 'casting', until: clock(ctx) + C.cast.time };
+  canStartSkill: () => false,
+  onSkillTrigger(char: Seun, ctx, target) {
+    const casting: Casting = { phase: 'casting', until: clock(ctx) + C.cast.time };
+    char.technique = casting;
+    char.approachReadyAt = char.readyShotDelay = undefined;
+    if (!target) return;
+    casting.origin = point(char);
+    const grasp = { target, vx: target.vx, vy: target.vy, startedAt: clock(ctx) };
+    if (ctx.applyRestraint(char, target)) {
+      casting.grasp = grasp;
+      target.vx = target.vy = 0;
+    }
   },
   // #endregion
 
@@ -225,13 +253,31 @@ export const seunConfig: PlayableCharacterConfig = {
     }
 
     const technique = char.technique;
-    if (!technique) return;
+    if (!technique) {
+      if (char.skillGauge < 100) {
+        char.readyShotDelay = undefined;
+        return;
+      }
+      const delay = (char.readyShotDelay ?? C.cast.readyAttackDelay) - dt;
+      char.readyShotDelay = delay > C.epsilon ? delay : 0;
+      if (!char.isTyping && !char.airborneHeight && !char.knockbackInertiaLeft && !isInterrupted(char) &&
+          now + C.epsilon >= (char.approachReadyAt ?? 0)) {
+        const target = findSkillEnemy(char, ctx, C.cast.approachRange);
+        if (target) {
+          aim(char, target, C.cast.approachTurn);
+          char.approachReadyAt = now + C.cast.approachInterval;
+        }
+      }
+      return;
+    }
+    const target = technique.phase === 'burnout' ? undefined : technique.grasp?.target;
+    if (target && (target.isDead || target.restrainedBy !== char || !ctx.characters.includes(target))) releaseGrasp(char, technique, ctx);
     if (technique.phase === 'casting') {
       if (char.isStunned || char.restrainedBy) {
         burnout(char, ctx, 'control');
       } else if (now + C.epsilon >= technique.until) {
-        char.technique = { phase: 'active', ...point(char), startedAt: now, radius: scaleSkillDistance(char, C.domain.radius),
-          pulses: 0, remaining: C.domain.budget, received: 0, spent: {} };
+        char.technique = { phase: 'active', ...(technique.origin ?? point(char)), startedAt: now,
+          radius: scaleSkillDistance(char, C.domain.radius), pulses: 0, remaining: C.domain.budget, received: 0, spent: {}, grasp: technique.grasp };
         ctx.observeSkill?.(char, { stage: 'opened' });
       }
       return;
@@ -245,6 +291,7 @@ export const seunConfig: PlayableCharacterConfig = {
     }
     if (now + C.epsilon >= technique.startedAt + (technique.pulses + 1) * C.domain.interval) {
       strikeDomain(char, technique, ctx);
+      releaseGrasp(char, technique, ctx);
       if (char.technique !== technique || char.isDead) return;
     }
     if (technique.remaining <= C.epsilon) burnout(char, ctx, 'budget');
@@ -261,10 +308,10 @@ export const seunConfig: PlayableCharacterConfig = {
   // #endregion
 
   // #region BASIC_ATTACK
-  canBasicAttack(char: Seun) { return !char.technique; },
+  canBasicAttack: canUseSlash,
   getBasicAttackRange(char: Seun) { return C.stats.baseAttackRange * slashRangeFactor(char); },
   replaceBasicAttack(char: Seun, target, ctx) {
-    if (char.technique) return;
+    if (!canUseSlash(char)) return;
     const { damage, critical } = rollBasicAttack(getBasicAttackStats(char), ctx.random);
     (char.slashShots ??= []).push({ ...shoot(char, direction(char, target), C.slash.speed, C.slash.reach * slashRangeFactor(char), C.slash.radius,
       damage * C.slash.attackScale), critical });
@@ -274,8 +321,14 @@ export const seunConfig: PlayableCharacterConfig = {
   // #region COLLISION
   onBodyImpact(char: Seun, target, impact, ctx) {
     const now = clock(ctx);
-    if (char.technique || char.isDead || ctx.isGameOver || target.isImmune || !isEnemy(char, target) ||
-        impact.closingSpeed <= 0 || impact.impulse <= 0 || now + C.epsilon < (char.cleaveReadyAt ?? 0)) return;
+    if (char.technique || char.isDead || ctx.isGameOver || !isEnemy(char, target) ||
+        impact.closingSpeed <= 0 || impact.impulse <= 0) return;
+    if (char.skillGauge >= 100 && !char.skillActive && !char.isTyping && !isInterrupted(char) &&
+        !target.airborneHeight && !target.isCcImmune && !target.restrainedBy) {
+      ctx.triggerSkill(char, target);
+      return;
+    }
+    if (target.isImmune || now + C.epsilon < (char.cleaveReadyAt ?? 0)) return;
     char.cleaveReadyAt = now + C.cleave.cooldown;
     const amount = getBasicAttackStats(char).attackPower * C.cleave.attackScale +
       adaptiveDamage(target, C.cleave.hpBase, C.cleave.perHp, C.cleave.maxBonus);
@@ -303,13 +356,16 @@ export const seunConfig: PlayableCharacterConfig = {
   onRenderBackground(char: Seun, canvas, _width, _height, frame) {
     if (char.crosscut) drawLegacyCrosscut(char, char.crosscut, canvas, frame.time);
     const technique = char.technique;
+    const target = technique?.phase === 'burnout' ? undefined : technique?.grasp?.target;
+    if (target?.restrainedBy === char) ring(canvas, target, target.radius + C.visual.graspPadding, '#ffd381');
     if (technique?.phase === 'casting') {
-      const radius = scaleSkillDistance(char, C.domain.radius);
-      ring(canvas, char, radius, '#fc516d', true);
+      const radius = scaleSkillDistance(char, technique.origin ? C.domain.radius : C.legacy.domainRadius);
+      const origin = technique.origin ?? char;
+      ring(canvas, origin, radius, '#fc516d', true);
       for (let i = 0; i < C.visual.slashTrails; i++) {
         const angle = i * Math.PI * 2 / C.visual.slashTrails;
         const phase = frame.reducedMotion ? 0.55 : ((frame.time * 2 + i * 0.17) % 1);
-        disc(canvas, polar(char, angle, radius * (0.86 - phase * 0.55)), 2.2, '#ff91a0', 0.78);
+        disc(canvas, polar(origin, angle, radius * (0.86 - phase * 0.55)), 2.2, '#ff91a0', 0.78);
       }
     }
     if (technique?.phase === 'active') {
@@ -403,10 +459,15 @@ export const seunConfig: PlayableCharacterConfig = {
     if (technique?.phase === 'burnout') return [status(char, '술식 소진', technique.until - time, C.burnout, 'debuff')];
     if (char.crosscut) return [status(char, `교차 참격 · ${char.crosscut.fired}/${C.legacy.waveCount}`,
       char.crosscut.nextAt - time)];
+    if (char.skillGauge >= 100 && char.readyShotDelay !== undefined) return [status(char, '영역전개 · 접촉 대기', 0, 0, 'buff')];
     return [];
   },
   getStatusEffectsOnTarget(char: Seun, target, time) {
     const field = char.technique;
+    if (field?.phase !== 'burnout' && field?.grasp?.target === target && target.restrainedBy === char) {
+      const remaining = (field.phase === 'casting' ? field.until : field.startedAt) + C.domain.interval - time;
+      return [status(char, '복마어주자 · 첫 참격 구속', remaining, C.cast.time + C.domain.interval, 'debuff')];
+    }
     if (field?.phase !== 'active' || target.isImmune || distance(field, target) > field.radius ||
         (field.spent[target.id] ?? 0) >= C.domain.targetBudget - C.epsilon) return [];
     return [status(char, '복마어주자 · 영역 내부', field.startedAt + C.domain.duration - time, C.domain.duration, 'debuff')];

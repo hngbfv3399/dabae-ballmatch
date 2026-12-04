@@ -46,6 +46,7 @@ export interface CharacterBehaviorContext {
   characters: CharacterState[];
   random?: () => number;
   time?: number;
+  triggerSkill: (fighter: CharacterState, contactTarget?: CharacterState) => void;
   recordSkillActivation?: (fighter: CharacterState) => void;
   observeSkill?: (fighter: CharacterState, detail: SkillObservation) => void;
   captureVisuals?: boolean;
@@ -100,7 +101,7 @@ export interface CharacterConfig {
   detailedDescription: string; // 상세 플레이 스타일 설명
 
   // === Lifecycle Hooks (character-specific logic) ===
-  onSkillTrigger?: (char: CharacterState, ctx: CharacterBehaviorContext) => void;
+  onSkillTrigger?: (char: CharacterState, ctx: CharacterBehaviorContext, contactTarget?: CharacterState) => void;
   canStartSkill?: (char: CharacterState, ctx: CharacterBehaviorContext) => boolean;
   onUpdate?: (char: CharacterState, dt: number, ctx: CharacterBehaviorContext) => void;
   onAfterPhysics?: (char: CharacterState, ctx: CharacterBehaviorContext) => void;

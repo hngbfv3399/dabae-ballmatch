@@ -250,6 +250,7 @@ export class GameLounge {
       characters: this.characters,
       time: this.combatTime,
       random: this.combatRandom,
+      triggerSkill: (fighter, contactTarget) => this.triggerSkill(fighter, contactTarget),
       recordSkillActivation: (fighter) => this.observe?.({ type: "skill", fighter }),
       observeSkill: this.observe ? (fighter, detail) => this.observe?.({ type: "skill-detail", fighter, time: this.combatTime, detail }) : undefined,
       captureVisuals: !this.headless || this.recordingDuel,
@@ -1514,7 +1515,7 @@ export class GameLounge {
   /**
    * 고유 스킬 발동
    */
-  private triggerSkill(char: CharacterState) {
+  private triggerSkill(char: CharacterState, contactTarget?: CharacterState) {
     if (this.isGameOver || char.isDead || char.skillActive) return;
     this.observe?.({ type: "skill", fighter: char });
     char.skillGauge = 0;
@@ -1539,7 +1540,7 @@ export class GameLounge {
 
     // 행동 전용 훅 위임 호출
     const context = this.getBehaviorContext();
-    char.onSkillTrigger?.(char, context);
+    char.onSkillTrigger?.(char, context, contactTarget);
   }
 
   /* ==================== 이펙트 도우미 메서드 ==================== */
