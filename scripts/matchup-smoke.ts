@@ -255,26 +255,28 @@ function giveItems(fighter: CharacterState, ...ids: string[]) {
   assert.ok(getCharacterStatusEffects(enemy, duel.ctx.time ?? 0, duel.ctx.characters)
     .some((effect) => effect.label === '복마어주자 · 기절'));
   actor.x = 100;
-  duel.update(0.45 - BATTLE_STEP);
+  duel.update(0.75 - BATTLE_STEP);
   close(enemy.hp, 500);
   assert.equal(enemy.stunHeldBy, actor);
   duel.update(BATTLE_STEP);
   close(enemy.hp, 496);
   assert.equal(enemy.stunHeldBy, actor);
   assert.equal(enemy.isStunned, true);
-  game.stepHeadless(0.45);
+  game.stepHeadless(0.75);
   close(enemy.hp, 492);
   close(enemy.x, position.x);
   close(enemy.y, position.y);
-  duel.update(0.45 * 8 - BATTLE_STEP);
-  close(enemy.hp, 464);
+  duel.update(0.75 * 4 - BATTLE_STEP);
+  close(enemy.hp, 480);
   assert.equal(enemy.isStunned, true);
   duel.update(BATTLE_STEP);
-  close(enemy.hp, 460);
+  close(enemy.hp, 476);
   assert.equal(enemy.stunHeldBy, undefined);
   assert.equal(enemy.isStunned, false);
   assert.ok(Math.hypot(enemy.vx, enemy.vy) > 0);
   close(actor.totalCcDuration ?? 0, 5.1);
+  duel.update(0.75);
+  close(enemy.hp, 476);
 }
 
 {
@@ -293,11 +295,11 @@ function giveItems(fighter: CharacterState, ...ids: string[]) {
   actor.onBodyImpact?.(actor, bystander, impact, duel.ctx);
   assert.equal(enemy.stunHeldBy, actor);
   assert.equal(bystander.stunHeldBy, undefined);
-  duel.update(1.05);
+  duel.update(1.35);
   close(enemy.hp, 130);
   close(bystander.hp, 127);
   enemy.isImmune = false;
-  duel.update(0.45);
+  duel.update(0.75);
   close(enemy.hp, 127);
   close(bystander.hp, 124);
   assert.equal(enemy.stunHeldBy, actor);
@@ -382,16 +384,16 @@ for (const reason of ['control', 'collapse', 'death', 'stop'] as const) {
   target.airborneHeight = 15;
   target.isTargetable = () => false;
   caster.x = 90;
-  duel.update(0.45 - BATTLE_STEP);
+  duel.update(0.75 - BATTLE_STEP);
   close(target.hp, 500);
   duel.update(BATTLE_STEP);
   close(target.hp, 496);
   close(target.vx, 0);
-  assert.ok(getCharacterStatusEffects(target, 1.05, duel.ctx.characters).some((effect) => effect.label === '복마어주자 · 영역 내부'));
-  duel.update(0.45 * 8);
-  close(target.hp, 464);
-  duel.update(0.45);
-  close(target.hp, 460);
+  assert.ok(getCharacterStatusEffects(target, 1.35, duel.ctx.characters).some((effect) => effect.label === '복마어주자 · 영역 내부'));
+  duel.update(0.75 * 4);
+  close(target.hp, 480);
+  duel.update(0.75);
+  close(target.hp, 476);
   for (const fighter of [outside, ally, summon, immune]) close(fighter.hp, 500);
   assert.equal(caster.getStatusEffects?.(caster, 5.1)?.[0].label, '술식 소진');
   assert.equal(caster.canBasicAttack?.(caster), false);
@@ -416,11 +418,11 @@ for (const reversed of [false, true]) {
   const duel = setup(character('seun'), (reversed ? four.reverse() : four).map((id) => ({ ...dummy, id })));
   duel.ctx.characters.slice(1).forEach((target, index) => Object.assign(target, { x: 395, y: 280 + index * 15 }));
   duel.cast();
-  duel.update(0.6 + 0.45 * 6);
+  duel.update(0.6 + 0.75 * 6);
   const applied = duel.ctx.characters.slice(1).map((target) => 500 - target.hp);
   for (const amount of applied) close(amount, 22.5);
   close(applied.reduce((sum, amount) => sum + amount, 0), 90);
-  assert.equal(duel.actor.getStatusEffects?.(duel.actor, 3.3)?.[0].label, '술식 소진');
+  assert.equal(duel.actor.getStatusEffects?.(duel.actor, 5.1)?.[0].label, '술식 소진');
 }
 
 for (const control of ['stun', 'restraint'] as const) {
@@ -468,7 +470,7 @@ for (const control of ['stun', 'restraint'] as const) {
   duel.enemy.teamId = duel.bystander.teamId = 2;
   duel.game['teamGameType'] = 'control';
   duel.cast();
-  duel.update(0.6 + 0.45);
+  duel.update(0.6 + 0.75);
   assert.equal(duel.actor.isDead, true);
   assert.deepEqual(duel.actor.getStatusEffects?.(duel.actor), []);
   close(duel.enemy.hp, 500);
@@ -484,10 +486,10 @@ for (const control of ['stun', 'restraint'] as const) {
   const duel = setup(character('seun'));
   const [caster, target] = duel.ctx.characters;
   duel.cast();
-  duel.update(0.6 + 0.45);
+  duel.update(0.6 + 0.75);
   close(target.hp, 496);
   target.x = caster.x + 236;
-  duel.update(0.45);
+  duel.update(0.75);
   close(target.hp, 496);
   target.x = caster.x + 234;
   duel.update(BATTLE_STEP);
@@ -497,7 +499,7 @@ for (const control of ['stun', 'restraint'] as const) {
   target.x = caster.x + 235;
   duel.update(BATTLE_STEP);
   close(target.hp, 492);
-  duel.update(0.45 - 2 * BATTLE_STEP);
+  duel.update(0.75 - 2 * BATTLE_STEP);
   close(target.hp, 488);
 }
 
@@ -1000,7 +1002,9 @@ for (const snapshot of seunFrames) {
 }
 assert.ok(phaseLabels.has('영역전개 준비') && phaseLabels.has('술식 소진'));
 assert.ok(recordedGrasp);
-assert.ok([...phaseLabels].some((label) => /^복마어주자 · [1-9]\/10$/.test(label)));
+assert.ok([...phaseLabels].some((label) => /^복마어주자 · [1-5]\/6$/.test(label)));
+const legacyDomainSeun = Object.assign({ ...seunDuel[0] }, { technique: { phase: 'active', startedAt: 0, pulses: 8 } });
+assert.equal(character('seun').getStatusEffects?.(legacyDomainSeun, 3.6)?.[0].label, '복마어주자 · 8/10');
 const legacySeun = Object.assign({ ...seunDuel[0] }, { crosscut: { x: 300, y: 300, heading: 0, fired: 2, nextAt: 2.5 } });
 assert.equal(character('seun').getStatusEffects?.(legacySeun, 2)?.[0].label, '교차 참격 · 2/4');
 console.log(`Verified ${roster.size} registered characters, damage matchups, team boundaries, collision, 30/60/120 Hz inputs and seeded replays.`);
