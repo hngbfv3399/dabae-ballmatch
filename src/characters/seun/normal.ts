@@ -29,7 +29,7 @@ type CloseReason = Extract<SkillObservation, { stage: 'closed' }>['reason'];
 
 // #region CONSTANTS
 const SKILL_CONSTANTS = {
-  stats: { maxHp: 138, attackPower: 12, defense: 0, criticalChance: 0, criticalMultiplier: 1.5, baseAttackRange: 160, radius: 35, speed: 1.32 },
+  stats: { maxHp: 95.4, attackPower: 12, defense: 0, criticalChance: 0, criticalMultiplier: 1.5, baseAttackRange: 160, radius: 35, speed: 1.32 },
   physics: { mass: 1.08, rebound: 0.96, recovery: 0.95, maxSpeedRatio: 3.1 },
   damageTakenPercent: { melee: 95, projectile: 105, precision: 110, impact: 100, area: 95, disruption: 110, attrition: 100 },
   chargeRate: 10,
